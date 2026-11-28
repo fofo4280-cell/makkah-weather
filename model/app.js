@@ -2731,7 +2731,7 @@
     // every 3 hours since 28 Nov 2026 (Fahad: «العواصف الرعدية على مسار النهر خليها كل ٣ ساعات، مثل الرياح والرطوبة»):
     // rsth_KK_HH.webp at the IFS steps, one slider over all of them; the day pictures stay for older data
     const SF = [];
-    (R.storm_hrs || []).forEach((hs, k) => (hs || []).forEach((x) => SF.push({ k, h: x.h, s: x.s })));
+    (R.storm_hrs || []).forEach((hs, k) => (hs || []).forEach((x) => SF.push({ k, h: x.h, s: x.s, z: x.z })));
     const hm = SF.length > 0;
     const v = encodeURIComponent(st.updated + (R.ver || ""));
     const url = (i) => hm ? `${CL}fig/rsth_${hp(SF[i].k)}_${hp(SF[i].h)}.webp?v=${v}` : `${CL}fig/rst_${hp(i)}.png?v=${v}`;
@@ -2740,8 +2740,11 @@
       $("rstFig").src = url(i);
       if (i + 1 < (hm ? SF.length : n)) { const im = new Image(); im.src = url(i + 1); }
       $("rstDayLabel").textContent = r.d ? dayLab(r.d) + (f ? `، ${f.h === 0 ? "" : "الساعة "}${HR_LAB[f.h]}` : "") : "";
-      const s = f ? f.s : r.storm, c = r.core;
-      $("rstNow").innerHTML = s ? `<div><b>حول قلب النهر${f ? " في هذه الساعة" : ""}: أعلى احتمال لعاصفة شديدة ${AR(s[0])}٪، ومتوسطه ${AR(s[1])}٪.</b></div>`
+      // the three Hijaz coast stretches of the panel (28 Nov 2026; the Arabian Sea core line was removed, Fahad)
+      const z = f ? f.z : r.hijaz, s = f ? f.s : r.storm, c = r.core;
+      const SECT = ["الشمال (ضباء والوجه وتبوك)", "الوسط (أملج وينبع ورابغ)", "الجنوب (جدة ومكة والليث)"];
+      $("rstNow").innerHTML = z ? `<div><b>أعلى احتمال لعاصفة شديدة${f ? " في هذه الساعة" : ""}: ${z.map((v, i) => `${SECT[i]} ${AR(v == null ? 0 : v)}٪`).join("، ")}.</b></div>`
+        : s ? `<div><b>حول قلب النهر: أعلى احتمال لعاصفة شديدة ${AR(s[0])}٪، ومتوسطه ${AR(s[1])}٪.</b></div>`
         : (c ? "<div>قلب النهر خارج منطقة الحساب في هذا الوقت.</div>" : "<div>لا نهر واضحًا في هذا اليوم.</div>");
     };
     if (!rstCard.done) {
