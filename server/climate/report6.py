@@ -1,0 +1,697 @@
+"""The published nightly report under Fahad's master charter (29 Nov 2026, «البرومبت الرئيسي – منظومة Fahad AlEissa
+للتنبؤ العددي عالي الدقة», saved verbatim in docs/MASTER.md on main). It replaces the 28 Nov short bulletin (report5)
+where they differ. Seven fixed sections, in this order:
+
+  ١ خلاصة اليوم                       what happens today and why (case, dominant system, favoured areas, timing, type,
+                                      intensity, heavy foci, mechanisms, spread, sea cells, supporting factors); the run
+                                      cycle and data time; one table: region | places | timing | nature and intensity |
+                                      mechanism | confidence
+  ٢ أقرب موجة خصب قادمة               dates, peak, stages; class; day by day table; drivers (main and supporting); the
+                                      assessment table (strength /5 from the five weighted components of engine.py,
+                                      grade, core, spread, favoured, heavy, confidence x4); the components table
+  ٣ التشخيص السينوبتيكي للصورة الكبرى  the systems, their position, depth and motion, the 24-72 h evolution, the trough's
+                                      reach, the main changes from the last run
+  ٤ تحليل المؤشرات الجوية             the eight indicators, each: value | expected change | meaning | effect on the
+                                      forecast areas | limits
+  ٥ خرائط التراكم المكاني لمؤشر قابلية الهطول   the index maps (refwave, out of 100, never mm), with the method
+  ٦ ما قد يغير التوقع                 1-3 decisive factors (expected state, base, alternative, effect) and the scenarios
+  ٧ التحقق من التوقعات السابقة        the verification log: POD / FAR / CSI / BIAS only from enough observed events; the
+                                      independence log (our calls against the model rain, compared afterwards only)
+
+The forecast is built from the ingredients only (report4.read and engine.py); model rain (qpf.py) is read only after
+the forecast is fixed, to log the differences, and never changes it. The ten-section analysis of report4 still runs
+inside, saved to reports/analysis_YYYYMMDD.json. reportcheck.check6 audits this layout before publishing.
+"""
+import json
+import os
+import re
+from datetime import date, datetime, timedelta, timezone
+
+import report2 as R2
+from report2 import ar, jl, sec, ar_date
+
+LAYOUT = 6
+HEAD = ("خلاصة اليوم", "أقرب موجة خصب قادمة", "التشخيص السينوبتيكي للصورة الكبرى", "تحليل المؤشرات الجوية",
+        "خرائط التراكم المكاني لمؤشر قابلية الهطول", "ما قد يغير التوقع", "التحقق من التوقعات السابقة")
+D = tuple(ar(k) for k in range(1, 8))
+MAX_WORDS = 3500
+# report5 system class -> the seven mechanism classes of the charter (part 3)
+MECH = {"حمل حراري محلي": "حمل حراري تضاريسي", "نشاط مداري ورطوبي": "هطول طبقي", "نظام أخدودي": "رفع أخدودي",
+        "نظام مختلط (مداري وأخدودي)": "تفاعل عدة آليات", "حمل حراري تضاريسي": "حمل حراري تضاريسي",
+        "خلايا بحرية": "خلايا بحرية"}
+CONF_OF_PROB = {"متوقعة": "عالية", "مرجحة": "متوسطة", "محتملة": "منخفضة"}
+L3 = ("منخفضة", "متوسطة", "عالية")
+
+
+def _clean(t):
+    """drop the cross references of the internal analysis («(القسم ٧)», «وتفصيله في القسم ٧»)"""
+    t = re.sub(r"\s*\((?:[^()]*?)القسم [٠-٩]+(?:[^()]*?)\)", "", t)
+    t = re.sub(r"[،,]?\s*و?(?:تفصيله|التفصيل|جدول المسح|لياليها وأرقامها)\s*في القسم [٠-٩]+", "", t)
+    t = re.sub(r"\s*بالتعريف في القسم [٠-٩]+", "", t)
+    t = re.sub(r"\s+([.،])", r"\1", t)
+    return t.replace("..", ".").strip()
+
+
+def _full_sec(full, kind):
+    return next((s for s in full.get("sections") or [] if s.get("kind") == kind), None)
+
+
+def _blocks_like(s, *starts):
+    if not s:
+        return []
+    return [b for b in s["blocks"] if any((b.get("p") or "").startswith(x) for x in starts)]
+
+
+def _table_with(s, first_head):
+    if not s:
+        return None
+    return next((b for b in s["blocks"] if "table" in b and b["table"]["head"][0] == first_head), None)
+
+
+# ------------------------------------------------------------------ the run
+def run_note(C):
+    """«التشغيل: دورة ١٢ غرينتش السبت ٢٨ نوفمبر ...»; stale data said plainly (charter part 10)"""
+    st = C["st"]
+    cy = str(st.get("cycle") or "")
+    try:
+        c0 = date(int(cy[:4]), int(cy[4:6]), int(cy[6:8]))
+    except Exception:  # noqa: BLE001
+        return "دورة التشغيل غير معروفة الليلة، فتُقرأ أرقام التقرير بحذر."
+    t = (f"دورة التشغيل: {ar(int(cy[8:10]))} غرينتش {ar_date(c0)}، جي إف إس للديناميكا والأوروبي للرطوبة، "
+         "والقراءة كل ثلاث ساعات من حقولهما العددية.")
+    up = st.get("updated")
+    if up:
+        try:
+            u = datetime.strptime(up[:16], "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc) + timedelta(hours=3)
+            t += f" آخر تحديث للبيانات {ar(u.hour)}:{ar(u.minute).rjust(2, '٠')} بتوقيت مكة {ar_date(u.date(), weekday=False)}."
+        except Exception:  # noqa: BLE001
+            pass
+    lag = (C["day0"] - c0).days
+    if lag > 1:
+        t += f" تنبيه: هذه الدورة أقدم من المعتاد بـ{ar(lag - 1)} يوم، فلم تكتمل دورة الليلة بعد."
+    return t
+
+
+# ------------------------------------------------------------------ 1. today
+def _zone_regs():
+    import report5 as R5
+    out = {}
+    for z, r in R5.ZONE_REG.items():
+        out.setdefault(r, []).append(z)
+    out["البحر الأحمر وسواحله"] = ["sea_n", "sea_m", "sea_s", "c_tabuk", "c_madinah"]
+    out["ساحل الخليج"] = ["gulf"]
+    return out
+
+
+def _engine_for(C, region, places=""):
+    """the engine's strongest zone-day of today in the region (or the zone named in the places)"""
+    zs = _zone_regs().get(region) or []
+    E0 = {z["zone"]: z for z in C.get("e0") or []}
+    cand = [E0[z] for z in zs if z in E0]
+    named = [z for z in cand if z["name"].split(" (")[0] in places]
+    pool = named or cand
+    return max(pool, key=lambda z: z["S"]) if pool else None
+
+
+def _mech(row_sys, places, ez):
+    m = MECH.get(row_sys.split(" يسنده")[0], row_sys)
+    if "يسنده أخدود" in row_sys:
+        return "حمل حراري تضاريسي يسنده رفع أخدودي"
+    if m == "حمل حراري تضاريسي" and ("وقد تبلغ" in places):
+        return m
+    if m == "هطول طبقي":
+        return "هطول طبقي: رفع واسع لطبقة رطبة عند ٧٠٠ هكتوباسكال"
+    if m == "خلايا بحرية":
+        return "خلايا بحرية: التقاء الرياح ليلًا فوق بحر دافئ"
+    if ez and ez.get("call") and ez["mech"] != m and ez["mech"] in ("تقارب سطحي", "رفع أخدودي"):
+        return f"{m} يسنده {ez['mech']}"
+    return m
+
+
+def _conf(nat, ez):
+    prob = next((p for p in CONF_OF_PROB if p in nat), "محتملة")
+    c = CONF_OF_PROB[prob]
+    if ez is None:
+        return c
+    if not ez.get("call"):           # the two ingredient readings disagree: one step down
+        return L3[max(0, L3.index(c) - 1)]
+    return min(c, ez["conf"], key=L3.index) if ez["conf"] != "عالية" else c
+
+
+def today_table(C):
+    import report5 as R5
+    rows = R5.today_rows(C)
+    C["today_rows"] = rows
+    out = []
+    for r in rows:
+        ez = _engine_for(C, r[0], r[1])
+        out.append([r[0], r[1], r[2], r[3], _mech(r[4], r[1], ez), _conf(r[3], ez)])
+    # zones the engine calls «مرجح» or stronger that no row names (whole Kingdom, sea included)
+    import troughreach as TR
+    have = " ".join(x[1] + " " + x[0] for x in out)
+    for z in C.get("e0") or []:
+        if z["call"] not in ("مرجح", "متوقع"):
+            continue
+        nm = z["name"].split(" (")[0]
+        reg = R5.ZONE_REG.get(z["zone"], "")
+        if nm in have or (z["zone"].startswith("sea_") and "البحر الأحمر" in have):
+            continue
+        import timing
+        hs = z["hours"] or [z["peak"]]
+        wh = "، ثم ".join(timing.ep_word(e) for e in timing.episodes(sorted(set(hs))))
+        nat = f"{'زخات رعدية' if z['inten'] != 'خفيف' else 'زخات خفيفة'} {z['call'].replace('متوقع', 'متوقعة').replace('مرجح', 'مرجحة')}"
+        out.append([reg or TR.NAME[z["zone"]], TR.NAME[z["zone"]], wh, nat, z["mech"], z["conf"]])
+        have += " " + nm
+    return out
+
+
+def _supports(C):
+    """the strongest components of today's called zones, in words"""
+    import engine as E
+    called = [z for z in C.get("e0") or [] if z["call"]]
+    if not called:
+        return []
+    avg = {k: sum(z["comp"][k] for z in called) / len(called) for k in ("D", "M", "I", "T", "O")}
+    return [E.CNAME[k] for k, v in sorted(avg.items(), key=lambda kv: -kv[1]) if v >= 0.35][:3]
+
+
+def s_today(C):
+    import report5 as R5
+    rows = today_table(C)
+    C["t6"] = rows
+    B = [{"note": run_note(C)}]
+    land = [r for r in rows if "خلايا بحرية" not in r[4]]
+    sea = [r for r in rows if "خلايا بحرية" in r[4]]
+    if not rows:
+        B.append({"p": "لا تجتمع الرطوبة الكافية وآلية الرفع وعدم الاستقرار في وقت واحد على أي منطقة اليوم، "
+                       "فلا يُتوقع مطر يُذكر على المملكة بحرًا وساحلًا ويابسة."})
+        return sec(HEAD[0], "today", B)
+    regs = list(dict.fromkeys(r[0] for r in land))
+    heavy = [r for r in land if "غزيرة" in r[3]]
+    mech = list(dict.fromkeys(r[4].split(":")[0].split(" يسنده")[0] for r in rows))
+    dom = C.get("dom") or ""
+    kind = C["kind"][0] if C.get("kind") else ""
+    t = [f"حالة {kind} اليوم" + (f"، يسيطر فيها {dom}" if dom else "") + "."]
+    if land:
+        tim = list(dict.fromkeys(r[2] for r in land))[:2]
+        t.append(f"الأوفر حظًا {jl(regs[:4])}" + (f"، وأغلب النشاط {jl(tim)}" if tim else "") + ".")
+        t.append(("زخات رعدية تبلغ الغزارة محليًا على " + jl([r[1].split("، ")[0] for r in heavy][:3])
+                  if heavy else "زخات أغلبها خفيفة إلى متوسطة") + f"، وانتشارها العام {C['band']}.")
+    if sea:
+        t.append(f"وليلًا {sea[0][3].replace('زخات رعدية', 'خلايا بحرية رعدية')} على {sea[0][1].split('، وقد')[0]}.")
+    t.append(f"آلياته: {jl(mech[:3])}" + (f"؛ وأقوى ما يدعمه {jl(_supports(C))}." if _supports(C) else "."))
+    B.append({"p": " ".join(t)})
+    B.append({"table": {"head": ["المنطقة", "المدن والمحافظات والقرى", "التوقيت", "طبيعة الهطول وشدته", "آلية الهطول",
+                                 "الثقة"], "rows": rows}})
+    B.append({"note": "«متوقعة» أقوى من «مرجحة» وهذه أقوى من «محتملة»، بحسب تزامن المكونات وعدد ساعاته، وليست نسبًا "
+                      "احتمالية. والثقة تنزل درجة حين لا تتفق قراءتا المكونات في المنظومة على المنطقة."})
+    return sec(HEAD[0], "today", B)
+
+
+# ------------------------------------------------------------------ 2. the nearest fertile wave
+def day_rows(C, w, EW):
+    """اليوم | تطور النظام الجوي | مناطق التأثير | التوقيت | آلية الهطول"""
+    import timing
+    dyn = {r[0]: r for r in (C.get("dyn72") or [])}
+    out = []
+    by = dict(EW["days"]) if EW else {}
+    d = w["start"]
+    while d <= w["end"]:
+        zs = [z for z in by.get(d, []) if z["call"] in ("مرجح", "متوقع")]
+        sysw = _sys_of_day(C, d)
+        if zs:
+            regs = list(dict.fromkeys(z["name"] for z in zs))
+            pk = max(zs, key=lambda z: z["S"])
+            mech = list(dict.fromkeys(z["mech"] for z in zs))
+            tim = f"أشده {timing.HOUR_W[pk['peak']]} على {pk['name']}"
+            out.append([ar_date(d), sysw, jl(regs[:5]) + (" وغيرها" if len(regs) > 5 else ""), tim, jl(mech[:3])])
+        else:
+            wr = C.get("wr", {}).get(d.isoformat()) or {}
+            import refwave
+            regs = [refwave.label(r) for r in wr.get("regions") or []][:4]
+            out.append([ar_date(d), sysw, jl(regs) if regs else "لا مناطق مؤكدة", "خارج القراءة الساعية" if not by else "—",
+                        "من قراءة الصورة الكبرى"])
+        d += timedelta(days=1)
+    return out
+
+
+def _sys_of_day(C, d):
+    """the system on day d from the trough reach (troughreach rows): the strongest 500 hPa fall and where"""
+    import troughreach as TR
+    r = next((x for x in C["st"].get("troughreach") or [] if x["d"] == d.isoformat()), None)
+    if not r:
+        return "خارج مدى القراءة"
+    z = min(r["z"].items(), key=lambda kv: kv[1].get("dz", 0))
+    dz = z[1].get("dz", 0)
+    if dz <= -30:
+        return f"أخدود يهبط فيه سطح ٥٠٠ هكتوباسكال {ar(-dz)} مترًا في يوم على {TR.NAME[z[0]]}"
+    if dz <= -10:
+        return f"تبريد علوي ضعيف، أكبر هبوط {ar(-dz)} مترًا على {TR.NAME[z[0]]}"
+    return "لا هبوط علوي يُعتد به"
+
+
+def s_wave(C):
+    import engine as E
+    import report5 as R5
+    import report4 as R4
+    w = C.get("nw")
+    if not w:
+        return sec(HEAD[1], "wave", [{"p": "لا تظهر في توقع الليلة موجة خصب حقيقية على المملكة خلال الأيام الخمسة عشر "
+                                          "القادمة: لا يجتمع أخدود فعّال مع تغذية رطوبية كافية في أي فترة، فلا يُصنع "
+                                          "توقع لموجة غير موجودة."}])
+    base = R5.s_wave(C)          # date, stages, class, drivers, the change sentence (report5 wording, tested)
+    EW = E.wave(C["st"], w["start"], w["end"], C["day0"])
+    C["ew"] = EW
+    B = []
+    for b in base["blocks"]:
+        if "table" in b or b.get("h") == "مصادر قوتها":
+            continue
+        if isinstance(b.get("ul"), list) and C.get("_drv_list") is None and b["ul"] and b["ul"][0].startswith(("مد رطوبي", "أخدود", "تصادم", "التقاء", "عائلة", "موجة", "التذبذب", "نهر")):
+            C["_drv_list"] = b["ul"]
+            continue
+        B.append(b)
+    # day by day
+    B.append({"h": "تطور الموجة يومًا بيوم"})
+    B.append({"table": {"head": ["اليوم", "تطور النظام الجوي", "مناطق التأثير", "التوقيت", "آلية الهطول"],
+                        "rows": day_rows(C, w, EW)}})
+    # the drivers, main and supporting
+    B.append({"h": "مصادر قوتها"})
+    drv = C.get("_drv_list") or []
+    if EW:
+        main = E.CNAME[EW["main"]]
+        sup = [E.CNAME[k] for k in EW["support"]]
+        B.append({"p": f"المحرك الأساسي: {main}" + (f"؛ والعوامل المساندة: {jl(sup)}" if sup else "")
+                       + (f"؛ والغائب أو الضعيف: {jl([E.CNAME[k] for k in EW['weak']])}" if EW["weak"] else "") + "."})
+    if drv:
+        B.append({"ul": drv})
+    # assessment
+    sc = R5._sea_core(C)
+    rows_c, _w = R4.conf_rows(C)
+    cf = next((r for r in rows_c if r[0] == "الموجة القادمة"), None)
+    heavy = []
+    if sc and sc["heavy"]:
+        heavy.append("البحر والساحل " + sc["where"].removeprefix("على "))
+    if EW:
+        hv = [z for _d, zs in EW["days"] for z in zs if z["inten"] == "غزير محليًا" and z["call"]]
+        for z in hv:
+            if z["name"] not in " ".join(heavy):
+                heavy.append(z["name"])
+    fav = [x for x in w.get("regions") or []][:6]
+    if EW:
+        S, gr = EW["S"], EW["grade"]
+        core = EW["core"]
+        core_t = f"{R2.n1(core['S'])} من ٥ على {core['name']} {ar_date(date.fromisoformat(core['d']))}"
+        spread = (f"{ar(len(EW['called']))} من {ar(EW['n_zones'])} منطقة تحليل، ونحو "
+                  f"{R2.cover_pct(w.get('cover') or 0).removeprefix('نحو ')} من مساحة المملكة في يوم الذروة")
+    else:
+        S, gr = w["top"], R2.grade(w["top"]) if hasattr(R2, "grade") else ""
+        core_t = "خارج مدى القراءة الساعية (ستة أيام)، يُقدّر من الصورة الكبرى"
+        spread = f"{R2.cover_pct(w.get('cover') or 0)} من مساحة المملكة في يوم الذروة"
+    tab = [["القوة العامة", f"{R2.n1(S)} من ٥ (المكونات الخمسة الموزونة)"], ["تصنيف الشدة", gr],
+           ["قوة القلب المطري", core_t], ["الانتشار المكاني", spread], ["الأوفر حظًا", jl(fav) or "—"],
+           ["الغزير المحتمل", jl(heavy[:4]) if heavy else "لا تظهر بيئة داعمة للغزارة"]]
+    if cf:
+        tab += [["الثقة في التوقيت", cf[1]], ["الثقة في المكان", cf[2]], ["الثقة في الشدة", cf[3]],
+                ["الثقة في الانتشار", cf[4]]]
+    B.append({"h": "تقييم الموجة"})
+    B.append({"table": {"head": ["عنصر التقييم", "النتيجة"], "rows": tab}})
+    if EW:
+        B.append({"table": {"head": ["المكون", "الوزن", "قراءته في أنشط مناطق الموجة"],
+                            "rows": [[E.CNAME[k], f"{ar(E.CWEIGHT[k])}٪", E.comp_word(EW["comp"][k])]
+                                     for k in ("D", "M", "I", "T", "O")]}})
+        B.append({"note": "القوة من ٥ = مجموع المكونات الخمسة بأوزانها، مضروبًا في معامل التزامن: لا ترتفع إلا إذا اجتمعت "
+                          "الرطوبة وآلية رفع في الساعة نفسها، فلا ترفعها طاقة الحمل أو الماء القابل للهطول وحدهما. وتُقرأ "
+                          "كل منطقة كل ثلاث ساعات على ثالث أقوى قراءة، والموجة متوسط أنشط ربع مناطقها وأيامها. مقياس "
+                          "تشغيلي لا احتمال، ويُضبط بسجل التحقق."})
+    return sec(HEAD[1], "wave", B)
+
+
+# ------------------------------------------------------------------ 3. synoptic
+def s_syn(C, full):
+    dyn = _full_sec(full, "dyn")
+    wav = _full_sec(full, "waves")
+    chg = _full_sec(full, "change")
+    B = []
+    for b in _blocks_like(dyn, "تظهر", "يظهر", "العلامات", "وعند ٥٠٠", "والتيار النفاث", "لا أخدود", "أخدود"):
+        B.append({"p": _clean(b["p"])})
+    t = _table_with(dyn, "الوقت")
+    if t:
+        B.append({"h": "التطور خلال ٢٤ و٤٨ و٧٢ ساعة (جي إف إس)"})
+        B.append(t)
+    for b in _blocks_like(dyn, "التفسير", "تمييز الأخدود"):
+        B.append({"p": _clean(b["p"])})
+    for b in _blocks_like(wav, "نمط الموجة", "منطقة تأثير الأخدود", "وبعد الموجة"):
+        B.append({"p": _clean(b["p"])})
+    ct = _table_with(chg, "التغير")
+    if ct and ct["table"]["rows"]:
+        rows = [r for r in ct["table"]["rows"] if not re.search(r"[A-Za-z]", " ".join(r))][:4]
+        if rows:
+            B.append({"h": "أهم التغيرات عن التشغيل السابق"})
+            B.append({"table": {"head": ["التغير", "تصنيفه"], "rows": rows}})
+    if not B:
+        B.append({"p": "تعذّرت قراءة الصورة الكبرى الليلة، وتُعاد في التحديث القادم."})
+    return sec(HEAD[2], "syn", B)
+
+
+# ------------------------------------------------------------------ 4. indicators
+def _at(seq, days, d):
+    try:
+        return seq[days.index(d.isoformat())]
+    except (ValueError, IndexError, TypeError):
+        return None
+
+
+def indicators(C):
+    import bigreport as BR
+    st, d0 = C["st"], C["day0"]
+    d3 = d0 + timedelta(days=3)
+    out = []
+    # طور التذبذب
+    fc = st.get("rmm_fc") or []
+    now = next((x for x in fc if x["d"] == d0.isoformat()), None) or st.get("rmm_today") or st.get("rmm_now")
+    later = next((x for x in fc if x["d"] == (d0 + timedelta(days=7)).isoformat()), None)
+    if now:
+        ph, amp = int(now["phase"]), float(now["amp"])
+        wet = ph in (7, 8, 1)
+        mean = ("طور داعم للأمطار لكنه ضعيف الشدة" if wet and amp < 1 else "طور داعم للأمطار" if wet else
+                "طور غير داعم" if amp >= 1 else "ضعيف الشدة، أثره قريب من المعتاد")
+        out.append(["طور التذبذب (مادن-جوليان)", f"الطور {ar(ph)} بشدة {R2.n1(amp)}",
+                    f"بعد أسبوع الطور {ar(int(later['phase']))} بشدة {R2.n1(float(later['amp']))}" if later else "—",
+                    mean, "خلفية للمملكة كلها في الأسابيع القادمة لا لمنطقة بعينها",
+                    "لا يحدد يوم المطر ولا مكانه، ويضعف أثره دون شدة واحد"])
+    # الرياح
+    rs = (st.get("rsflow") or {}).get("rows") or []
+    r0 = next((x for x in rs if x.get("d") == d0.isoformat()), rs[0] if rs else None)
+    col = (st.get("collide") or {}).get("zones") or []
+    if r0 or col:
+        txt = (r0 or {}).get("text") or []
+        val = txt[0].split(":")[0] if txt else "—"
+        cz = list(dict.fromkeys(z.get("region") for z in col if z.get("region")))
+        out.append(["الرياح وتصادمها", val + (f"، وتصادم سطحي على {jl(cz[:4])}" if cz else ""),
+                    (f"يلتقي التياران فوق البحر عند محاذاة {r0['at']}" if r0 and r0.get("at") else "—"),
+                    "التقاء الرياح يرفع الهواء الرطب من غير أخدود، وهو محفز الخلايا البحرية والساحلية",
+                    jl(cz[:4]) if cz else "سواحل البحر الأحمر", "رياح ١٠ أمتار من جي إف إس، لا تُحل فيها نسائم البحر الصغيرة"])
+    # الرطوبة
+    pe = next((x for x in st.get("pw_ec") or st.get("pw") or [] if x["d"] == d0.isoformat()), None)
+    p3 = next((x for x in st.get("pw_ec") or st.get("pw") or [] if x["d"] == d3.isoformat()), None)
+    if pe:
+        k = max(R2.BOX_NAME, key=lambda q: pe.get(q, {}).get("pct", 0))
+        w_ = pe.get("west", {}).get("pct")
+        out.append(["الرطوبة (الماء القابل للهطول)", f"أعلاها {ar(pe[k]['pct'])}٪ من المعدل فوق {R2.BOX_NAME[k]}"
+                    + (f"، وغرب المملكة {ar(w_)}٪" if w_ and k != "west" else ""),
+                    f"بعد ثلاثة أيام {ar(p3[k]['pct'])}٪ فوق {R2.BOX_NAME[k]}" if p3 and k in p3 else "—",
+                    "مخزون الرطوبة في العمود، لا النقل النشط", "يرفع كفاءة الهطول حيث يوجد رفع فقط",
+                    "ارتفاعه في الشمال ليس دليلًا على تغذية البحر الأحمر والحجاز"])
+    # النهر الجوي
+    rv = st.get("river") or {}
+    rr = next((x for x in rv.get("rows") or [] if x["d"] == d0.isoformat()), None)
+    if rr:
+        g, gate = rr.get("g") or {}, rv.get("gate") or {"hj": 200}
+        hj = g.get("hj", 0)
+        nxt = max((x for x in rv.get("rows") or [] if d0.isoformat() <= x["d"] <= d3.isoformat()),
+                  key=lambda x: (x.get("g") or {}).get("hj", 0), default=None)
+        out.append(["النهر الجوي (الأوروبي)", f"النقل الرطوبي على ساحل جدة ومكة {ar(int(hj))} كجم/م/ث "
+                    + ("فوق" if hj >= gate.get("hj", 200) else "دون") + f" عتبة {ar(int(gate.get('hj', 200)))}",
+                    f"أقواه {ar_date(date.fromisoformat(nxt['d']))} بـ{ar(int((nxt.get('g') or {}).get('hj', 0)))}" if nxt else "—",
+                    "تدفق رطوبي نشط من البحر نحو الساحل", "يرفع فرصة المطر على ساحل جدة ومكة إن وُجد رافع",
+                    "اختُبرت عتبة الساحل وحدها (المطر ٥٠٪ من الأيام فوقها مقابل ١٠٪ دونها)، وجنوب البحر غير مختبر"])
+    # الحمل الحراري
+    e0 = C.get("e0") or []
+    conv = [z for z in e0 if z["best"]["I"] >= 0.5 and z["best"]["K"] >= 0.8]
+    cand = [z for z in e0 if z["best"]["I"] >= 0.5 and z["best"]["K"] < 0.8]
+    if e0:
+        out.append(["الحمل الحراري", (f"بيئة حمل فعّالة على {jl([z['name'] for z in conv][:4])}" if conv else
+                                     "لا تجتمع الطاقة مع الرفع والرطوبة في ساعة واحدة"),
+                    "يتبع الأخدود والتسخين النهاري", "الطاقة مع رفع ورطوبة في الساعة نفسها تطلق الخلايا",
+                    jl([z["name"] for z in conv][:4]) or "—",
+                    (f"طاقة بلا رفع أو رطوبة كافية على {jl([z['name'] for z in cand][:3])} فلا تُعد فرصة" if cand else
+                     "قراءة كل ثلاث ساعات من جي إف إس، والخلايا الفردية أصغر من شبكته")])
+    # كلفن وروسبي
+    tw = st.get("tw") or {}
+    if tw.get("days"):
+        ro, ke = _at(tw.get("ros_ksa"), tw["days"], d0), _at(tw.get("kel_ksa"), tw["days"], d0)
+        ro3, ke3 = _at(tw.get("ros_ksa"), tw["days"], d3), _at(tw.get("kel_ksa"), tw["days"], d3)
+        rr_, kr = tw.get("ros_ref") or 1.0, tw.get("kel_ref") or 1.0
+        if ro is not None and ke is not None:
+            EW = C.get("ew") or {}
+            dsup = (EW.get("comp") or {}).get("D")
+            out.append(["موجات كلفن وعائلة روسبي (جهد السرعة ٢٠٠ هكتوباسكال)",
+                        f"روسبي {R2.n1(ro) if ro >= 0 else '‎−' + R2.n1(-ro)} ({BR.tw_word(ro, rr_)})، وكلفن "
+                        f"{R2.n1(ke) if ke >= 0 else '‎−' + R2.n1(-ke)} ({BR.tw_word(ke, kr)}) مليون م²/ث",
+                        (f"بعد ثلاثة أيام روسبي {BR.tw_word(ro3, rr_)} وكلفن {BR.tw_word(ke3, kr)}" if ro3 is not None and ke3 is not None else "—"),
+                        "السالب تباعد علوي واسع يساعد الصعود", "المملكة كلها، ويُربط بالصعود الفعلي عند ٥٠٠",
+                        "قيمة جهد السرعة وحدها ليست دليل دعم" + (f"؛ والصعود الفعلي في أنشط مناطق الموجة {('قوي' if dsup >= 0.6 else 'متوسط' if dsup >= 0.35 else 'ضعيف')}" if dsup is not None else "")])
+    # الحدث الدافئ السطحي وطاقة الحمل
+    lw = st.get("lowwarm") or {}
+    if lw.get("days"):
+        lo, hi = _at(lw.get("low"), lw["days"], d0), _at(lw.get("high"), lw["days"], d0)
+        lo3 = _at(lw.get("low"), lw["days"], d3)
+        if lo is not None:
+            out.append(["الحدث الدافئ السطحي", f"المؤشر على المنخفضات الغربية {R2.n1(lo) if lo >= 0 else '‎−' + R2.n1(-lo)}"
+                        + (f" وعلى المرتفعات {R2.n1(hi) if hi >= 0 else '‎−' + R2.n1(-hi)}" if hi is not None else ""),
+                        f"بعد ثلاثة أيام {R2.n1(lo3) if lo3 >= 0 else '‎−' + R2.n1(-lo3)}" if lo3 is not None else "—",
+                        "هواء قرب الأرض أدفأ وأرطب من معدله: بيئة للحمل العميق" if lo >= 1 else
+                        "قريب من المعتاد" if lo > -1 else "حدث بارد يكبح المطر على المنخفضات",
+                        "تهامة وسهل مكة والطائف", "يضيف ثقة للمكونات الأخرى ولا يصنع مطرًا وحده"])
+        cap = [(z["best"]["cape"], z["name"]) for z in e0]
+        if cap:
+            mx = max(cap)
+            out.append(["طاقة الحمل", f"أعلاها نحو {ar(int(round(mx[0], -2)))} جول/كجم على {mx[1]}",
+                        "تشتد بعد الظهر وتبقى فوق البحر ليلًا", "وقود الحمل إن وُجد رفع وكسر للكبح",
+                        jl([n for c, n in sorted(cap, reverse=True)[:3]]),
+                        "الطاقة المرتفعة وحدها لا تعني عواصف قوية، وتُقرأ مع الكبح والرطوبة الوسطى"])
+    return out
+
+
+def s_ind(C):
+    rows = indicators(C)
+    B = [{"table": {"head": ["المؤشر", "القيمة أو الوضع الحالي", "التغير المتوقع", "الدلالة الجوية",
+                             "التأثير على مناطق التنبؤ", "حدود الدلالة"], "rows": rows}}] if rows else \
+        [{"p": "تعذّرت قراءة المؤشرات الليلة."}]
+    return sec(HEAD[3], "ind", B)
+
+
+# ------------------------------------------------------------------ 5. maps
+METHOD = ("مؤشر قابلية الهطول من ١٠٠ لكل نقطة، من حقول جي إف إس كل ثلاث ساعات، وليس كمية مطر: الرطوبة (الماء القابل "
+          "للهطول مع رطوبة ٧٠٠ هكتوباسكال) × الرفع (أقوى ما يكون من البرودة العلوية عن معدلها، ودوامية ٥٠٠ هكتوباسكال، "
+          "والتباعد عند ٢٠٠ هكتوباسكال، ويقوى بالتقاء الرياح قرب الأرض بنسبة حتى النصف) × عدم الاستقرار (معدل تناقص "
+          "الحرارة ٩٢٥-٥٠٠، بوزن ٤٠ إلى ١٠٠٪). تُعد النقطة ممطرة حين يبلغ المؤشر ٤٠ في ثالث أقوى قراءة من ثماني قراءات "
+          "يومية (أو ثاني أقوى قراءة ليلية). والانتشار نسبة مساحة المملكة فوق هذه العتبة، والقلب متوسط المؤشر في أقوى "
+          "عُشر من المساحة. والتراكم هو أقصى قراءة لكل نقطة حتى ذلك اليوم. والمرجع موجة ١٠ نوفمبر، أقوى موجة واسعة في "
+          "سجلنا، بالطريقة نفسها. ضُبطت العتبة على ١٠-١٨ نوفمبر ٢٠٢٦ بأمطار الأقمار الصناعية.")
+
+
+def s_maps(C, out_dir):
+    import report5 as R5
+    s = R5.s_maps(C, out_dir)
+    blocks = []
+    for b in s["blocks"]:
+        if b.get("note", "").startswith("من قراءتنا للصورة الكبرى"):
+            blocks.append({"note": "خرائط مؤشر مركب لا كميات أمطار بالملليمتر، ولا تدخلها أمطار النماذج."})
+            continue
+        if b.get("note"):
+            b = dict(b, note=b["note"].replace("قلبها", "قلب الموجة").replace("التراكم", "تراكم المؤشر", 1))
+        blocks.append(b)
+    if C.get("wmaps"):
+        blocks.append({"note": METHOD})
+    return sec(HEAD[4], "maps", blocks)
+
+
+# ------------------------------------------------------------------ 6. what could change the forecast
+def factors(C, full):
+    """1-3 decisive factors: [factor, expected state, base, alternative, effect]"""
+    import report5 as R5
+    out = []
+    w = C.get("nw")
+    J = C.get("jm") or (R5._jm_hours(C) if w else None)
+    if w and J and J["meet"]:
+        cvh = [x for x in J["meet"] if "cv" in x[2]]
+        rh = max(x[3] for x in J["meet"])
+        if cvh:
+            out.append(["تصادم الرياح السطحية أمام جدة", f"يتشكل {R5._hours_w(cvh)} مع رطوبة ٧٠٠ حتى {ar(rh)}٪",
+                        "يثبت التصادم فيمتد المطر من الساحل إلى جدة ومكة", "يتأخر أو ينزاح إلى البحر",
+                        "يبقى القلب بحريًا بين ينبع ورابغ، ويقل المطر على جدة ومكة"])
+        else:
+            out.append(["الصعود عند ٥٠٠ فوق جدة ومكة", f"{R5._hours_w(J['meet'])} مع رطوبة حتى {ar(rh)}٪",
+                        "يثبت الصعود في ساعات الرطوبة فيمتد المطر إلى جدة ومكة", "يضعف الصعود",
+                        "يبقى القلب بحريًا"])
+    nb = C.get("nb")
+    if w and nb:
+        lon = nb.get("lon_max")
+        out.append(["طرف الأخدود والمرتفع الشرقي",
+                    ("الأخدود محجوز غرب البحر الأحمر" if nb.get("blocked") else "الأخدود يتقدم شرقًا")
+                    + (f" عند خط الطول {ar(int(lon))}°" if lon else ""),
+                    "يعمل الأخدود أمام محوره على البحر والساحل الشمالي الغربي",
+                    "يضعف المرتفع فوق إيران فيتقدم الأخدود شرقًا" if nb.get("blocked") else "يشتد المرتفع فينكسر الأخدود شمالًا",
+                    "يتسع المطر نحو الحجاز ووسط المملكة" if nb.get("blocked") else "يقل المطر جنوبًا ويبقى في الشمال"])
+    an = C.get("an") or C["st"].get("analogs") or {}
+    if w and an.get("rh") is not None:
+        out.append(["الرطوبة عند ٧٠٠ هكتوباسكال غرب المملكة", f"{ar(int(an['rh']))}٪ في توقع الأوروبي",
+                    "تبقى قريبة من عتبة الحالات الغزيرة المشابهة (٤٥٪)", "تجف الطبقة الوسطى",
+                    "تقل الغزارة وتبقى زخات متفرقة قصيرة العمر"])
+    if not out:
+        out.append(["عودة الرطوبة مع أخدود قادم", "لا موجة قريبة", "يستمر الاستقرار", "يتقدم أخدود من الشمال الغربي مع رطوبة البحر الأحمر",
+                    "تعود الزخات إلى الحجاز والشمال الغربي"])
+    return out[:3]
+
+
+def s_change(C, full):
+    B = [{"table": {"head": ["العامل الحاسم", "الوضع المتوقع", "السيناريو الأساسي", "السيناريو البديل", "الأثر"],
+                    "rows": factors(C, full)}}]
+    wav = _full_sec(full, "waves")
+    t = _table_with(wav, "السيناريو")
+    if t:
+        B.append({"h": "السيناريوهات"})
+        B.append(t)
+    return sec(HEAD[5], "change", B)
+
+
+# ------------------------------------------------------------------ 7. verification
+def s_verif(C, out_dir):
+    import verif
+    vl = verif.load(out_dir) if out_dir else {"fc": {}, "obs": {}}
+    a, b, c, d_, days = verif.table(vl)
+    n = a + b + c
+    B = []
+    first = min(vl["fc"]) if vl.get("fc") else None
+    t = ("يُحفظ حكم كل ليلة على المناطق الثلاث عشرة" + (f" منذ {ar_date(date.fromisoformat(first), weekday=False)}" if first else "")
+         + "، ويُقارن بأمطار الأقمار الصناعية (بيرسيان الآني، بالأشعة تحت الحمراء، وهي تقلل من عواصف الجبال الصغيرة) بعد "
+         "يومين من كل يوم. الحدث: حكم «متوسطة» فأكثر، ورصد ملم فأكثر على ٢٪ من مساحة المنطقة. ")
+    if days == 0:
+        t += "ولم يكتمل رصد أي يوم بعد، فلا تُحسب مقاييس الأداء."
+    elif n < verif.MIN_EVENTS:
+        t += (f"واكتمل رصد {ar(days)} {'يوم' if days == 1 or days > 10 else 'أيام'} فيها {ar(n)} حالة مطر توقعًا أو رصدًا، "
+              f"وهي دون {ar(verif.MIN_EVENTS)} حالة، فلا تُحسب منها المقاييس بعد.")
+    B.append({"p": t})
+    if days and n >= verif.MIN_EVENTS:
+        pod, far, csi, bias = a / max(a + c, 1), b / max(a + b, 1), a / max(n, 1), (a + b) / max(a + c, 1)
+        B.append({"table": {"head": ["المقياس", "القيمة", "معناه"], "rows": [
+            ["نسبة الاكتشاف", f"{ar(int(round(100 * pod)))}٪", "من الحالات الممطرة التي توقعناها"],
+            ["نسبة الإنذار الكاذب", f"{ar(int(round(100 * far)))}٪", "من توقعاتنا التي لم تمطر"],
+            ["مؤشر النجاح الحرج", f"{ar(int(round(100 * csi)))}٪", "الإصابات من مجموع الإصابات والأخطاء"],
+            ["الانحياز", R2.n1(bias), "فوق ١ يعني توقعًا زائدًا، ودونه توقعًا ناقصًا"]]}})
+        B.append({"note": f"الفترة: {ar(days)} يومًا، {ar(n)} حالة. مقياس المهارة الجزئية لا يُحسب بعد لأنه يحتاج حقل رصد "
+                          "شبكيًا يقارن بحقل التوقع، وسيُضاف حين يُحفظ حقل الرصد اليومي."})
+    else:
+        B.append({"note": "مقياس المهارة الجزئية لا يُحسب بعد: يحتاج حقل رصد شبكيًا مع عينة كافية."})
+    q = C["st"].get("qpf_cmp") or {}
+    if q.get("d") == C["day0"].isoformat() and q.get("models"):
+        parts = []
+        for m, nm in (("ec", "الأوروبي"), ("gfs", "جي إف إس")):
+            x = q["models"].get(m)
+            if x:
+                parts.append(f"{nm}: اتفاق على {ar(len(x['both']))}، وانفردت قراءتنا بـ{ar(len(x['ours_only']))}، "
+                             f"وانفرد النموذج بـ{ar(len(x['model_only']))}")
+        if parts:
+            B.append({"p": "سجل الاستقلالية: بعد تثبيت توقع اليوم من المكونات قورنت مناطقه الثلاثون بمطر النموذجين، ولم "
+                           "يُعدَّل التوقع بها؛ " + "؛ و".join(parts) + ". ويُحفظ السجل لتقييم استقلالية التحليل بعد الرصد."})
+    return sec(HEAD[6], "verif", B)
+
+
+def qpf_log(C, out_dir):
+    """the model rain of today read AFTER the forecast is fixed (charter part 6): zones we call against the zones each
+    model wets with 1 mm; saved to st["qpf_cmp"] and reports/qpf_cmp_YYYYMMDD.json; the call is never changed"""
+    import engine as E
+    import qpf
+    st = C["st"]
+    cy = str(st.get("cycle") or "")
+    if len(cy) != 10:
+        return None
+    d = C["day0"]
+    a, b = qpf.end_utc(d - timedelta(days=1)), qpf.end_utc(d)
+    F = qpf.fetch(cy, sorted({qpf.fh_of(cy, a), qpf.fh_of(cy, b)}))
+    la, lo, _, _ = qpf._grid()
+    fields = {m: F[m][qpf.fh_of(cy, b)] - F[m][qpf.fh_of(cy, a)] for m in F
+              if qpf.fh_of(cy, a) in F[m] and qpf.fh_of(cy, b) in F[m]}
+    if not fields:
+        return None
+    ours = [z["zone"] for z in C.get("e0") or [] if z["call"]]
+    res = {"d": d.isoformat(), "cycle": cy, "ours": ours, "models": E.qpf_compare(ours, fields, la, lo)}
+    st["qpf_cmp"] = res
+    if out_dir:
+        rd = os.path.join(out_dir, "reports")
+        os.makedirs(rd, exist_ok=True)
+        json.dump(res, open(os.path.join(rd, "qpf_cmp_" + d.strftime("%Y%m%d") + ".json"), "w"), ensure_ascii=False)
+    return res
+
+
+# ------------------------------------------------------------------ build
+def _dominant(C, full):
+    dyn = _full_sec(full, "dyn")
+    p = next((b["p"] for b in (dyn or {}).get("blocks") or [] if (b.get("p") or "").startswith(("تظهر", "يظهر", "أخدود", "لا أخدود"))), "")
+    p = _clean(p).split(":")[0].removeprefix("تظهر ملامح ").removeprefix("يظهر ").rstrip(".")
+    return p
+
+
+def build(rep, st, out_dir=None):
+    import engine as E
+    import report4 as R4
+    import report5 as R5
+    out_dir = out_dir or R4.OUT_DIR
+    try:
+        import reportcheck
+        reportcheck.OUT_DIR = out_dir
+    except Exception:  # noqa: BLE001
+        pass
+    full = R4.build(rep, st)
+    full.pop("layout", None)
+    C = R4.LAST_C
+    try:
+        import reportcheck
+        st["analysis_check"] = {"errors": reportcheck.check(full, st)}
+    except Exception as e:  # noqa: BLE001
+        st["analysis_check"] = {"errors": [f"internal auditor crashed: {e!r}"]}
+    if out_dir:
+        try:
+            rd = os.path.join(out_dir, "reports")
+            os.makedirs(rd, exist_ok=True)
+            json.dump(full, open(os.path.join(rd, "analysis_" + C["day0"].strftime("%Y%m%d") + ".json"), "w"),
+                      ensure_ascii=False)
+        except Exception as e:  # noqa: BLE001
+            print("report6: internal analysis not saved:", repr(e), flush=True)
+    # the engine's reading of today, zone by zone (independent of any model rain)
+    try:
+        C["e0"] = E.day_read(st, C["day0"], C["day0"])
+    except Exception as e:  # noqa: BLE001
+        print("report6: engine failed:", repr(e), flush=True)
+        C["e0"] = []
+    try:
+        C["dom"] = _dominant(C, full)
+    except Exception:  # noqa: BLE001
+        C["dom"] = ""
+    C["_drv_list"] = None
+    out = []
+    plan = (s_today, s_wave, lambda c: s_syn(c, full), s_ind, lambda c: s_maps(c, out_dir),
+            lambda c: s_change(c, full), None)
+    for k, f in enumerate(plan):
+        if f is None:
+            break
+        try:
+            out.append(f(C))
+        except Exception as e:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+            print("report6: section failed:", HEAD[k], repr(e), flush=True)
+            out.append(sec(HEAD[k], "error", [{"p": "تعذّر بناء هذا القسم الليلة، وسيُعاد بناؤه في التحديث القادم."}]))
+    # the model rain only now, after the forecast is fixed
+    try:
+        if os.environ.get("QPF_LOG", "1") == "1":
+            qpf_log(C, out_dir)
+    except Exception as e:  # noqa: BLE001
+        print("report6: model rain comparison not made:", repr(e), flush=True)
+    try:
+        out.append(s_verif(C, out_dir))
+    except Exception as e:  # noqa: BLE001
+        print("report6: verification failed:", repr(e), flush=True)
+        out.append(sec(HEAD[6], "verif", [{"p": "تعذّر قراءة سجل التحقق الليلة."}]))
+    for k, x in enumerate(out):
+        x["heading"] = f"{D[k]}. {x['heading']}"
+    new = dict(rep)
+    new.update({"v": 2, "layout": LAYOUT, "brand": R2.BRAND, "credit": R2.CREDIT, "date": ar_date(C["day0"]),
+                "sections": out, "changed": bool(R5._change(C)), "cycle": st.get("cycle")})
+    if C.get("ew"):
+        new["engine"] = {"S": C["ew"]["S"], "grade": C["ew"]["grade"], "comp": {k: round(v, 2) for k, v in C["ew"]["comp"].items()},
+                         "core": {k: C["ew"]["core"][k] for k in ("zone", "d", "S")}, "called": C["ew"]["called"]}
+    new["words"] = R5.report_words(new)
+    st.pop("qpf", None)
+    return new
