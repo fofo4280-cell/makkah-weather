@@ -349,20 +349,30 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
         r["storm"] = None if pk is None else [round(pk), round(mn, 1)]
     peak = [None if r.get("storm") is None else r["storm"][0] for r in rows]
     mean = [None if r.get("storm") is None else r["storm"][1] for r in rows]
+    # the Hijaz panel of the day maps: one value a day (the 12 UTC fields of the day), the river at the Hijaz gate
+    from datetime import datetime as _dt
+    gate = [(d, (r.get("g") or {}).get("hj")) for d, r in zip(days, rows)]
+    dser = {"t": [], "v": []}
+    for d, p in zip(days, probs):
+        if p is not None:
+            dser["t"].append(_dt(d.year, d.month, d.day, 15))
+            dser["v"].append(RS.sector_max(p, *grid))
+    for r, p in zip(rows, probs):
+        r["hijaz"] = RS.sector_max(p, *grid) if p is not None and grid is not None else None
     for k, m in enumerate(mags):
         if m is None:
             continue
         try:
             draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(cores, days, k))
             if probs[k] is not None:
-                RS.draw(os.path.join(out_fig, f"rst_{k:02d}.png"), probs[k], *grid, land, cores, days, k, peak, mean,
-                        mag=m)
+                RS.draw(os.path.join(out_fig, f"rst_{k:02d}.png"), probs[k], *grid, land, dser,
+                        _dt(days[k].year, days[k].month, days[k].day, 15), mag=m, gate=gate)
         except Exception as e:  # noqa: BLE001
             log("river picture failed", days[k], repr(e)[:160], flush=True)
     hrs = None
     if C is not None and grid is not None:
         try:   # the storm map every 3 hours too (Fahad, 28 Nov 2026), like the winds and the humidity
-            hrs = RS.hourly(cycle, out_fig, days, grid, land, hgt, cores, peak, mean, mags, C, js, is_, log=log)
+            hrs = RS.hourly(cycle, out_fig, days, grid, land, hgt, mags, C, js, is_, gate=gate, log=log)
         except Exception as e:  # noqa: BLE001
             log("river storms hourly failed:", repr(e)[:160], flush=True)
     texts, first = lines(rows)

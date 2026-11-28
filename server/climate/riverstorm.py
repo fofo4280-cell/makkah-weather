@@ -28,6 +28,26 @@ KSA_TOWNS = [("تبوك", 28.38, 36.57, "e"), ("ضباء", 27.35, 35.70, "w"), (
              ("حائل", 27.52, 41.69, "e"), ("بريدة", 26.33, 43.97, "e"), ("سكاكا", 29.97, 40.21, "e"),
              ("عرعر", 30.98, 41.04, "e"), ("الدمام", 26.43, 50.10, "s"), ("العلا", 26.61, 37.92, "e"),
              ("خيبر", 25.70, 39.29, "e"), ("وادي الدواسر", 20.47, 44.78, "e")]
+# the storm map over Arabia only (Fahad, 28 Nov 2026: «احذف ما يخص بحر العرب لأنه لا يهمنا في الجزيرة العربية»): south,
+# north, west, east; the time panel follows three fixed stretches of the Hijaz coast (sea + coast + near slopes)
+MAP_BOX = (12.0, 33.0, 32.5, 60.0)
+SECTORS = [("الشمال: ضباء والوجه وتبوك", (25.9, 29.6, 34.4, 37.2), "#3d6fd6"),
+           ("الوسط: أملج وينبع ورابغ", (22.5, 25.9, 36.6, 39.3), "#e0891c"),
+           ("الجنوب: جدة ومكة والليث", (19.9, 22.5, 38.3, 40.2), "#d23a4b")]
+GATE_HJ = 200.0
+PANEL_DAYS = 8                            # the panel shows the first 8 days: the Hijaz storms are a short-range reading                           # river.GATE_IVT["hj"]: the river reaches the Jeddah-Makkah coast
+
+
+def sector_max(p, lat, lon):
+    out = []
+    for _, (s_, n_, w_, e_), _c in SECTORS:
+        j = (lat >= s_) & (lat <= n_)
+        i = (lon >= w_) & (lon <= e_)
+        a = p[np.ix_(j, i)] if p is not None else None
+        out.append(None if a is None or not np.isfinite(a).any() else round(float(np.nanmax(a))))
+    return out
+
+
 CORE_MIN = 250.0
 JUMP_KM = 1200.0                          # the centre moves less than this in a day, or it is another river
 RADIUS_KM = 500.0
@@ -214,6 +234,57 @@ def draw_track(ax, cores, days, k, fam, F, colour_="#1d2530"):
         ax.plot(c[1], c[0], marker="*", ms=12, color="#ffd23a", mec="#1d2530", mew=0.8, zorder=9)
 
 
+def hijaz_panel(fig, rect, series, now, gate, fam, F):
+    """the time panel: the largest chance in each Hijaz stretch every 3 hours (6 after day 6), faint bars where the
+    river reaches the Hijaz gate (IVT >= 200), the shown time marked"""
+    from datetime import datetime, timedelta
+    ax = fig.add_axes(rect)
+    t = series["t"]
+    if not t:
+        ax.axis("off")
+        return
+    t0 = datetime(t[0].year, t[0].month, t[0].day)
+    x = np.array([(q - t0).total_seconds() / 86400 for q in t])
+    xmax = float(min(PANEL_DAYS, np.ceil(x[-1] + 1e-6)))
+    for d_, ivt in (gate or []):
+        if ivt is None or ivt < GATE_HJ:
+            continue
+        xd = (datetime(d_.year, d_.month, d_.day) - t0).days
+        if 0 <= xd < xmax:
+            a = min(.32, .1 + .22 * (ivt - GATE_HJ) / 300)
+            ax.axvspan(xd, xd + 1, ymin=0, ymax=1, color="#5ba6e8", alpha=a, lw=0, zorder=0)
+    for i, (nm_, _b, c_) in enumerate(SECTORS):
+        y = np.array([np.nan if v is None or v[i] is None else v[i] for v in series["v"]], float)
+        ax.plot(x, y, color=c_, lw=1.5, zorder=3)
+    if now is not None:
+        xn = (now - t0).total_seconds() / 86400
+        ax.axvline(xn, color="#1d2530", lw=.9, alpha=.75, zorder=4)
+    ax.set_xlim(0, xmax)
+    ax.set_ylim(0, 100)
+    ax.set_yticks([0, 25, 50, 75, 100])
+    ax.set_yticklabels([F.ar_num(v) for v in (0, 25, 50, 75, 100)], fontsize=6.5, color="#5b6673", family=fam)
+    days_ = [t0 + timedelta(days=k) for k in range(int(xmax))]
+    ax.set_xticks([k + .5 for k in range(len(days_))])
+    ax.set_xticklabels([F.ar_num(d.day) for d in days_], fontsize=6.5, color="#5b6673", family=fam)
+    ax.set_xticks(range(len(days_) + 1), minor=True)
+    ax.tick_params(which="major", length=0)
+    ax.tick_params(which="minor", length=3, color="#c5ccd3")
+    ax.grid(axis="x", which="minor", color="#eef1f4", lw=.6)
+    for s_ in ("top", "right"):
+        ax.spines[s_].set_visible(False)
+    for s_ in ("left", "bottom"):
+        ax.spines[s_].set_color("#c5ccd3")
+    # the key, right to left, above the panel
+    items = [(nm_, c_) for nm_, _b, c_ in SECTORS] + [("النهر يبلغ الحجاز", "#5ba6e8")]
+    xk = 1.0
+    for nm_, c_ in items:
+        ax.text(xk, 1.08, F._rtl(nm_), transform=ax.transAxes, ha="right", va="bottom", fontsize=6.3, color="#33414f",
+                family=fam)
+        ax.plot([xk + .006, xk + .026], [1.115, 1.115], transform=ax.transAxes, color=c_, lw=2.2 if c_ != "#5ba6e8" else 5,
+                alpha=1 if c_ != "#5ba6e8" else .35, clip_on=False)
+        xk -= .04 + .0105 * len(nm_)
+
+
 def draw_panel(fig, rect, days, peak, mean, k, fam, F):
     """the time panel under the map: the largest and the mean chance within 500 km of the core, the shown day marked"""
     ax = fig.add_axes(rect)
@@ -245,7 +316,9 @@ def draw_panel(fig, rect, days, peak, mean, k, fam, F):
              ha="right", va="bottom", fontsize=7, color="#33414f", family=fam)
 
 
-def draw(path, p, lat, lon, land, cores, days, k, peak, mean, mag=None, width_px=1400):
+def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=1400):
+    """series = {"t": [Makkah datetimes], "v": [[north, middle, south] chance]}, now = the shown Makkah time,
+    gate = [(date, IVT at the Hijaz gate)]"""
     import math
     import matplotlib
     matplotlib.use("Agg")
@@ -256,7 +329,7 @@ def draw(path, p, lat, lon, land, cores, days, k, peak, mean, mag=None, width_px
     import figures as F
     import river as RV
     fam = RV._font()
-    S, N, W, E = STORM_BOX                    # the storm map covers only where the chance was made and tested
+    S, N, W, E = MAP_BOX                      # Arabia and its seas only
     j = (lat >= S) & (lat <= N)
     i = (lon >= W) & (lon <= E)
     la, lo = lat[j], lon[i]
@@ -312,7 +385,8 @@ def draw(path, p, lat, lon, land, cores, days, k, peak, mean, mag=None, width_px
         dx, dy, ha = {"e": (.4, 0, "left"), "w": (-.4, 0, "right"), "s": (0, -.55, "center"), "n": (0, .55, "center")}[side]
         ax.text(x + dx, y + dy, F._rtl(nm), ha=ha, va="center", fontsize=5.6, color="#69737e", family=fam,
                 path_effects=soft, zorder=6, fontweight="normal", alpha=.95)
-    draw_track(ax, cores, days, k, fam, F)
+    for nm_, (s_, n_, w_, e_), c_ in SECTORS:   # the three stretches the panel follows, as thin outlines
+        ax.plot([w_, e_, e_, w_, w_], [s_, s_, n_, n_, s_], color=c_, lw=.7, ls=(0, (3, 2)), alpha=.8, zorder=7)
     ax.set_xlim(W, E)
     ax.set_ylim(S, N)
     ax.set_aspect(1 / kx)
@@ -331,11 +405,11 @@ def draw(path, p, lat, lon, land, cores, days, k, peak, mean, mag=None, width_px
     bx.tick_params(length=2, color="#c5ccd3")
     for s in bx.spines.values():
         s.set_visible(False)
-    fig.text(0.5, (pan_h + 0.83 * key_h) / tot, F._rtl("احتمال العاصفة الرعدية الشديدة خلال اليوم (٪)"), ha="center",
+    fig.text(0.5, (pan_h + 0.83 * key_h) / tot, F._rtl("احتمال العاصفة الرعدية الشديدة (٪)"), ha="center",
              va="center", fontsize=7.5, color="#33414f", family=fam)
-    fig.text(0.5, (pan_h + 0.06 * key_h) / tot, F._rtl("الخطوط الزرقاء: حد النهر ٢٦٠ و٤٨٠ — النقاط: قلب النهر يومًا بيوم"),
+    fig.text(0.5, (pan_h + 0.06 * key_h) / tot, F._rtl("الخطوط الزرقاء: حد النهر الجوي ٢٦٠ و٤٨٠ — المربعات المتقطعة: قطاعات ساحل الحجاز في اللوحة"),
              ha="center", va="center", fontsize=6.8, color="#5b6673", family=fam)
-    draw_panel(fig, [0.08, 0.2 * pan_h / tot, 0.86, 0.6 * pan_h / tot], days, peak, mean, k, fam, F)
+    hijaz_panel(fig, [0.07, 0.17 * pan_h / tot, 0.88, 0.6 * pan_h / tot], series, now, gate, fam, F)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     fig.savefig(path, dpi=200, facecolor="#ffffff")
     b = ax.get_position()        # the map's place in the picture, for tap-a-point coordinates on the page (both the
@@ -354,28 +428,39 @@ def draw(path, p, lat, lon, land, cores, days, k, peak, mean, mag=None, width_px
 _H = {}
 
 
-def _frame(job):
+def _prob(job):
     k, h, s, path = job
     g = _H
     try:
         raw = fetch_hour(g["cycle"], s, g["js"], g["is_"])
         if raw is None:
-            return k, h, None
+            return job, None
         p = limit(probability(raw, g["hgt"], g["land"], g["doy"][k], g["C"]), *g["grid"])
-        pk, mn = around(p, g["cores"][k], *g["grid"])
-        draw(path + ".png", p, *g["grid"], g["land"], g["cores"], g["days"], k, g["peak"], g["mean"], mag=g["mags"][k])
+        return job, p.astype(np.float16)
+    except Exception as e:  # noqa: BLE001
+        print("river storms hourly failed", k, h, repr(e)[:160], flush=True)
+        return job, None
+
+
+def _draw(job):
+    (k, h, s, path), p, now = job
+    g = _H
+    try:
+        draw(path + ".png", p.astype(np.float32), *g["grid"], g["land"], g["series"], now, mag=g["mags"][k],
+             gate=g["gate"])
         from PIL import Image
         Image.open(path + ".png").convert("RGB").save(path + ".webp", "WEBP", quality=80, method=4)
         os.remove(path + ".png")
-        return k, h, {"h": h, "s": None if pk is None else [round(pk), round(mn, 1)]}
+        return True
     except Exception as e:  # noqa: BLE001
-        print("river storms hourly failed", k, h, repr(e)[:160], flush=True)
-        return k, h, None
+        print("river storms picture failed", k, repr(e)[:160], flush=True)
+        return False
 
 
-def hourly(cycle, out_fig, days, grid, land, hgt, cores, peak, mean, mags, C, js, is_, procs=2, log=print):
+def hourly(cycle, out_fig, days, grid, land, hgt, mags, C, js, is_, gate=None, procs=2, log=print):
     """rsth_KK_HH.webp at every IFS step (3-hourly to 144 h, 6-hourly after), HH = Makkah hour, KK = the river day
-    of that Makkah date; returns hrs[k] = [{h, s: [peak, mean around the core] or None}]"""
+    of that Makkah date; two passes: the chance of every step, then the pictures with the whole Hijaz panel.
+    Returns hrs[k] = [{h, z: [north, middle, south]}]"""
     import time
     from datetime import datetime, timedelta
     from multiprocessing import get_context
@@ -389,13 +474,18 @@ def hourly(cycle, out_fig, days, grid, land, hgt, cores, peak, mean, mags, C, js
         if k is None or mk.hour % 3:
             continue
         jobs.append((k, mk.hour, s, os.path.join(out_fig, f"rsth_{k:02d}_{mk.hour:02d}")))
-    _H.update(cycle=cycle, js=js, is_=is_, grid=grid, land=land, hgt=hgt, cores=cores, days=days, peak=peak,
-              mean=mean, mags=mags, C=C, doy=[d.timetuple().tm_yday for d in days])
-    ts, res = time.time(), {}
+    _H.update(cycle=cycle, js=js, is_=is_, grid=grid, land=land, hgt=hgt, mags=mags, C=C, gate=gate,
+              doy=[d.timetuple().tm_yday for d in days])
+    ts = time.time()
     with get_context("fork").Pool(procs) as pool:
-        for k, h, r in pool.imap_unordered(_frame, jobs):
-            if r:
-                res.setdefault(k, []).append(r)
-    log("river storms hourly:", sum(len(v) for v in res.values()), "of", len(jobs), "frames in",
-        int(time.time() - ts), "s", flush=True)
+        got = [r for r in pool.imap(_prob, jobs) if r[1] is not None]
+    when = lambda j: t0 + timedelta(hours=j[2] + 3)  # noqa: E731
+    _H["series"] = {"t": [when(j) for j, _ in got], "v": [sector_max(p.astype(np.float32), *grid) for _, p in got]}
+    with get_context("fork").Pool(procs) as pool:
+        ok = list(pool.imap(_draw, [(j, p, when(j)) for j, p in got]))
+    res = {}
+    for (j, _p), v, o in zip(got, _H["series"]["v"], ok):
+        if o:
+            res.setdefault(j[0], []).append({"h": j[1], "z": v})
+    log("river storms hourly:", sum(ok), "of", len(jobs), "frames in", int(time.time() - ts), "s", flush=True)
     return [sorted(res.get(k, []), key=lambda x: x["h"]) for k in range(len(days))]
