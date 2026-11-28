@@ -505,8 +505,9 @@ def check5(report, st, img=None):
             if bad in t:
                 err.append(f"stock phrase «{bad}» in section {i + 1}")
     n = report5.report_words(report)
-    if n > report5.MAX_WORDS:
-        err.append(f"length: {n} words, over {report5.MAX_WORDS}")
+    cap = report5.word_cap(report)
+    if n > cap:
+        err.append(f"length: {n} words, over {cap}")
     # repetition: a clause of 45+ characters twice, a run of 6 words twice in one text, a doubled word
     seen = {}
     for i, j, t in T:
