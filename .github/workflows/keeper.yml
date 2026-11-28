@@ -80,6 +80,20 @@ jobs:
                 post actions/workflows/climate.yml/dispatches '{"ref":"main"}' || echo "dispatch failed"
               fi
             fi
+            # the oscillation maps after every GFS cycle (maps.yml, 28 Nov 2026 Fahad): GitHub skipped the 17:17 run on
+            # 28 Nov. Due cycle = the 6-hour slot 5 h 20 min ago; start maps.yml when the page's maps are older and no
+            # maps run started in the last 3 hours
+            due=$(date -u -d "@$(( ($(date +%s) - 19200) / 21600 * 21600 ))" +%Y%m%d%H)
+            have=$(raw climate-data/mjo.json | python3 -c "import json,sys; b=json.load(sys.stdin); print(b.get('maps_cycle') or b.get('cycle',''))" 2>/dev/null || echo x)
+            if [ "$have" != x ] && [ "$have" \< "$due" ] && ! busy maps.yml && ! busy climate.yml; then
+              last=$(api "actions/workflows/maps.yml/runs?per_page=1" | python3 -c "
+          import json,sys,datetime as d; r=json.load(sys.stdin)['workflow_runs']
+          print(int((d.datetime.now(d.timezone.utc)-d.datetime.fromisoformat(r[0]['created_at'].replace('Z','+00:00'))).total_seconds()) if r else 99999)" 2>/dev/null || echo 0)
+              if [ "$last" -gt 10800 ]; then
+                echo "$(date -u +%H:%M) maps of GFS $due missing (page has $have): starting maps.yml"
+                post actions/workflows/maps.yml/dispatches '{"ref":"main"}' || echo "dispatch failed"
+              fi
+            fi
             sleep 300
           done
           echo "handing over to the next keeper"
