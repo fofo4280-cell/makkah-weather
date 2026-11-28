@@ -1351,6 +1351,22 @@ def wave_set(st, day0):
         score[d] = BR.wave_score(st, d, day0, BR.strength(st, d), c)["score"]
     base = BR.wave_list(st, day0, days, fac, cur_end)
     if cur_end >= day0:
+        # the spell runs on through the next days that gather the rain-making ingredients, and a driver window that
+        # touches it is the same wave (29 Nov 2026: drivers on 29 Nov and 1 Dec, not 30 Nov, cut the wave of 29 Nov-
+        # 1 Dec into a one-day wave of today and another on 1 Dec, and the self-check blocked the report)
+        ir_ = {r["d"]: r for r in st.get("wave_rain") or [] if r.get("kind") == "ingr"}
+        act_ = lambda d: (lambda r: r is not None and ((r.get("core") or 0) >= PULSE_CORE
+                                                       or (r.get("cover") or 0) >= PULSE_COVER))(ir_.get(d.isoformat()))
+        while True:
+            nxt = cur_end + timedelta(days=1)
+            j = next((w for w in base if w["start"] <= nxt and w["end"] >= day0), None)
+            if j is not None:
+                cur_end = max(cur_end, j["end"])
+                base = [w for w in base if w is not j]
+            elif nxt in days and act_(nxt):
+                cur_end = nxt
+            else:
+                break
         # the supportive spell that is already on (from today) is a wave window too: its pulses of rain-making
         # ingredients lead the report until they end (Fahad, 28 Nov 2026: «كيف تتحدث عن موجة في ١٢ ديسمبر كموجة
         # قادمة وموجتنا من ٢٩ الى ٢ لم تبدأ بعد»). Without a pulse the spell is only background, not a wave.

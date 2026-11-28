@@ -30,6 +30,7 @@ LAYOUT = 5
 HEAD = ("توقعات الأمطار اليوم", "أقرب موجة خصب", "خرائط الأمطار التراكمية", "ما قد يغير التوقع")
 D = tuple(ar(k) for k in range(1, 5))
 MAX_WORDS = 700
+TABLE_BASE = 150   # words of the today table inside MAX_WORDS; a wider rainy day's places are never cut (29 Nov 2026)
 # the system classes of the charter
 T_LOCAL, T_TROP, T_TROUGH, T_MIX, T_TERR, T_SEA = ("حمل حراري محلي", "نشاط مداري ورطوبي", "نظام أخدودي",
                                                   "نظام مختلط (مداري وأخدودي)", "حمل حراري تضاريسي", "خلايا بحرية")
@@ -106,7 +107,7 @@ def today_rows(C):
                     continue
                 cause = r["why"].get(p) or ""
                 sy = _system(cause, r, C)
-                nat = ("مطر خفيف متواصل " + prob if sy == T_TROP else
+                nat = ("مطر خفيف متواصل " + prob.removesuffix("ة") if sy == T_TROP else
                        f"زخات {'رعدية ' if tier != 'light' else ''}{TIER[tier]} {prob}")
                 key = (sy, _when(cause, r, C), nat)
                 grp.setdefault(key, []).append(p)
@@ -543,11 +544,24 @@ def s_key(C):
 
 
 # ------------------------------------------------------------------ build
+def word_cap(rep):
+    """MAX_WORDS, raised by the today table's words beyond TABLE_BASE: its rainy places are never trimmed, so a wide
+    rainy day (29 Nov 2026: 19 rows, the report blocked at 850 words) is not held back by its own places"""
+    n = 0
+    try:
+        tab = next((b["table"] for b in rep["sections"][0]["blocks"] if "table" in b), None)
+        if tab:
+            n = sum(words(str(x)) for x in tab["head"]) + sum(words(str(x)) for r in tab["rows"] for x in r)
+    except Exception:  # noqa: BLE001
+        n = 0
+    return MAX_WORDS + max(0, n - TABLE_BASE)
+
+
 def _trim(rep):
     """keep the text within MAX_WORDS: shorter lists first (drivers, stages), never the table's rainy places"""
     for s in rep["sections"]:
         for b in s["blocks"]:
-            if report_words(rep) <= MAX_WORDS:
+            if report_words(rep) <= word_cap(rep):
                 return rep
             if isinstance(b.get("ul"), list) and len(b["ul"]) > 3:
                 b["ul"] = b["ul"][:3]
