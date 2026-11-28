@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       ref: {description: 'code branch', default: 'saudi-wrf'}
+      target: {description: 'data branch (climate-data is the page; another branch for a preview)', default: 'climate-data'}
 
 permissions:
   contents: write
@@ -26,7 +27,7 @@ jobs:
       - run: pip install -q numpy scipy pillow pygrib matplotlib cartopy arabic-reshaper python-bidi
       - name: Draw
         run: |
-          git clone -q --depth 1 --branch climate-data "https://github.com/${GITHUB_REPOSITORY}" out
+          git clone -q --depth 1 --branch "${{ inputs.target || 'climate-data' }}" "https://github.com/${GITHUB_REPOSITORY}" out
           cd code/server/climate
           python3 - <<'PY'
           import json, os, time, sys
@@ -56,4 +57,4 @@ jobs:
           cd out
           git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" add -A fig mjo.json
           git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" commit -q -m "river redraw $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3; do git push -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:climate-data && break; sleep 20; git pull -q --rebase origin climate-data; done
+          for i in 1 2 3; do git push -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:${{ inputs.target || 'climate-data' }} && break; sleep 20; git pull -q --rebase origin ${{ inputs.target || 'climate-data' }}; done
