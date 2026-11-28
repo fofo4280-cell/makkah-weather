@@ -385,8 +385,6 @@ def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=140
         dx, dy, ha = {"e": (.4, 0, "left"), "w": (-.4, 0, "right"), "s": (0, -.55, "center"), "n": (0, .55, "center")}[side]
         ax.text(x + dx, y + dy, F._rtl(nm), ha=ha, va="center", fontsize=5.6, color="#69737e", family=fam,
                 path_effects=soft, zorder=6, fontweight="normal", alpha=.95)
-    for nm_, (s_, n_, w_, e_), c_ in SECTORS:   # the three stretches the panel follows, as thin outlines
-        ax.plot([w_, e_, e_, w_, w_], [s_, s_, n_, n_, s_], color=c_, lw=.7, ls=(0, (3, 2)), alpha=.8, zorder=7)
     ax.set_xlim(W, E)
     ax.set_ylim(S, N)
     ax.set_aspect(1 / kx)
@@ -407,7 +405,7 @@ def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=140
         s.set_visible(False)
     fig.text(0.5, (pan_h + 0.83 * key_h) / tot, F._rtl("احتمال العاصفة الرعدية الشديدة (٪)"), ha="center",
              va="center", fontsize=7.5, color="#33414f", family=fam)
-    fig.text(0.5, (pan_h + 0.06 * key_h) / tot, F._rtl("الخطوط الزرقاء: حد النهر الجوي ٢٦٠ و٤٨٠ — المربعات المتقطعة: قطاعات ساحل الحجاز في اللوحة"),
+    fig.text(0.5, (pan_h + 0.06 * key_h) / tot, F._rtl("الخطوط الزرقاء: حد النهر الجوي ٢٦٠ و٤٨٠"),
              ha="center", va="center", fontsize=6.8, color="#5b6673", family=fam)
     hijaz_panel(fig, [0.07, 0.17 * pan_h / tot, 0.88, 0.6 * pan_h / tot], series, now, gate, fam, F)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
