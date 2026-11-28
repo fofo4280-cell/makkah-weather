@@ -376,6 +376,13 @@ SEC_NAMES = {"s1": "١. الخلاصة التنفيذية", "s2": "٢. توقع�
 # ------------------------------------------------------------------ the whole report
 def build(rep, st):
     """the new layout only (Fahad, 17 Nov 2026): a section that fails is replaced by a note, never by the old text"""
+    try:   # the master charter (Fahad 29 Nov 2026, docs/MASTER.md): seven fixed sections, the independent engine
+        import report6
+        return report6.build(rep, st)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        print("report6: build failed, the short bulletin instead:", repr(e), flush=True)
     try:   # the short published report (Fahad 28 Nov 2026): today, the nearest fertile wave, the cumulative maps,
         # the decisive factor; the ten-section analysis (report4) runs inside it, kept internal
         import report5

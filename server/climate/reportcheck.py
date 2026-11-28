@@ -70,6 +70,8 @@ def _texts(report):
 
 
 def check(report, st, img=None):
+    if report.get("layout") == 6:      # the master charter's seven sections (report6.py, Fahad 29 Nov 2026)
+        return check6(report, st, img)
     if report.get("layout") == 5:      # the short published report (report5.py, Fahad 28 Nov 2026)
         return check5(report, st, img)
     err = []
@@ -471,12 +473,13 @@ def _dates_ok(T, day0):
     return err
 
 
-def check5(report, st, img=None):
+def _core(report, st, img, P):
     """the auditor of the short report: the four sections in order; Arabic only; at most 700 words; the today table
     holds rainy places only, none twice; no banned stock phrase, no repeated clause or run of 6 words; the dates;
     the wave of section 2 is the current one; tonight's sea cells and sweep activity named; the maps present, dated,
     quantitative or labelled qualitative; the change sentence only when a change was found, one sentence"""
     import report5
+    HEAD5 = P['heads']
     err = []
     secs = report.get("sections") or []
     if len(secs) != len(HEAD5):
@@ -505,7 +508,7 @@ def check5(report, st, img=None):
             if bad in t:
                 err.append(f"stock phrase «{bad}» in section {i + 1}")
     n = report5.report_words(report)
-    cap = report5.word_cap(report)
+    cap = P['cap'](report)
     if n > cap:
         err.append(f"length: {n} words, over {cap}")
     # repetition: a clause of 45+ characters twice, a run of 6 words twice in one text, a doubled word
@@ -535,8 +538,8 @@ def check5(report, st, img=None):
     if secs:
         tab = next((b["table"] for b in secs[0]["blocks"] if "table" in b), None)
         if tab:
-            if len(tab["head"]) != 5:
-                err.append("today table: not five columns")
+            if len(tab["head"]) != P['ncol']:
+                err.append(f"today table: not {P['ncol']} columns")
             places = []
             for r in tab["rows"]:
                 if any(x in r[3] for x in DRY) or not r[3].strip():
@@ -551,8 +554,8 @@ def check5(report, st, img=None):
                         err.append(f"today table: «{p}» twice")
                     places.append(p)
         summ = " ".join(b.get("p", "") for b in secs[0]["blocks"] if "p" in b)
-        if summ and len(re.findall(r"[.؟!](?:\s|$)", summ)) > 3:
-            err.append("today summary: more than three sentences")
+        if summ and len(re.findall(r"[.؟!](?:\s|$)", summ)) > P['sent']:
+            err.append(f"today summary: more than {P['sent']} sentences")
     day0 = date.fromisoformat(report.get("day") or date.today().isoformat())
     err += _dates_ok(T, day0)
     # the wave: the current one, never dropped (a day of the next five gathering the ingredients lies in its window)
@@ -577,7 +580,7 @@ def check5(report, st, img=None):
         if chs and len(re.findall(r"[.؟!](?:\s|$)", chs[0]["p"])) > 1:
             err.append("change: more than one sentence")
         # the maps: our reading, never model rain (Fahad 28 Nov 2026, 04:07), dated, of the wave's days
-        mb = secs[2]["blocks"] if len(secs) > 2 else []
+        mb = secs[P['maps']]["blocks"] if len(secs) > P['maps'] else []
         imgs = [b_ for b_ in mb if b_.get("img")]
         mt = " ".join(b_.get("note") or b_.get("p") or "" for b_ in mb)
         if a and not imgs:
@@ -587,9 +590,9 @@ def check5(report, st, img=None):
         if "ملم" in mt or "النموذج" in mt.replace("لا من مطر النماذج", ""):
             err.append("maps: amounts or model rain in the maps section")
         for b_ in mb:
-            if b_.get("note", "").startswith(("التراكم", "إجمالي")) and "بتوقيت مكة" not in b_["note"]:
+            if b_.get("note", "").startswith(("التراكم", "تراكم المؤشر", "إجمالي")) and "بتوقيت مكة" not in b_["note"]:
                 err.append("maps: a map without its period")
-            if b_.get("note", "").startswith(("التراكم", "إجمالي")) and a:
+            if b_.get("note", "").startswith(("التراكم", "تراكم المؤشر", "إجمالي")) and a:
                 d1_, d2_ = _span(b_["note"], day0)
                 if d1_ and (d1_ < a or d2_ > b):
                     err.append(f"maps: a map outside the wave's days ({d1_}..{d2_})")
@@ -615,6 +618,45 @@ def check5(report, st, img=None):
         err.append(f"tonight not checked: {e!r}")
     return sorted(set(err), key=err.index)
 
+
+
+def check5(report, st, img=None):
+    """the auditor of the short report (layout 5, report5.py)"""
+    import report5
+    return _core(report, st, img, {"heads": HEAD5, "cap": report5.word_cap, "ncol": 5, "sent": 3, "maps": 2})
+
+
+HEAD6 = ("خلاصة اليوم", "أقرب موجة خصب قادمة", "التشخيص السينوبتيكي للصورة الكبرى", "تحليل المؤشرات الجوية",
+         "خرائط التراكم المكاني لمؤشر قابلية الهطول", "ما قد يغير التوقع", "التحقق من التوقعات السابقة")
+
+
+def check6(report, st, img=None):
+    """the auditor of the master charter's report (layout 6, report6.py, Fahad 29 Nov 2026): everything check5 checks
+    (Arabic only, no repetition, dates, the current wave never dropped, tonight's sea cells and sweep named, maps of the
+    wave's days with no model rain or mm), on the seven sections; plus the charter's own rules: «خلاصة اليوم» and
+    «أقرب موجة خصب قادمة» always present and never empty, a six-column today table with a mechanism and a confidence,
+    no percentage next to a confidence or a probability word, the strength out of 5 explained by its components, the
+    run cycle stated, the verification scores only from enough events"""
+    import report6
+    err = _core(report, st, img, {"heads": HEAD6, "cap": lambda r: report6.MAX_WORDS, "ncol": 6, "sent": 6, "maps": 4})
+    secs = report.get("sections") or []
+    alltext = "\n".join(t for *_, t in _texts(report))
+    if secs and not any("دورة التشغيل" in (b.get("note") or "") for b in secs[0].get("blocks") or []):
+        err.append("today: the run cycle is not stated")
+    if re.search(r"(?:الثقة|احتمال(?:ية)?)[^.؛|]{0,25}[٠-٩]+٪", alltext):
+        err.append("a percentage given as confidence or probability")
+    if len(secs) > 1:
+        wt = " ".join(" ".join(map(str, r)) for b in secs[1]["blocks"] if "table" in b for r in b["table"]["rows"])
+        if "من ٥" in wt and "الوزن" not in " ".join(" ".join(b["table"]["head"]) for b in secs[1]["blocks"] if "table" in b) \
+                and not any("لا موجة" in (b.get("p") or "") or "خارج مدى القراءة" in wt for b in secs[1]["blocks"]):
+            err.append("wave: a strength out of 5 without its components and weights")
+    if len(secs) > 6:
+        vt = " ".join(b.get("p") or "" for b in secs[6]["blocks"])
+        import verif
+        if re.search(r"نسبة الاكتشاف|الإنذار الكاذب", " ".join(" ".join(map(str, r)) for b in secs[6]["blocks"] if "table" in b for r in b["table"]["rows"])):
+            if "دون" in vt and "فلا تُحسب" in vt:
+                err.append("verification: scores shown from too small a sample")
+    return sorted(set(err), key=err.index)
 
 OUT_DIR = None
 
