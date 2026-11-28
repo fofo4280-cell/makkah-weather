@@ -60,7 +60,7 @@ jobs:
           src, dst = "/home/runner/out", "/home/runner/latest"
           a = json.load(open(os.path.join(src, "mjo.json")))
           b = json.load(open(os.path.join(dst, "mjo.json")))
-          for k in ("report", "report_check", "ref_cmp", "verif", "cover_hist", "qpf", "analysis_check"):
+          for k in ("report", "report_check", "ref_cmp", "verif", "cover_hist", "qpf", "qpf_cmp", "analysis_check"):
               if k in a:
                   b[k] = a[k]
           json.dump(b, open(os.path.join(dst, "mjo.json"), "w"), ensure_ascii=False, separators=(",", ":"))
