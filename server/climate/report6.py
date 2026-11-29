@@ -719,9 +719,15 @@ def obs_blocks(C, out_dir):
         return [{"h": f"المطر المرصود يوم {ar_date(d)}"},
                 {"p": "لم تنشر ملفات المطر المرصود بالأقمار الصناعية لهذا اليوم بعد، فتُضاف الخريطة في التحديث القادم."}]
     from datetime import datetime as _dt
-    t1 = date.fromisoformat(r["window"][1][:10])
+    return [{"h": f"المطر المرصود يوم {ar_date(d)}"}, {"img": r["img"], "v": _dt.utcnow().strftime("%Y%m%d%H%M%S"),
+            "alt": "المطر المرصود"}, {"note": obs_text(d, r)}]
+
+
+def obs_text(d, r):
+    """the caption of the observed rain picture; the whole day once its last 3-hour file is out (obsday.patch)"""
     h1 = (int(r["window"][1][11:13]) + 3) % 24
-    till = "حتى منتصف الليل" if h1 == 0 else f"حتى الساعة {ar(h1 % 12 or 12)} {'صباحًا' if h1 < 12 else 'مساءً'}"
+    till = ("إلى منتصف الليل" if h1 == 0 else
+            f"حتى الساعة {ar(h1 % 12 or 12)} {'صباحًا' if h1 < 12 else 'مساءً'}، ويكتمل اليوم في الخريطة بعد منتصف الليل")
     top = r["top"]
     t = (f"المطر الذي نزل على المملكة يوم {ar_date(d)} من منتصف الليل {till} بتوقيت مكة، بتقدير الأقمار الصناعية "
          f"(بيرسيان الآني، دقة أربعة كيلومترات)، وغطى ملم فأكثر {R2.cover_pct(r['cover'])} من مساحة المملكة.")
@@ -729,8 +735,7 @@ def obs_blocks(C, out_dir):
         t += f" وأغزر المواقع {top[0]['name']} في {top[0]['region']}، وجدولها في الخريطة."
     else:
         t += " ولم يُرصد مطر يبلغ ملمًا في أي موضع."
-    return [{"h": f"المطر المرصود يوم {ar_date(d)}"}, {"img": r["img"], "v": _dt.utcnow().strftime("%Y%m%d%H%M%S"),
-            "alt": "المطر المرصود"}, {"note": t}]
+    return t
 
 
 def s_verif(C, out_dir):

@@ -131,6 +131,46 @@ def pdir_3h(t):
     return np.where(a < 0, np.nan, a)
 
 
+CM2 = "https://ftp.cpc.ncep.noaa.gov/precip/CMORPH2/CMORPH2NRT/DATA/"
+
+
+def cmorph_30m(t):
+    """CMORPH2 near-real-time (CPC: microwave + IR blend, 0.25 deg) rain (mm) of the half hour that starts at UTC
+    time t, as (rain, lat ascending, lon) over 15-34 N, 34-57 E; None when the file is missing"""
+    import tempfile
+    import netCDF4
+    u = f"{CM2}{t:%Y}/{t:%Y%m}/{t:%Y%m%d}/CMORPH2_0.25deg-30min_{t:%Y%m%d%H%M}.RT.nc"
+    import time
+    raw = None
+    for k in range(3):
+        try:
+            raw = get(u); break
+        except Exception as e:  # noqa: BLE001
+            if "404" in repr(e) or k == 2:
+                print("cmorph2", t, repr(e)[:100], flush=True)
+                return None
+            time.sleep(5 * (k + 1))
+    with tempfile.NamedTemporaryFile(suffix=".nc") as f:
+        f.write(raw); f.flush()
+        with netCDF4.Dataset(f.name) as nc:
+            vs = nc.variables
+            la = np.asarray(vs[next(k for k in vs if k.lower().startswith("lat"))][:], float)
+            lo = np.asarray(vs[next(k for k in vs if k.lower().startswith("lon"))][:], float)
+            name = next(k for k in vs if "prec" in k.lower() or k.lower() in ("cmorph", "rain"))
+            a = np.ma.filled(np.ma.masked_invalid(vs[name][:]).astype(float), np.nan).squeeze()
+            unit = getattr(vs[name], "units", "")
+    lo = (lo + 180) % 360 - 180
+    if la[0] > la[-1]:
+        a, la = a[::-1], la[::-1]
+    jj, ii = (la >= 15) & (la <= 34), (lo >= 34) & (lo <= 57)
+    a = a[np.ix_(jj, ii)]
+    a = np.where(a < 0, np.nan, a)
+    # a rate in mm per hour covers half an hour
+    if "hr" in unit.lower() or "/h" in unit.lower() or not unit:
+        a = a * 0.5
+    return a, la[jj], lo[ii]
+
+
 def zones_day(d, zones=None):
     """{zone: [[share x1000 >= 1 mm per frame], [max x10 per frame], day share x1000 >= 1 mm, day max x10]} of the
     Makkah day d (frames of 3 hours from midnight Makkah = 21 UTC of the day before), troughreach.ZONES boxes;

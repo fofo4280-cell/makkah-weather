@@ -39,7 +39,40 @@ def grid(day):
     j = np.arange(OR._J0, OR._J1); i = np.arange(OR._I0, OR._I1)
     lat = 60.0 - 0.04 * (j + 0.5)
     lon = 0.04 * i + 0.02
-    return tot, lat, lon, t0, t, n
+    tot, chk = mw_check(tot, lat, lon, t0, t)
+    return tot, lat, lon, t0, t, n, chk
+
+
+def mw_check(tot, lat, lon, t0, t1):
+    """PDIR reads rain from cold cloud tops, so it puts rain under cold high cloud that does not rain (Fahad 29 Nov:
+    south of Madinah and Riyadh). CMORPH2 (microwave blend, 0.25 deg) sees the rain itself: a PDIR pixel stays only
+    where CMORPH2 (bilinear onto the pixel) has at least 1 mm over the same hours."""
+    cm, la, lo, k, t = None, None, None, 0, t0
+    want = int((t1 - t0).total_seconds() // 1800)
+    while t < t1:
+        r = OR.cmorph_30m(t)
+        if r is not None:
+            a, la, lo = r
+            cm = np.nan_to_num(a) if cm is None else cm + np.nan_to_num(a)
+            k += 1
+        t += timedelta(minutes=30)
+    if cm is None or k < 0.75 * want:
+        print("cmorph2: only", k, "of", want, "half hours; no check", flush=True)
+        return tot, {"used": False, "halfhours": k, "want": want}
+    # CMORPH2 smoothly onto the 4 km pixels (bilinear: no 25 km squares), rain kept where it reaches 1 mm
+    from scipy.interpolate import RegularGridInterpolator
+    f = RegularGridInterpolator((la, lo), cm, bounds_error=False, fill_value=0.0)
+    LA_, LO_ = np.meshgrid(lat, lon, indexing="ij")
+    cmi = f(np.stack([LA_.ravel(), LO_.ravel()], -1)).reshape(LA_.shape)
+    m = cmi >= 1.0
+    for nm_, (y0, y1, x0, x1) in {"south of Madinah": (23, 24.6, 39, 41.5), "Riyadh": (23.8, 25.5, 45.5, 48)}.items():
+        b = cm[np.ix_((la >= y0) & (la <= y1), (lo >= x0) & (lo <= x1))]
+        print(f"cmorph2 {nm_}: max {b.max():.1f} mm, cells >= 1 mm {int((b >= 1).sum())}/{b.size}", flush=True)
+    was = int((tot >= 1).sum())
+    out = np.where(m, tot, 0.0)
+    kept = int((out >= 1).sum())
+    print(f"cmorph2 {k}/{want} half hours: rain pixels {was} -> {kept}", flush=True)
+    return out, {"used": True, "halfhours": k, "want": want, "removed": round(1 - kept / max(1, was), 3)}
 
 
 def run(day, out_dir):
@@ -47,7 +80,7 @@ def run(day, out_dir):
     g = grid(day)
     if g is None:
         return None
-    a, lat, lon, t0, t1, n = g
+    a, lat, lon, t0, t1, n, chk = g
     regs = sa_geo.regions()
     LA, LO = np.meshgrid(lat, lon, indexing="ij")
     ri = sa_geo.region_of_points(regs, LA.ravel(), LO.ravel()).reshape(a.shape)
@@ -76,11 +109,12 @@ def run(day, out_dir):
                     "lon": float(x)})
     os.makedirs(os.path.join(out_dir, "fig"), exist_ok=True)
     img = "obsrain.png"
-    draw(os.path.join(out_dir, "fig", img), a, lat, lon, regs, top, t0, t1, cover)
-    return {"img": img, "window": [t0.isoformat(), t1.isoformat()], "frames": n, "top": top, "cover": cover}
+    draw(os.path.join(out_dir, "fig", img), a, lat, lon, regs, top, t0, t1, cover, chk.get("used"))
+    return {"img": img, "window": [t0.isoformat(), t1.isoformat()], "frames": n, "top": top, "cover": cover,
+            "mw": chk}
 
 
-def draw(path, a, lat, lon, regs, top, t0, t1, cover):
+def draw(path, a, lat, lon, regs, top, t0, t1, cover, mw=False):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -131,8 +165,14 @@ def draw(path, a, lat, lon, regs, top, t0, t1, cover):
     hh = lambda h: "12 AM" if h == 0 else "12 PM" if h == 12 else f"{h % 12} {'AM' if h < 12 else 'PM'}"
     when = (f"{m0:%a} {mo[m0.month - 1]} {m0.day}, 12 AM to " +
             ("midnight" if m1.hour == 0 else hh(m1.hour)) + " Makkah time")
+    # the name and the logo in the top corner (Fahad 29 Nov 2026); the soft diagonal watermark comes from figures
+    lg = F._logo()
+    if lg is not None:
+        lax = fig.add_axes([0.925, 0.917, 0.05, 0.05 * 11 / 9.6])
+        lax.imshow(lg, interpolation="lanczos"); lax.set_axis_off()
+    fig.text(0.918, 0.945, F.MARK, ha="right", va="center", fontsize=11, color="#33414f", family=fam or None)
     fig.text(0.03, 0.955, "Observed rain over the Kingdom (mm)", fontsize=15, fontweight="bold", color="#1b2733")
-    fig.text(0.03, 0.925, f"{when} · satellite estimate (PERSIANN PDIR-Now, 4 km) · rain ≥1 mm on "
+    fig.text(0.03, 0.925, f"{when} · satellite (PDIR-Now 4 km" + (" + CMORPH2 microwave check" if mw else "") + ") · rain ≥1 mm on "
                           f"{100 * cover:.1f}% of the Kingdom", fontsize=9.5, color="#4a5562")
     cax = fig.add_axes([0.25, 0.06, 0.5, 0.016])
     cb = fig.colorbar(im, cax=cax, orientation="horizontal", ticks=LV[:-1])
@@ -143,7 +183,37 @@ def draw(path, a, lat, lon, regs, top, t0, t1, cover):
     plt.close(fig)
 
 
+def patch(cd):
+    """after midnight: redraw the picture of the day that ended with all its 3-hour files and update the report's
+    caption in the published mjo.json (climate-data clone cd). Returns True when something changed."""
+    import json
+    import report6
+    p = os.path.join(cd, "mjo.json")
+    st = json.load(open(p))
+    rep = st.get("report") or {}
+    day = date.fromisoformat(rep.get("day") or "1970-01-01") - timedelta(days=1)
+    old = st.get("obsday") or {}
+    if old.get("frames") == 8 and old.get("window", [""])[0].startswith((day - timedelta(days=1)).isoformat()):
+        print("already complete"); return False
+    r = run(day, cd)
+    if not r or (old and r["frames"] <= (old.get("frames") or 0)):
+        print("nothing newer", r and r["frames"]); return False
+    st["obsday"] = r
+    from datetime import datetime as _dt
+    for s_ in rep.get("sections") or []:
+        bl = s_.get("blocks") or []
+        for k, b in enumerate(bl):
+            if b.get("img") == r["img"]:
+                b["v"] = _dt.utcnow().strftime("%Y%m%d%H%M%S")
+                if k + 1 < len(bl) and "note" in bl[k + 1]:
+                    bl[k + 1]["note"] = report6.obs_text(day, r)
+    json.dump(st, open(p, "w"), ensure_ascii=False, separators=(",", ":"))
+    print("patched", r["window"], r["frames"]); return True
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "patch":
+        sys.exit(0 if patch(sys.argv[2]) else 3)
     out, d = sys.argv[1], date.fromisoformat(sys.argv[2])
     r = run(d, out)
     import json
