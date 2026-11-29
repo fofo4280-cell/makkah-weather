@@ -870,6 +870,22 @@ def main():
         import traceback
         traceback.print_exc()
         print("severe storm chance failed:", repr(e), flush=True)
+    # 8a7. the same layer from ECMWF for the model page's ECMWF tab (Fahad, 29 Nov 2026: each model its own; svrec.py):
+    #      svr_ec.json + fig/svre_KK.png
+    try:
+        import ecmwf
+        import svrec
+        if ecmwf.available(cycle, 198):
+            sve = svrec.run(cycle, os.path.join(out, "fig"))
+            if sve["days"]:
+                with open(os.path.join(out, "svr_ec.json"), "w") as fh_:
+                    json.dump(sve, fh_, ensure_ascii=False, separators=(",", ":"))
+        else:
+            print("severe storm chance ECMWF: run not complete, skipped", flush=True)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        print("severe storm chance ECMWF failed:", repr(e), flush=True)
 
     # 8b. synoptic Rossby waves at 500 hPa (wavenumbers 4-8) and their activity flux
     wave_rows = []
