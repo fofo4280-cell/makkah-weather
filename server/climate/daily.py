@@ -1339,6 +1339,15 @@ def main():
         rd = os.path.join(out, "reports")
         os.makedirs(rd, exist_ok=True)
         json.dump(status["report"], open(os.path.join(rd, t0.strftime("%Y%m%d") + ".json"), "w"), ensure_ascii=False)
+    try:   # five summary charts, one per tab (tabx.py; Fahad 29 Nov 2026: «اهنئك أبدعت ،، أضفها»), after the
+        # verification log so yesterday's card has the newest observed day; mjo.json is written again with "tabx"
+        import tabx
+        status["tabx"] = tabx.run(status, out, cycle, day0, log=print)
+        json.dump(status, open(os.path.join(out, "mjo.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        print("tab charts failed:", repr(e), flush=True)
     print("done; surge days:", len(surge), "fit:", fit, flush=True)
 
 
