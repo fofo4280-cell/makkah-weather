@@ -172,7 +172,7 @@ def draw(path, a, lat, lon, regs, top, t0, t1, cover, mw=False):
         lax.imshow(lg, interpolation="lanczos"); lax.set_axis_off()
     fig.text(0.918, 0.945, F.MARK, ha="right", va="center", fontsize=11, color="#33414f", family=fam or None)
     fig.text(0.03, 0.955, "Observed rain over the Kingdom (mm)", fontsize=15, fontweight="bold", color="#1b2733")
-    fig.text(0.03, 0.925, f"{when} · satellite estimate (PDIR-Now 4 km" + (", checked by CMORPH2 microwave" if mw else "") + ") · rain ≥1 mm on "
+    fig.text(0.03, 0.925, f"{when} · satellite (PDIR-Now 4 km" + (" + CMORPH2 microwave check" if mw else "") + ") · rain ≥1 mm on "
                           f"{100 * cover:.1f}% of the Kingdom", fontsize=9.5, color="#4a5562")
     cax = fig.add_axes([0.25, 0.06, 0.5, 0.016])
     cb = fig.colorbar(im, cax=cax, orientation="horizontal", ticks=LV[:-1])
