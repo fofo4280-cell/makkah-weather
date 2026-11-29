@@ -151,16 +151,92 @@
     return bm;
   }
 
+  // the video's text is all English (Fahad 29 Nov 2026): card titles, layer buttons, model and date are translated here;
+  // a piece with no English is left out rather than shown in Arabic
+  const EN = {
+    "الحمل الحراري المداري ومركز التذبذب": "Tropical convection and the oscillation centre",
+    "مخطط أطوار التذبذب": "Oscillation phase diagram",
+    "موجات كلفن وعائلة روسبي عند ٢٠٠ هكتوباسكال": "Kelvin and Rossby waves at 200 hPa",
+    "اللوحة الاستوائية الشاملة": "Tropical belt overview",
+    "الحدث الدافئ والبارد قرب الأرض": "Low-level warm and cold event",
+    "طاقة الحمل في الحدث": "Convective energy in the event",
+    "الرياح": "Winds",
+    "تصادم الرياح السطحية": "Surface wind collision",
+    "مكوّن التذبذب المعزول": "Filtered oscillation component",
+    "موجات روسبي في الطبقة الوسطى": "Mid-level Rossby waves",
+    "الرطوبة فوق المملكة": "Moisture over the Kingdom",
+    "رطوبة الجزيرة العربية": "Precipitable water over Arabia",
+    "خرائط الرطوبة والحرارة فوق المملكة": "Humidity and temperature",
+    "النهر الجوي من بحر العرب": "Atmospheric river from the Arabian Sea",
+    "العواصف الرعدية على مسار النهر": "Thunderstorms along the river",
+    "تدفق البحر الأحمر نحو السواحل": "Red Sea flow toward the coasts",
+    "توغّل طاقة الحمل من البحر الأحمر": "Red Sea convective energy reaching inland",
+    "المؤشر": "Index", "التغير خلال ٢٤ ساعة": "24 h change",
+    "٧٠٠ هكتوباسكال": "700 hPa", "٥٠٠ هكتوباسكال": "500 hPa",
+    "تصادم الرياح": "Wind collision", "الخط الزمني": "Timeline", "تدفق البحر الأحمر": "Red Sea flow",
+    "عند ٨٠٠ هكتوباسكال": "At 800 hPa", "الأمطار المرتبطة به": "Associated rain",
+    "رطوبة ٧٠٠": "RH 700 hPa", "رطوبة ٥٠٠": "RH 500 hPa", "حرارة ٥٠٠": "Temperature 500 hPa",
+    "خلاصة العصر": "Afternoon summary", "١١ صباحًا": "11 AM", "١ ظهرًا": "1 PM", "٣ عصرًا": "3 PM",
+    "النموذج الأمريكي": "GFS", "النموذج الأوروبي": "ECMWF", "الأمريكي": "GFS", "الأوروبي": "ECMWF",
+    "عائلة روسبي، متجهة غربًا": "Rossby family, westward", "موجات كلفن، متجهة شرقًا": "Kelvin waves, eastward",
+  };
+  const hasAr = (t) => /[\u0600-\u06ff]/.test(t);
+  const en = (t) => { t = (t || "").trim(); if (!t) return ""; if (EN[t]) return EN[t]; return hasAr(t) ? "" : t; };
+  const latin = (t) => t.replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/٫/g, ".");
+  const WD = { "الأحد": "Sunday", "الاثنين": "Monday", "الثلاثاء": "Tuesday", "الأربعاء": "Wednesday", "الخميس": "Thursday",
+    "الجمعة": "Friday", "السبت": "Saturday" };
+  const MO = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+  const MO_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  // «الاثنين، ٣٠ نوفمبر، الساعة ٣ فجرًا» -> "Monday, Nov 30 · 3 AM Makkah time"
+  function dateEN(s) {
+    s = latin(s || "");
+    const out = [];
+    const wd = Object.keys(WD).find((k) => s.includes(k));
+    const md = s.match(/(\d{1,2})\s*(يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر)(\s*(\d{4}))?/);
+    let d = wd ? WD[wd] : "";
+    if (md) d += (d ? ", " : "") + MO_EN[MO.indexOf(md[2])] + " " + md[1] + (md[4] ? " " + md[4] : "");
+    if (d) out.push(d);
+    let h = "";
+    if (s.includes("منتصف الليل")) h = "12 AM";
+    else {
+      const m = s.match(/(\d{1,2})(:(\d{2}))?\s*(فجرًا|فجرا|صباحًا|صباحا|ظهرًا|ظهرا|عصرًا|عصرا|مساءً|مساء|ليلًا|ليلا)/);
+      if (m) {
+        const n = +m[1], am = /^(فجر|صباح)/.test(m[4]) || (/^ليل/.test(m[4]) && n === 12);
+        h = `${n}${m[3] ? ":" + m[3] : ""} ${am ? "AM" : "PM"}`;
+      }
+    }
+    if (h) out.push(h + " Makkah time");
+    return out.join(" · ") || (hasAr(s) ? "" : s);
+  }
+
+  // the person's name and logo, drawn in the strip's corner (never on the map itself)
+  const MARK = "Fahad AlEissa";
+  let logoBm = null;
+  const logoReady = fetch("logo.png").then((r) => r.blob()).then((b) => createImageBitmap(b)).then((b) => { logoBm = b; })
+    .catch(() => {});
+
   function strip(ctx, W, H0, title, sub) {
     ctx.fillStyle = "#111111"; ctx.fillRect(0, 0, W, H0);
-    ctx.direction = "rtl"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.direction = "ltr"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
     const fam = getComputedStyle(document.body).fontFamily || "sans-serif";
+    // the mark on the right: logo, then the name in a light weight
+    const lg = Math.round(H0 * 0.46), mpx = Math.max(11, Math.round(H0 * 0.21));
+    ctx.font = `400 ${mpx}px ${fam}`;
+    const nameW = ctx.measureText(MARK).width;
+    const xr = W * 0.975, cy = H0 / 2;
+    if (logoBm) {
+      ctx.save(); ctx.beginPath(); ctx.arc(xr - lg / 2, cy, lg / 2, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(logoBm, xr - lg, cy - lg / 2, lg, lg); ctx.restore();
+    }
+    const nx = xr - (logoBm ? lg + mpx * 0.5 : 0) - nameW;
+    ctx.fillStyle = "rgba(255,255,255,.82)"; ctx.fillText(MARK, nx, cy);
+    const room = nx - W * 0.025 - mpx * 1.2;
     const fit = (txt, px, weight) => {
       let s = px; ctx.font = `${weight} ${s}px ${fam}`;
-      while (s > 10 && ctx.measureText(txt).width > W * 0.94) { s -= 1; ctx.font = `${weight} ${s}px ${fam}`; }
+      while (s > 10 && ctx.measureText(txt).width > room) { s -= 1; ctx.font = `${weight} ${s}px ${fam}`; }
     };
-    fit(title, Math.round(H0 * 0.30), 700); ctx.fillStyle = "#ffffff"; ctx.fillText(title, W * 0.97, H0 * 0.34);
-    fit(sub, Math.round(H0 * 0.25), 500); ctx.fillStyle = "#b8b8b8"; ctx.fillText(sub, W * 0.97, H0 * 0.73);
+    fit(title, Math.round(H0 * 0.30), 700); ctx.fillStyle = "#ffffff"; ctx.fillText(title, W * 0.025, H0 * 0.34);
+    fit(sub, Math.round(H0 * 0.25), 500); ctx.fillStyle = "#b8b8b8"; ctx.fillText(sub, W * 0.025, H0 * 0.73);
   }
 
   async function compose(card, root, title, sub, size) {
@@ -195,12 +271,13 @@
     // the panel names (Kelvin / Rossby) over their own picture
     const fam = getComputedStyle(document.body).fontFamily || "sans-serif";
     for (const q of L) {
-      if (!q.tag) continue;
+      const tag = en(q.tag);
+      if (!tag) continue;
       const px = Math.max(14, Math.round(size.H0 * 0.24));
-      ctx.font = `700 ${px}px ${fam}`; ctx.direction = "rtl"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
-      const w = ctx.measureText(q.tag).width + px, xr = X(q.b.right) - px * 0.5, yt = Y(q.b.top) + px * 0.4;
-      ctx.fillStyle = "rgba(17,17,17,.82)"; ctx.fillRect(xr - w, yt, w, px * 1.6);
-      ctx.fillStyle = "#fff"; ctx.fillText(q.tag, xr - px * 0.5, yt + px * 0.8);
+      ctx.font = `700 ${px}px ${fam}`; ctx.direction = "ltr"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      const w = ctx.measureText(tag).width + px, xl = X(q.b.left) + px * 0.5, yt = Y(q.b.top) + px * 0.4;
+      ctx.fillStyle = "rgba(17,17,17,.82)"; ctx.fillRect(xl, yt, w, px * 1.6);
+      ctx.fillStyle = "#fff"; ctx.fillText(tag, xl + px * 0.5, yt + px * 0.8);
     }
     strip(ctx, size.W, size.H0, title, sub);
     return size.cv;
@@ -327,7 +404,8 @@
     const h3 = (card.querySelector("h3") || {}).textContent || "";
     const segs = [...card.querySelectorAll(".seg button.on")].filter((x) => x.offsetParent).map((x) => x.textContent.trim());
     const head = card.querySelector(".map-head small");
-    const title = [h3.trim(), segs.join("، ")].filter(Boolean).join(" — ") + (head && head.textContent ? ` — ${head.textContent.trim()}` : "");
+    const title = [en(h3), segs.map(en).filter(Boolean).join(", "), head ? en(head.textContent) : ""].filter(Boolean).join(" — ");
+    await logoReady;
     const size = {};
     const frames = b - a + 1;
     let skipped = 0;
@@ -335,7 +413,7 @@
       msg(`جارٍ تجهيز اليوم ${AR(i + 1)} من ${AR(frames)}…`);
       r.value = a + i; r.dispatchEvent(new Event("input"));
       await settled(root);
-      try { return await compose(card, root, title, dateOnly(names[a + i] || ""), size); }
+      try { return await compose(card, root, title, dateEN(dateOnly(names[a + i] || "")), size); }
       catch (e) { skipped++; return null; }
     };
     let blob = null, why = "";
