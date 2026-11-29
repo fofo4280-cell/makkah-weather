@@ -321,6 +321,27 @@
     const name = f.single ? "main" : f.date ? f.date : String(f.h).padStart(3, "0");
     return `${base(d)}runs/${S.run}/${dom}/${S.prod}/${name}.png`;
   }
+  // the members of the Kingdom view that hold the WHOLE window of this frame (29 Nov 2026, Fahad: «التراكمي الأوروبي…
+  // مقصوص غير مندمج»): while the regional grids are still running, their 12-to-12 total covers fewer hours than the
+  // finished western grid, and blending a 24 h total beside a 12 h one cut the rain field along the grid edges.
+  // A grid joins the picture only when its window is as long as the longest one; the label says the rest is coming.
+  function memberItems(f) {
+    const d = S.man && S.man.domains[S.dom];
+    if (!d || !d.members || !f) return { items: [], late: 0 };
+    const ms = d.members.map((m) => S.man.domains[m]);
+    const span = (x) => (f.single ? (x[S.prod] ? x[S.prod].to - x[S.prod].from : -1)
+      : f.date ? (((x.days || []).find((y) => y.date === f.date) || {}).hours ?? -1) : 0);
+    const full = Math.max(...ms.map(span));
+    const items = [];
+    let late = 0;
+    d.members.forEach((m, k) => {
+      const url = urlFor(m, f);
+      if (!url) { if (!ms[k].products || ms[k].products.includes(S.prod)) late++; return; }
+      if (span(ms[k]) < full) { late++; return; }
+      items.push({ id: m, url, bounds: ms[k].bounds });
+    });
+    return { items, late };
+  }
   function frameURL(i) {
     const f = S.frames[i], d = S.man && S.man.domains[S.dom];
     if (!f || !d) return null;
@@ -333,10 +354,11 @@
   function preload(i) {
     if (S.prod === "svr") { const j = SVR().j, x = j && S.frames[i] && j.days[S.frames[i].svr]; if (x) loadImg(svrURL(x)); return; }
     const d = S.man && S.man.domains[S.dom];
-    const us = d && d.members ? d.members.map((m) => urlFor(m, S.frames[i])) : [frameURL(i)];
+    const mi = d && d.members ? memberItems(S.frames[i]).items : null;
+    const us = mi ? mi.map((x) => x.url) : [frameURL(i)];
     for (const u of us) if (u) loadImg(u);
     if (cache.size > 240) cache.delete(cache.keys().next().value);
-    if (d && d.members) mosaicURL(d.members.map((m) => ({ id: m, url: urlFor(m, S.frames[i]) }))).catch(() => null);
+    if (mi && mi.length) mosaicURL(mi).catch(() => null);
   }
 
   // two image layers that cross-fade, so playback looks continuous
@@ -354,11 +376,16 @@
     const back = fade.layers[1 - fade.front], front = fade.layers[fade.front];
     back.setBounds(b);
     const img = new Image();
+    // the new picture fades in ON TOP of the old one, and the old one leaves only once the new one covers it: the two
+    // never sit at half strength together, so playback no longer dims and flickers between frames (Fahad 29 Nov 2026:
+    // «لا توجد نعومة وسلاسة بالحركة»)
     img.onload = img.onerror = () => {
       if (tok !== fade.token) return;
       back.setUrl(url);
-      back.setOpacity(1); front.setOpacity(0);
+      back.setZIndex(301); front.setZIndex(300);
+      back.setOpacity(1);
       fade.front = 1 - fade.front;
+      setTimeout(() => { if (fade.layers.includes(front) && fade.layers[fade.front] !== front) front.setOpacity(0); }, 280);
     };
     img.src = url;
   }
@@ -387,13 +414,13 @@
   // boxy): every grid's map is blended into one canvas, each pixel weighted by how far it lies inside its own grid
   // (the grid's boundary zone is left out, then the weight rises over ~40 km). Where grids overlap their colours are
   // averaged, so no seam; where only one grid reaches, its edge fades out instead of ending in a hard box.
-  const MOS = { geo: null, urls: new Map(), token: 0 };
+  const MOS = { geos: new Map(), urls: new Map(), token: 0 };
   const MOS_SKIP = 5, MOS_RAMP = 14, MOS_STEP = 0.018;   // grid cells left out and of the fade; mosaic pixel (deg)
   const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
   const invMercY = (y) => (2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180 / Math.PI;
   function mosaicGeo(ids) {
     const key = S.run + MODEL + ids.join();
-    if (MOS.geo && MOS.geo.key === key) return MOS.geo;
+    if (MOS.geos.has(key)) return MOS.geos.get(key);
     const ds = ids.map((id) => S.man.domains[id]);
     if (ds.some((d) => !d || !d.bounds || !d.points || d.points.x00 == null || !(d.proj || S.man.proj))) return null;
     const s = Math.min(...ds.map((d) => d.bounds[0][0])), w = Math.min(...ds.map((d) => d.bounds[0][1]));
@@ -460,8 +487,42 @@
     const cell = MOS_STEP * 111.32 * Math.cos(((s + n) / 2) * Math.PI / 180) / 3;   // mosaic pixel in 3 km cells
     const fade = new Float32Array(W * H);
     for (let p = 0; p < W * H; p++) fade[p] = Math.max(0, Math.min(1, (dist[p] * cell - MOS_SKIP) / MOS_RAMP));
-    MOS.geo = { key, W, H, bounds: [[s, w], [n, e]], doms, fade, gaps: Int32Array.from(gaps) };
-    return MOS.geo;
+    // Seams (29 Nov 2026, Fahad: «مقصوص غير مندمج»): where one grid ends INSIDE another (not at the outer edge of all
+    // of them). The grids overlap by only ~15 km, and next to its own boundary a grid has not spun its rain up yet, so two
+    // grids can disagree completely across that line (west grid wet, centre grid dry): the 15 km blend still showed a
+    // straight cut. Near a seam the picture is therefore eased towards a wide average, fully on the seam and fading out
+    // ~55 km from it, so a disagreement becomes a soft ramp instead of a line.
+    const seam = new Float32Array(W * H).fill(1e9);
+    let nSeam = 0;
+    doms.forEach((g) => {
+      for (let y = 0; y < g.rh; y++) for (let x = 0; x < g.rw; x++) {
+        const q = y * g.rw + x;
+        if (!(g.wt[q] > 0)) continue;
+        const out = (xx, yy) => xx < 0 || yy < 0 || xx >= g.rw || yy >= g.rh || !(g.wt[yy * g.rw + xx] > 0);
+        if (!(out(x - 1, y) || out(x + 1, y) || out(x, y - 1) || out(x, y + 1))) continue;
+        const p = (g.y0 + y) * W + g.x0 + x;
+        if (dist[p] * cell > MOS_SKIP + MOS_RAMP) { seam[p] = 0; nSeam++; }   // inside the others' cover: a seam
+      }
+    });
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const p = y * W + x; let v = seam[p];
+      if (x > 0) v = Math.min(v, seam[p - 1] + 1); if (y > 0) v = Math.min(v, seam[p - W] + 1);
+      if (x > 0 && y > 0) v = Math.min(v, seam[p - W - 1] + D2); if (x < W - 1 && y > 0) v = Math.min(v, seam[p - W + 1] + D2);
+      seam[p] = v;
+    }
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+      const p = y * W + x; let v = seam[p];
+      if (x < W - 1) v = Math.min(v, seam[p + 1] + 1); if (y < H - 1) v = Math.min(v, seam[p + W] + 1);
+      if (x < W - 1 && y < H - 1) v = Math.min(v, seam[p + W + 1] + D2); if (x > 0 && y < H - 1) v = Math.min(v, seam[p + W - 1] + D2);
+      seam[p] = v;
+    }
+    const SEAM_KM = 55, pxKm = cell * 3;
+    for (let p = 0; p < W * H; p++) { const t = Math.max(0, 1 - seam[p] * pxKm / SEAM_KM); seam[p] = t * t * (3 - 2 * t); }
+    const geo = { key, W, H, bounds: [[s, w], [n, e]], doms, fade, gaps: Int32Array.from(gaps), seam: nSeam ? seam : null,
+      seamR: Math.max(2, Math.round(14 / pxKm)) };
+    if (MOS.geos.size >= 4) MOS.geos.delete(MOS.geos.keys().next().value);
+    MOS.geos.set(key, geo);
+    return geo;
   }
   // Smooth palettes of the 700 hPa humidity and instability maps (the same stops as server/post/products.py since
   // the 16 Nov 12Z run). Runs drawn before that carry 10 % / banded colours: the page decodes each band back to a
@@ -557,7 +618,7 @@
       }
       return out;
     };
-    const Vs = blur(blur(V, 2), 2);
+    const Vs = blur(blur(easeSeams(geo, V), 2), 2);
     const L2 = palLUT(prod);
     const out = document.createElement("canvas"); out.width = W; out.height = H;
     const oc = out.getContext("2d"), od = oc.createImageData(W, H), o = od.data;
@@ -571,12 +632,129 @@
     oc.putImageData(od, 0, 0);
     return new Promise((ok) => out.toBlob((b) => ok(b ? { url: URL.createObjectURL(b), bounds: geo.bounds } : null), "image/png"));
   }
+  // Blend the grids by VALUE, not by colour (29 Nov 2026, Fahad: «الألوان ليست متناسقة»). Averaging the colours of two
+  // grids that disagree gave colours off the scale (green over red came out brown, rain beside a dry grid came out
+  // washed out). Each pixel is read back to its place on the product's scale, the places are averaged with the
+  // distance weights, and the result is painted with the scale's own colours, so every colour on the map is on the legend.
+  function legendLUT(lg) {
+    const st = lg.stops, hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const lut = new Uint8ClampedArray(256 * 4);
+    for (let i = 0; i < 256; i++) {
+      const p = i / 255;
+      let k = 0; while (k < st.length - 2 && st[k + 1].p <= p) k++;
+      const a = st[k], b = st[k + 1];
+      const f = lg.bands ? (p >= b.p ? 1 : 0) : Math.max(0, Math.min(1, (p - a.p) / Math.max(1e-6, b.p - a.p)));
+      const ca = hex(a.c), cb = hex(b.c);
+      for (let c = 0; c < 3; c++) lut[i * 4 + c] = Math.round(ca[c] + f * (cb[c] - ca[c]));
+      lut[i * 4 + 3] = (a.a ?? 235) + f * ((b.a ?? 235) - (a.a ?? 235));
+    }
+    // one entry per distinct colour, placed at the middle of its run (a banded scale repeats each colour)
+    const uniq = new Map();
+    for (let i = 0; i < 256; i++) {
+      const key = (lut[i * 4] << 16) | (lut[i * 4 + 1] << 8) | lut[i * 4 + 2];
+      const u = uniq.get(key); if (u) { u.s += i; u.n++; } else uniq.set(key, { r: lut[i * 4], g: lut[i * 4 + 1], b: lut[i * 4 + 2], s: i, n: 1 });
+    }
+    return { lut, cols: [...uniq.values()].map((u) => [u.r, u.g, u.b, u.s / u.n]) };
+  }
+  function boxNaN(src, W, H, r) {   // separable running-sum box mean that skips NaN (empty) pixels
+    const N = W * H, a = new Float32Array(N), out = new Float32Array(N);
+    for (let y = 0; y < H; y++) {
+      let s2 = 0, c = 0; const row = y * W;
+      for (let x = -r; x < W; x++) {
+        const xi = x + r; if (xi < W) { const v = src[row + xi]; if (v === v) { s2 += v; c++; } }
+        const xo = x - r - 1; if (xo >= 0) { const v = src[row + xo]; if (v === v) { s2 -= v; c--; } }
+        if (x >= 0) a[row + x] = c ? s2 / c : NaN;
+      }
+    }
+    for (let x = 0; x < W; x++) {
+      let s2 = 0, c = 0;
+      for (let y = -r; y < H; y++) {
+        const yi = y + r; if (yi < H) { const v = a[yi * W + x]; if (v === v) { s2 += v; c++; } }
+        const yo = y - r - 1; if (yo >= 0) { const v = a[yo * W + x]; if (v === v) { s2 -= v; c--; } }
+        if (y >= 0) out[y * W + x] = c ? s2 / c : NaN;
+      }
+    }
+    return out;
+  }
+  function easeSeams(geo, V) {
+    if (!geo.seam) return V;
+    const { W, H } = geo, wide = boxNaN(boxNaN(V, W, H, geo.seamR), W, H, geo.seamR);
+    for (let p = 0; p < W * H; p++) {
+      const t = geo.seam[p];
+      if (t > 0 && V[p] === V[p] && wide[p] === wide[p]) V[p] += t * (wide[p] - V[p]);
+    }
+    return V;
+  }
+  function blendValues(geo, imgs, lg, tmp, tc) {
+    const { W, H } = geo, N = W * H, L2 = legendLUT(lg), memo = new Map();
+    const BELOW = -40;   // a clear pixel (below the scale): pulls a neighbour's value down where the grids disagree, so a dry grid beside a wet one does not spread light rain
+    const place = (r, g, b) => {
+      const key = (r << 16) | (g << 8) | b;
+      let v = memo.get(key);
+      if (v === undefined) {
+        let bd = 1e9; v = 0;
+        for (const c of L2.cols) { const d = (r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - c[2]) ** 2; if (d < bd) { bd = d; v = c[3]; } }
+        memo.set(key, v);
+      }
+      return v;
+    };
+    const V = new Float32Array(N), WS = new Float32Array(N);
+    let any = false;
+    geo.doms.forEach((g, k) => {
+      const im = imgs[k];
+      if (!im || !g.rw || !g.rh) return;
+      any = true;
+      tmp.width = g.rw; tmp.height = g.rh; tc.imageSmoothingEnabled = false; tc.clearRect(0, 0, g.rw, g.rh);
+      tc.drawImage(im, g.fx0 - g.x0, g.fy0 - g.y0, g.fw, g.fh);
+      const px = tc.getImageData(0, 0, g.rw, g.rh).data;   // throws if the image is not readable: caller falls back
+      for (let y = 0; y < g.rh; y++) {
+        let p = (g.y0 + y) * W + g.x0, q = y * g.rw;
+        for (let x = 0; x < g.rw; x++, p++, q++) {
+          const wt = g.wt[q];
+          if (wt <= 0) continue;
+          const v = px[q * 4 + 3] > 24 ? place(px[q * 4], px[q * 4 + 1], px[q * 4 + 2]) : BELOW;
+          V[p] += wt * v; WS[p] += wt;
+        }
+      }
+    });
+    if (!any) return null;
+    for (let p = 0; p < N; p++) V[p] = WS[p] > 0 ? V[p] / WS[p] : NaN;
+    for (const p of geo.gaps) V[p] = NaN;
+    for (let pass = 0; pass < 20; pass++) {   // the closed gaps between grids: filled from their neighbours
+      let left = 0;
+      const put = [];
+      for (const p of geo.gaps) {
+        if (!isNaN(V[p])) continue;
+        let s2 = 0, c = 0;
+        for (const q of [p - 1, p + 1, p - W, p + W]) if (q >= 0 && q < N && !isNaN(V[q])) { s2 += V[q]; c++; }
+        if (c) put.push([p, s2 / c]); else left++;
+      }
+      for (const [p, v] of put) V[p] = v;
+      if (!left) break;
+    }
+    easeSeams(geo, V);
+    const out = document.createElement("canvas"); out.width = W; out.height = H;
+    const oc = out.getContext("2d"), od = oc.createImageData(W, H), o = od.data;
+    for (let p = 0; p < N; p++) {
+      const v = V[p];
+      if (isNaN(v) || v < 0) continue;
+      const i = Math.min(255, Math.round(v));
+      o[p * 4] = L2.lut[i * 4]; o[p * 4 + 1] = L2.lut[i * 4 + 1]; o[p * 4 + 2] = L2.lut[i * 4 + 2];
+      o[p * 4 + 3] = L2.lut[i * 4 + 3] * geo.fade[p];
+    }
+    oc.putImageData(od, 0, 0);
+    return new Promise((ok) => out.toBlob((b) => ok(b ? { url: URL.createObjectURL(b), bounds: geo.bounds } : null), "image/png"));
+  }
   function mosaicURL(items) {
-    const ids = items.map((x) => x.id), key = items.map((x) => x.url || "-").join("|");
+    items = items.filter((x) => x.url);   // a grid with no picture for this frame neither blends nor holds the fade back
+    if (!items.length) return Promise.resolve(null);
+    const ids = items.map((x) => x.id), key = items.map((x) => x.url).join("|");
     if (MOS.urls.has(key)) return MOS.urls.get(key);
     const geo = mosaicGeo(ids);
     if (!geo) return Promise.resolve(null);
     const job = Promise.all(items.map((x) => (x.url ? loadImg(x.url) : null))).then((imgs) => {
+      // a picture that failed to load: build the mosaic from the others, so its grid edge fades instead of cutting
+      if (imgs.some((im) => !im)) return imgs.some((im) => im) ? mosaicURL(items.filter((_, k) => imgs[k])) : null;
       const { W, H } = geo, N = W * H;
       const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N), A = new Float32Array(N), WS = new Float32Array(N);
       const tmp = document.createElement("canvas"), tc = tmp.getContext("2d", { willReadFrequently: true });
@@ -584,6 +762,8 @@
       const prod = ((items.find((x) => x.url) || {}).url || "").split("/").slice(-2)[0];
       const lg = S.man && S.man.products[prod] && S.man.products[prod].oldLegend;
       if (NEWPAL[prod] && lg && lg.bands) return paintValues(geo, imgs, lg, prod, tmp, tc);
+      const cur = S.man && S.man.products[prod] && S.man.products[prod].legend;
+      if (cur && cur.stops && cur.stops.length > 1 && cur.vmax != null) return blendValues(geo, imgs, cur, tmp, tc);
       geo.doms.forEach((g, k) => {
         const im = imgs[k];
         if (!im || !g.rw || !g.rh) return;
@@ -739,12 +919,17 @@
     const d = S.man && S.man.domains[S.dom];
     if (!d || !S.frames.length) { clearOverlay(); $("timeLabel").textContent = "—"; return; }
     S.idx = Math.max(0, Math.min(S.idx, S.frames.length - 1));
-    if (d.members) showMosaic(d.members.map((m) => ({ id: m, url: urlFor(m, S.frames[S.idx]), bounds: S.man.domains[m].bounds })));
+    let late = 0;
+    if (d.members) {
+      const mi = memberItems(S.frames[S.idx]);
+      late = mi.late;
+      if (mi.items.length) showMosaic(mi.items); else { MOS.token++; clearOverlay(); }
+    }
     else if (NEWPAL[S.prod] && d.points) showMosaic([{ id: S.dom, url: frameURL(S.idx), bounds: d.bounds }]);   // one grid, same smooth painting
     else { MOS.token++; clearMulti(); overlayTo(frameURL(S.idx), d.bounds); }
     $("timeRange").max = S.frames.length - 1;
     $("timeRange").value = S.idx;
-    $("timeLabel").textContent = frameLabel(S.frames[S.idx]);
+    $("timeLabel").textContent = frameLabel(S.frames[S.idx]) + (late ? " · بقية المناطق تظهر عند اكتمال تشغيلها" : "");
     for (let k = 1; k <= 4; k++) preload(S.idx + k);
     rvSync();
     if (S.pointPopup && S.pointPopup.isOpen()) S.pointPopup.setContent(pointHTML(S.pointPopup._pt));
