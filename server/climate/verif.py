@@ -34,6 +34,10 @@ def save(out, log):
     days = sorted(log["fc"])[-KEEP:]
     log["fc"] = {d: log["fc"][d] for d in days}
     log["obs"] = {d: v for d, v in log["obs"].items() if d in log["fc"]}
+    if log.get("zf"):
+        zd = sorted(log["zf"])[-KEEP:]
+        log["zf"] = {d: log["zf"][d] for d in zd}
+        log["obsz"] = {d: v for d, v in (log.get("obsz") or {}).items() if d in log["zf"]}
     json.dump(log, open(os.path.join(out, "verif.json"), "w"), ensure_ascii=False, separators=(",", ":"))
 
 
