@@ -564,6 +564,13 @@ def _core(report, st, img, P):
         wb = secs[1]["blocks"] if len(secs) > 1 else []
         para = next((b["p"] for b in wb if b.get("p", "").startswith("الموعد: ")), "")
         a, b = _span(para.split("،")[0], day0) if para else (None, None)
+        if P.get("running") and secs:   # layout 6: a running wave lives in section 1 (its heading carries its days)
+            hd = next((x["h"] for x in secs[0]["blocks"][:3] if (x.get("h") or "").startswith("اليوم") and "الموجة" in x["h"]), "")
+            if hd:
+                if a and a <= day0:
+                    err.append("wave: the running wave is shown again as the nearest fertile wave in section 2")
+                a, b = _span(hd[hd.find("("):], day0)
+                wb = []
         rows = {r["d"]: r for r in st.get("wave_rain") or [] if r.get("kind") == "ingr"}
         for k in range(0, 6):
             d = day0 + timedelta(days=k)
@@ -638,7 +645,7 @@ def check6(report, st, img=None):
     no percentage next to a confidence or a probability word, the strength out of 5 explained by its components, the
     run cycle stated, the verification scores only from enough events"""
     import report6
-    err = _core(report, st, img, {"heads": HEAD6, "cap": lambda r: report6.MAX_WORDS, "ncol": 6, "sent": 10, "maps": 4})
+    err = _core(report, st, img, {"heads": HEAD6, "cap": lambda r: report6.MAX_WORDS, "ncol": 6, "sent": 10, "maps": 4, "running": True})
     secs = report.get("sections") or []
     alltext = "\n".join(t for *_, t in _texts(report))
     if secs and not any("دورة التشغيل" in (b.get("note") or "") for b in secs[0].get("blocks") or []):
@@ -654,8 +661,9 @@ def check6(report, st, img=None):
     try:
         day0 = date.fromisoformat(report.get("day") or "")
         wb = secs[1]["blocks"] if len(secs) > 1 else []
+        hd = next((x["h"] for x in secs[0]["blocks"][:3] if (x.get("h") or "").startswith("اليوم") and "الموجة" in x["h"]), "")
         para = next((b["p"] for b in wb if (b.get("p") or "").startswith("الموعد: ")), "")
-        a_, b2 = _span(para.split("،")[0], day0) if para else (None, None)
+        a_, b2 = _span(hd[hd.find("("):] if hd else para.split("،")[0], day0) if (hd or para) else (None, None)
         if a_ and b2 and a_ <= day0 <= b2:
             s1 = secs[0]["blocks"]
             hs = [x.get("h") or "" for x in s1[:3]]
