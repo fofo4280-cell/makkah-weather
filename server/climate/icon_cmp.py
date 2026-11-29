@@ -99,7 +99,14 @@ class Icon:
 # ------------------------------------------------------------------ IFS
 class Ifs:
     def __init__(self, cyc, tmp, steps):
-        from ecmwf.opendata import Client
+        here = os.path.dirname(os.path.abspath(__file__))     # climate/ecmwf.py would shadow the ecmwf package
+        keep = sys.path[:]
+        sys.path[:] = [x for x in sys.path if os.path.abspath(x or ".") != here]
+        sys.modules.pop("ecmwf", None)
+        try:
+            from ecmwf.opendata import Client
+        finally:
+            sys.path[:] = keep
         import pygrib
         d = datetime.strptime(cyc, "%Y%m%d%H")
         c = Client(source="aws")
