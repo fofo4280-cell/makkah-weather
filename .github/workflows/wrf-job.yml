@@ -18,6 +18,7 @@ on:
       hours: {type: string, default: ''}
       window: {type: string, default: ''}
       ic: {type: string, default: 'gfs'}
+      ec_lag: {type: string, default: ''}
     outputs:
       handoff:
         description: "'yes' when the first part left restart files for a second runner"
@@ -45,6 +46,7 @@ jobs:
       SWRF_WINDOW: ${{ inputs.window }}
       SWRF_STOP_H: ${{ inputs.stop_h }}
       SWRF_IC: ${{ inputs.ic }}
+      SWRF_EC_LAG: ${{ inputs.ec_lag }}
     steps:
       - name: Model code
         uses: actions/checkout@v4

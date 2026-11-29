@@ -3,22 +3,27 @@
 # straight to WPS intermediate files by server/ecmwf_ic.py (SWRF_IC=ecmwf). Added 15 Nov 2026 (Fahad) for the
 # GFS / ECMWF tabs of the model page. Published to model-data-ec (west) and model-data-ec-<id>; the reports and
 # the nightly climate run do not read these branches.
-# The 12 UTC cycle only: ECMWF's hour-33 file is out about 19:00-19:35 UTC, so the run ends about 02:30 UTC.
+# The 12 UTC run only, started from ECMWF's 06 UTC cycle (its hours 6-39, out by about 12:30 UTC; 29 Nov 2026,
+# Fahad: ready near midnight Makkah instead of the morning). It still starts at 12 UTC and keeps 33 hours.
 name: Saudi model ECMWF
 
 on:
   schedule:
     # GitHub starts schedules late or not at all at times: four tries, and the keeper as a backstop
-    - cron: '47 18 * * *'
-    - cron: '13 19 * * *'
-    - cron: '41 19 * * *'
-    - cron: '7 20 * * *'
+    - cron: '31 12 * * *'
+    - cron: '57 12 * * *'
+    - cron: '23 13 * * *'
+    - cron: '49 13 * * *'
   workflow_dispatch:
     inputs:
       cycle:
         description: 'ECMWF cycle YYYYMMDDHH (empty: today 12 UTC)'
         required: false
         default: ''
+      lag:
+        description: 'hours back to the ECMWF cycle the data comes from (6: the 12 UTC run from the 06 UTC cycle)'
+        required: false
+        default: '6'
 
 permissions:
   contents: write
@@ -55,11 +60,12 @@ jobs:
       - name: Wait for the ECMWF cycle
         if: steps.done.outputs.go == 'yes'
         run: |
-          R=${{ steps.done.outputs.cycle }}; D=${R:0:8}; C=${R:8:2}
-          # the last file the run needs (hour 33); the AWS copy appears about 19:35 UTC for the 12 UTC cycle,
-          # data.ecmwf.int somewhat earlier: wait for either
-          A="https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/$D/${C}z/ifs/0p25/oper/${D}${C}0000-33h-oper-fc.index"
-          E="https://data.ecmwf.int/forecasts/$D/${C}z/ifs/0p25/oper/${D}${C}0000-33h-oper-fc.index"
+          R=${{ steps.done.outputs.cycle }}; L=${{ inputs.lag || '6' }}
+          S=$(date -u -d "${R:0:8} ${R:8:2}:00 $L hours ago" +%Y%m%d%H); D=${S:0:8}; C=${S:8:2}; H=$((33 + L))
+          # the last file the run needs (hour 33 + lag of the source cycle; the 06 UTC cycle's hour 39 is out about
+          # 12:30 UTC on AWS, data.ecmwf.int somewhat earlier): wait for either
+          A="https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/$D/${C}z/ifs/0p25/oper/${D}${C}0000-${H}h-oper-fc.index"
+          E="https://data.ecmwf.int/forecasts/$D/${C}z/ifs/0p25/oper/${D}${C}0000-${H}h-oper-fc.index"
           for i in $(seq 1 280); do
             if curl -sfI -m 30 "$E" >/dev/null || curl -sfI -m 30 "$A" >/dev/null; then echo "ECMWF $R ready"; exit 0; fi
             sleep 60
@@ -76,6 +82,7 @@ jobs:
       branch: model-data-ec
       cycle: ${{ needs.gate.outputs.cycle }}
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
       stop_h: '15'
 
   west2:
@@ -88,6 +95,7 @@ jobs:
       branch: model-data-ec
       resume: true
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
 
 
   r_se:
@@ -100,6 +108,7 @@ jobs:
       branch: model-data-ec-se
       cycle: ${{ needs.gate.outputs.cycle }}
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
       stop_h: '15'
 
   r_se2:
@@ -112,6 +121,7 @@ jobs:
       branch: model-data-ec-se
       resume: true
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
 
   r_n:
     needs: gate
@@ -123,6 +133,7 @@ jobs:
       branch: model-data-ec-n
       cycle: ${{ needs.gate.outputs.cycle }}
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
       stop_h: '15'
 
   r_n2:
@@ -135,6 +146,7 @@ jobs:
       branch: model-data-ec-n
       resume: true
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
 
   r_c:
     needs: gate
@@ -146,6 +158,7 @@ jobs:
       branch: model-data-ec-c
       cycle: ${{ needs.gate.outputs.cycle }}
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
       stop_h: '15'
 
   r_c2:
@@ -158,6 +171,7 @@ jobs:
       branch: model-data-ec-c
       resume: true
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
 
   r_e:
     needs: gate
@@ -169,6 +183,7 @@ jobs:
       branch: model-data-ec-e
       cycle: ${{ needs.gate.outputs.cycle }}
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
       stop_h: '15'
 
   r_e2:
@@ -181,6 +196,7 @@ jobs:
       branch: model-data-ec-e
       resume: true
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
 
   r_nw:
     needs: gate
@@ -192,6 +208,7 @@ jobs:
       branch: model-data-ec-nw
       cycle: ${{ needs.gate.outputs.cycle }}
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
       stop_h: '15'
 
   r_nw2:
@@ -204,3 +221,4 @@ jobs:
       branch: model-data-ec-nw
       resume: true
       ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}

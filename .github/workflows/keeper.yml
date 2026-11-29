@@ -62,8 +62,9 @@ jobs:
                 fi
               fi
             done
-            # the ECMWF-driven run (15 Nov 2026): its 12 UTC cycle from 19:45 (ECMWF hour 33 is out about 19:00-19:35)
-            if [ "$HM" -ge 1945 ] && [ "$HM" -le 2359 ]; then
+            # the ECMWF-driven run (15 Nov 2026): its 12 UTC run from 13:15, from the 06 UTC cycle (29 Nov 2026;
+            # hour 39 is out about 12:30)
+            if [ "$HM" -ge 1315 ] && [ "$HM" -le 2359 ]; then
               st=$(raw model-data-ec/runs.json | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runs'] if x['run']=='${D}12']; print(r[0]['status'] if r else 'none')" 2>/dev/null || echo unknown)   # unknown (branch unreadable): do nothing
               if [ "$st" = none ] && ! busy saudi-model-ec.yml; then
                 echo "$(date -u +%H:%M) ECMWF cycle ${D}12 missing: starting it"
