@@ -3,7 +3,8 @@
 archive) with the night's column, sea cells and Rossby support rebuilt as verif_hind.py does; leads 0-2. Writes
 OUT/ens_hind.json {day: {lead: {zone: [yes, any, members, peaks]}}}; compared with the observed rain afterwards.
 
-    ens_hind.py OUT FIRST_DAY LAST_DAY
+    ens_hind.py OUT FIRST_DAY LAST_DAY [LEADS] [PROCS]
+LEADS 1 = lead 0 only (a third of the steps), PROCS = parallel requests (fewer: fewer 503 SlowDown answers from S3)
 """
 import json
 import os
@@ -22,6 +23,8 @@ CL = "https://raw.githubusercontent.com/fofo4280-cell/makkah-weather/climate-dat
 
 def main():
     out, a, b = sys.argv[1], date.fromisoformat(sys.argv[2]), date.fromisoformat(sys.argv[3])
+    leads = int(sys.argv[4]) if len(sys.argv) > 4 else 3
+    procs = int(sys.argv[5]) if len(sys.argv) > 5 else 8
     tw = json.load(urllib.request.urlopen(CL, timeout=120)).get("tw")
     path = os.path.join(out, "ens_hind.json")
     res = {}
@@ -31,9 +34,9 @@ def main():
         try:
             st = {"tw": tw, "cycle": cyc, "vertical": vertical.fetch(cyc, 3, D.gfs_fields),
                   "seacell": seacell.fetch(cyc, 3, D.gfs_fields)}
-            E = ensconf.fetch(cyc, d, 3)
+            E = ensconf.fetch(cyc, d, leads, procs)
             ag = ensconf.agree(E, st, d)
-            for k in range(3):
+            for k in range(leads):
                 dk = (d + timedelta(days=k)).isoformat()
                 if dk in ag:
                     res.setdefault(dk, {})[str(k)] = ag[dk]
