@@ -7,6 +7,7 @@ on:
     inputs:
       script: {description: 'script in server/climate of saudi-wrf', default: 'verif_probe.py'}
       args: {description: 'its arguments after the out folder', default: ''}
+      tag: {description: 'branch suffix: the output goes to study-verif-<tag> (empty: study-verif)', default: ''}
 
 permissions:
   contents: write
@@ -27,6 +28,7 @@ jobs:
       - name: Keep the output
         if: always()
         run: |
-          cd out && git init -q -b study-verif && git add -A
+          B=study-verif${{ inputs.tag && format('-{0}', inputs.tag) || '' }}
+          cd out && git init -q -b "$B" && git add -A
           git -c user.name="study" -c user.email="actions@users.noreply.github.com" commit -q -m "verification study"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" study-verif
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$B"
