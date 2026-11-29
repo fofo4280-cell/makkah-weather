@@ -2281,6 +2281,17 @@
     return `rgb(${[1, 3, 5].map((i) => Math.round(h(a.c, i) + (h(b.c, i) - h(a.c, i)) * t)).join(",")})`;
   }
 
+  // five summary charts, one per tab (Fahad, 29 Nov 2026: «اهنئك أبدعت ،، أضفها»; server tabx.py): a card shows only
+  // when tonight's run drew its picture (mjo.json "tabx" {name: version})
+  function tabxCards() {
+    const T = M.st.tabx || {};
+    for (const k of ["yesterday", "fertility", "humcol", "rivtt", "convclock"]) {
+      const c = $("tx_" + k); if (!c) continue;
+      c.hidden = !T[k]; if (!T[k]) continue;
+      const u = `${CL}fig/${k}.png?v=${encodeURIComponent(T[k])}`;
+      $("tx_" + k + "_img").src = u; $("tx_" + k + "_a").href = u;
+    }
+  }
   async function mjoOpen() {
     if (!M.st || Date.now() - M.loaded > 30 * 60e3) {
       try { M.st = await getJSON(CL + "mjo.json"); M.loaded = Date.now(); } catch (e) {
@@ -2288,7 +2299,7 @@
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    mjoMap(); pwMapCard(); olrCard(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); tpCard(); lweCard(); rivCard(); rstCard(); waveCard(); mjofCard(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); tpCard(); lweCard(); rivCard(); rstCard(); waveCard(); mjofCard(); twCard(); beltCard();
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "report", true);
   }
 

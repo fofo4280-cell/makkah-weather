@@ -86,7 +86,17 @@
           <button type="button" data-s="lwe">طاقة الحمل</button>
         </nav>
         <div data-sec="report" class="card report" id="mjoReport" hidden></div>
+        <div data-sec="report" class="card" id="tx_yesterday" hidden>
+          <h3>أمس بين التوقع والواقع</h3>
+          <div class="figwrap" dir="ltr"><a id="tx_yesterday_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_yesterday_img" alt="أمس بين التوقع والواقع" style="width:100%;display:block;border-radius:12px"></a></div>
+          <p class="hint">خريطة توقعنا في تقرير منتصف الليل لآخر يوم اكتمل رصده، بجانب المطر المرصود بالقمر الصناعي في المناطق الثلاثين (البحر والساحل والبر). تُعد المنطقة ممطرة إذا نال ٣٪ منها ملمًا فأكثر. الإطار الأخضر إصابة، والأحمر المتقطع مطر فاتنا، والأصفر المتقطع إنذار لم يتحقق. وتحتها توقيت كل منطقة: الصف البرتقالي ساعات توقعنا، والأزرق ساعات المطر المرصود.</p>
+        </div>
         <div data-sec="phase" class="card" id="mjoNow"><p class="muted">جارٍ التحميل…</p></div>
+        <div data-sec="phase" class="card" id="tx_fertility" hidden>
+          <h3>مؤشر الخصب للأيام الخمسة عشر</h3>
+          <div class="figwrap" dir="ltr"><a id="tx_fertility_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_fertility_img" alt="مؤشر الخصب للأيام الخمسة عشر" style="width:100%;display:block;border-radius:12px"></a></div>
+          <p class="hint">عمود لكل يوم من ٠ إلى ١٠٠، وكل لون فيه عامل من الصورة الكبيرة يضيف حتى ٢٠ نقطة: الأزرق للأخدود العلوي، والأخضر للرطوبة، والبنفسجي لموجة روسبي، والأصفر لمكوّن التذبذب فوق المملكة، والبرتقالي لطور التذبذب الداعم، والأحمر للحدث الدافئ السطحي. الرقم فوق العمود مجموعها. والخط الأبيض قراءة المكونات كل ٣ ساعات للأيام الخمسة القريبة، أي هل التقت الرطوبة والرفع فعلًا. الشريط الفاتح نافذة موجة.</p>
+        </div>
         <div data-sec="phase" class="card" id="olrCard" hidden>
           <h3>الحمل الحراري المداري ومركز التذبذب</h3>
           <div class="figwrap" dir="ltr"><a id="olrLink" target="_blank" rel="noopener"><img loading="lazy" id="olrFig" alt="خريطة الحمل الحراري المداري" style="width:100%"></a></div>
@@ -214,6 +224,11 @@
           <div id="mjoPw" class="pw-scroll"></div>
           <p class="hint">الماء القابل للهطول في كل منطقة نسبة إلى معدله فيها في هذا الوقت من السنة، <span class="pw-src">من توقع جي إف إس</span>. اسحب الجدول لترى الأيام الخمسة عشر. يُكتب تقرير المد الرطوبي حين يتجاوز ١٥٠٪ فوق إقليم واسع.</p>
         </div>
+        <div data-sec="pw" class="card" id="tx_humcol" hidden>
+          <h3>عمود الرطوبة فوق مكة وجدة والطائف</h3>
+          <div class="figwrap" dir="ltr"><a id="tx_humcol_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_humcol_img" alt="عمود الرطوبة فوق مكة وجدة والطائف" style="width:100%;display:block;border-radius:12px"></a></div>
+          <p class="hint">الرطوبة النسبية من سطح الأرض حتى ٥٠٠ هكتوباسكال كل ٣ ساعات من النموذج الأوروبي، بتوقيت مكة. الأخضر الفاتح قرب التشبع، والبني جاف، والخط الأبيض حد ٨٥٪. الطبقات التي تحت سطح الأرض في الطائف ومكة مظللة. يبيّن متى تتشبع الطبقة المنخفضة ومتى يمتد الرطب إلى الأعلى.</p>
+        </div>
         <div data-sec="pw" class="card" id="pwMapCard">
           <h3>رطوبة الجزيرة العربية</h3>
           <div class="figwrap fit" id="pwFigWrap" dir="ltr"><a id="pwFigLink" target="_blank" rel="noopener"><img loading="lazy" id="pwFig" alt="رطوبة الجزيرة العربية" style="width:100%;height:auto;display:block"></a></div>
@@ -253,6 +268,11 @@
           </div>
           <p class="hint">من النموذج الأوروبي وحده، الساعة ٣ عصرًا بتوقيت مكة لكل يوم إلى ١٥ يومًا، بلا أسهم. الألوان هي النهر الجوي: شدة تدفق بخار الماء من سطح الأرض إلى ارتفاع نحو ٤ كم، بدرجات أنهار المناطق الجافة: الأزرق من ١٥٠، ثم الأصفر من ٢٦٠، فالبرتقالي من ٣٧٠، فالأحمر من ٤٨٠، فالبنفسجي من ٥٦٠، والكحلي الداكن من ٦٧٠ وهو نادر. السطر فوق الشريط يقول هل يصل النهر إلى جنوب البحر الأحمر، وجازان وعسير، وساحل جدة ومكة، ومتى يصل أول مرة. اختُبر على ٢٩١ يومًا من ثلاثة مواسم مقابل المطر المرصود: إذا وصل النهر إلى ساحل جدة ومكة ارتفعت فرصة المطر هناك من ١٠٪ إلى ٥٠٪، وثبت ذلك في المواسم الثلاثة. أما وصوله إلى جنوب البحر الأحمر وجازان وعسير فإشارته للمطر ضعيفة، لأن الجنوبية فوق جنوب البحر هي المعتادة في الشتاء، فهو يبيّن مكان النهر لا المطر. والنهر وقود فقط، لا يمطر إلا مع رافع كالأخدود أو الحدث الدافئ. النقاط السوداء مسار قلب النهر يومًا بيوم، والنجمة موضعه في يوم الخريطة.</p>
         </div>
+        <div data-sec="river" class="card" id="tx_rivtt" hidden>
+          <h3>جدول وصول النهر إلى المدن</h3>
+          <div class="figwrap" dir="ltr"><a id="tx_rivtt_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_rivtt_img" alt="جدول وصول النهر إلى المدن" style="width:100%;display:block;border-radius:12px"></a></div>
+          <p class="hint">مثل لوحة مواعيد القطارات: لكل مدينة في الغرب، متى يصل النهر الجوي (من النموذج الأوروبي كل ٦ ساعات بتوقيت مكة)، والرقم داخل الشريط ذروة شدته، والرقم بعده عدد ساعات بقائه. الأزرق نهر ضعيف من ١٥٠، والأخضر نهر من ٢٥٠، والأصفر قوي من ٤٠٠، والأحمر شديد من ٦٠٠. والنهر وقود فقط، لا يمطر إلا مع رافع.</p>
+        </div>
         <div data-sec="river" class="card" id="rstCard" hidden>
           <h3>العواصف الرعدية على مسار النهر</h3>
           <div class="figwrap" dir="ltr"><img loading="lazy" id="rstFig" alt="العواصف الرعدية على مسار النهر" style="width:100%;display:block;border-radius:12px"></div>
@@ -262,6 +282,11 @@
             <span id="rstDayLabel"></span>
           </div>
           <p class="hint" id="rstHint">من النموذج الأوروبي وحده، لكل يوم كامل بتوقيت جرينتش إلى ١٤ يومًا. الألوان احتمال عاصفة رعدية شديدة: مطر ٢٠ ملم فأكثر خلال ٢٥ كم في اليوم، من مكونات العاصفة في النموذج (مطر اليوم، وطاقة عدم الاستقرار، وقص الرياح، والرطوبة في ٧٠٠ و٥٠٠، وحرارة ٥٠٠، والتضاريس، والموسم)، مدرَّبة على المطر المرصود بالأقمار الصناعية. الخطوط الزرقاء حدود النهر الجوي. واللوحة تحت الخريطة تتبع ساحل الحجاز في ثلاثة قطاعات: الشمال (ضباء والوجه وتبوك) والوسط (أملج وينبع ورابغ) والجنوب (جدة ومكة والليث)، بأعلى احتمال في كل قطاع، والشريط الأزرق الباهت خلفها يوم يبلغ فيه النهر ساحل الحجاز. دُرّب على ٣٠١ يوم واختُبر على ٨٤ يومًا لاحقة لم يرها (سبتمبر إلى نوفمبر ٢٠٢٦)، فميّز أماكن العواصف الشديدة بدقة عالية (٠٫٩٥ من ١)، واحتماله صادق: ما قال عنه ٣٠ إلى ٥٠٪ حدث فعلًا ٤٥٪، وما قال عنه ٥٠٪ فأكثر حدث ٦٦٪. هذا الاختبار لليوم التالي، وتقل الدقة كلما ابتعد اليوم.</p>
+        </div>
+        <div data-sec="conv" class="card" id="tx_convclock" hidden>
+          <h3>ساعة الحمل الحراري</h3>
+          <div class="figwrap" dir="ltr"><a id="tx_convclock_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_convclock_img" alt="ساعة الحمل الحراري" style="width:100%;display:block;border-radius:12px"></a></div>
+          <p class="hint">كل دائرة منطقة، تُقرأ مثل ساعة من ٢٤ ساعة: الأعلى منتصف الليل، واليمين ٦ صباحًا، والأسفل الظهر، واليسار ٦ مساءً. كل حلقة يوم، من الداخلية (اليوم) إلى الخارجية (بعد أربعة أيام)، وكل قطعة ٣ ساعات، ولونها يقول هل التقت الرطوبة والرفع في تلك الساعات: الداكن لا شيء، والأزرق ضعيف، والأصفر قوي، والأحمر قوي جدًا. الرقم في الوسط أقوى يوم للمنطقة من ٥.</p>
         </div>
         <div data-sec="conv" class="card" id="rsCard" hidden>
           <h3>تدفق البحر الأحمر نحو السواحل</h3>
@@ -323,7 +348,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261129en1"></script>
+<script src="app.js?v=20261130tx1"></script>
 <script src="mapvideo.js?v=20261129en2"></script>
 </body>
 </html>
