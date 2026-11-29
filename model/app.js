@@ -1165,11 +1165,18 @@
   // cold-top colours over the infrared grey (0 warm ground .. 255 coldest tops)
   const SAT_PAL = [[95, 0, 0, 0, 0], [120, 150, 160, 175, 110], [150, 205, 212, 222, 170], [175, 110, 190, 240, 205],
     [195, 60, 120, 230, 220], [212, 250, 225, 70, 235], [228, 250, 140, 40, 240], [242, 225, 40, 40, 245], [255, 240, 120, 240, 250]];
-  const SAT = { view: store.get("satv") === "conv" ? "conv" : "ir", times: [], img: new Map(), grey: new Map(), busy: 0,
+  const SAT = { view: store.get("satv") === "conv" ? "conv" : "ir", times: [], img: new Map(), wide: new Map(), busy: 0,
     failed: false, end: 0, endAt: 0, layer: null, rings: null, cool: [] };
+  map.createPane("satw"); map.getPane("satw").style.zIndex = 605; map.getPane("satw").style.pointerEvents = "none";
   map.createPane("sat"); map.getPane("sat").style.zIndex = 610; map.getPane("sat").style.pointerEvents = "none";
   const SAT_P0 = L.CRS.EPSG3857.project(L.latLng(SAT_BOX.s, SAT_BOX.w)), SAT_P1 = L.CRS.EPSG3857.project(L.latLng(SAT_BOX.n, SAT_BOX.e));
   const SAT_W = 800, SAT_H = Math.round(SAT_W * (SAT_P1.y - SAT_P0.y) / (SAT_P1.x - SAT_P0.x));
+  // the whole view of the satellite around the Kingdom (Fahad 29 Nov 2026: «خلها كاملة على الكرة الأرضية لكي نعرف
+  // مصدرها وحركتها»): a coarser picture from Africa and the Mediterranean to India under the detailed one
+  const SAT_WBOX = { s: -40, n: 60, w: -20, e: 110 };
+  const SAT_Q0 = L.CRS.EPSG3857.project(L.latLng(SAT_WBOX.s, SAT_WBOX.w)), SAT_Q1 = L.CRS.EPSG3857.project(L.latLng(SAT_WBOX.n, SAT_WBOX.e));
+  const SAT_WW = 1100, SAT_WH = Math.round(SAT_WW * (SAT_Q1.y - SAT_Q0.y) / (SAT_Q1.x - SAT_Q0.x));
+  const SAT_GEO = { reg: [SAT_P0, SAT_P1, SAT_W, SAT_H, SAT_BOX], wide: [SAT_Q0, SAT_Q1, SAT_WW, SAT_WH, SAT_WBOX] };
   const satKey = (t, v) => v + t;
 
   async function satLatest() {
@@ -1183,9 +1190,11 @@
       return Date.parse(last.includes("/") ? last.split("/")[1] : last) || 0;
     } catch (e) { return 0; } finally { clearTimeout(kill); }
   }
-  function satUrl(t, v) {
+  function satUrl(t, v, g = "reg") {
+    const [P0, P1, W, H] = SAT_GEO[g];
     return `${LI_WMS}?service=WMS&request=GetMap&version=1.3.0&layers=${SAT_VIEWS[v][0]}&styles=&crs=EPSG:3857` +
-      `&bbox=${SAT_P0.x},${SAT_P0.y},${SAT_P1.x},${SAT_P1.y}&width=${SAT_W}&height=${SAT_H}&format=image/png&transparent=true` +
+      // the wide picture as JPEG (a fifth of the PNG size on a phone; it has no edge to keep see-through)
+      `&bbox=${P0.x},${P0.y},${P1.x},${P1.y}&width=${W}&height=${H}&format=${g === "wide" ? "image/jpeg" : "image/png&transparent=true"}` +
       `&time=${liTimeISO(t)}`;
   }
   function satColor(g) {
@@ -1197,10 +1206,11 @@
     return SAT_PAL[SAT_PAL.length - 1].slice(1);
   }
   // one picture -> {url: what is drawn, grey: the infrared grey levels (infrared look only)}
-  async function satFetch(t, v) {
-    const ac = new AbortController(), kill = setTimeout(() => ac.abort(), 30e3);
+  async function satFetch(t, v, geo = "reg") {
+    const ac = new AbortController(), kill = setTimeout(() => ac.abort(), 40e3);
+    const [, , SAT_W, SAT_H] = SAT_GEO[geo];
     let r;
-    try { r = await fetch(satUrl(t, v), { mode: "cors", cache: "no-store", signal: ac.signal }); } finally { clearTimeout(kill); }
+    try { r = await fetch(satUrl(t, v, geo), { mode: "cors", cache: "no-store", signal: ac.signal }); } finally { clearTimeout(kill); }
     if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/")) return null;
     const blob = await r.blob();
     if (blob.size < 2000) return null;   // an empty picture (not ready yet)
@@ -1221,7 +1231,7 @@
     if (!lit && grey.every((g) => g === 0)) return null;
     cx.putImageData(im, 0, 0);
     const out = await new Promise((res) => cv.toBlob((b) => res(b), "image/png"));
-    return { url: URL.createObjectURL(out), grey };
+    return { url: URL.createObjectURL(out), grey: geo === "reg" ? grey : null };
   }
   async function satLoad() {
     if (SAT.busy && Date.now() - SAT.busy < 90e3) return;
@@ -1240,11 +1250,17 @@
             SAT.img.set(satKey(t, v), x);
             if (++since >= 2) { since = 0; satTimes(); }
           }
+          const y = await satFetch(t, v, "wide");
+          if (y) {
+            const old = SAT.wide.get(satKey(t, v)); if (old) URL.revokeObjectURL(old.url);
+            SAT.wide.set(satKey(t, v), y);
+            if (S.frames[S.idx] && S.frames[S.idx].t === t) satSync(S.frames[S.idx]);
+          }
         } catch (e) { /* not ready, or offline */ }
       }
     };
     await Promise.all(Array.from({ length: 4 }, worker));
-    for (const [k, x] of SAT.img) { const t = +k.replace(/^\D+/, ""); if (t < top - SAT_BACK - SAT_STEP) { URL.revokeObjectURL(x.url); SAT.img.delete(k); } }
+    for (const M of [SAT.img, SAT.wide]) for (const [k, x] of M) { const t = +k.replace(/^\D+/, ""); if (t < top - SAT_BACK - SAT_STEP) { URL.revokeObjectURL(x.url); M.delete(k); } }
     if (v === "ir") satCooling(); else if (!SAT.coolAt || Date.now() - SAT.coolAt > 10 * 60e3) satCoolingFromIr(top);
     SAT.failed = ![...SAT.img.keys()].some((k) => k.startsWith(v));
     if (SAT.busy === run) SAT.busy = 0;
@@ -1313,6 +1329,13 @@
     if (!(LX.on && S.prod === "sat")) return;
     const x = f && SAT.img.get(satKey(f.t, SAT.view));
     if (!x) return;
+    const op = SAT.view === "ir" ? 0.95 : 0.85;
+    const y = SAT.wide.get(satKey(f.t, SAT.view));
+    if (y) {
+      const WB = [[SAT_WBOX.s, SAT_WBOX.w], [SAT_WBOX.n, SAT_WBOX.e]];
+      if (!SAT.wlayer) SAT.wlayer = L.imageOverlay(y.url, WB, { pane: "satw", opacity: op, interactive: false }).addTo(map);
+      else { SAT.wlayer.setUrl(y.url); SAT.wlayer.setOpacity(op); if (!map.hasLayer(SAT.wlayer)) SAT.wlayer.addTo(map); }
+    }
     const B = [[SAT_BOX.s, SAT_BOX.w], [SAT_BOX.n, SAT_BOX.e]];
     if (!SAT.layer) SAT.layer = L.imageOverlay(x.url, B, { pane: "sat", opacity: SAT.view === "ir" ? 0.95 : 0.85, interactive: false,
       attribution: "صور القمر الصناعي: EUMETSAT" }).addTo(map);
@@ -1325,6 +1348,7 @@
   }
   function satOff() {
     if (SAT.layer) map.removeLayer(SAT.layer);
+    if (SAT.wlayer) map.removeLayer(SAT.wlayer);
     if (SAT.rings) { map.removeLayer(SAT.rings); SAT.rings = null; }
   }
   function satNote() {
