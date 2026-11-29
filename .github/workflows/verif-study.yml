@@ -1,0 +1,32 @@
+# Hand study for the verification log (verif.py): runs one script of the climate code with its arguments and keeps
+# what it writes in out/ on the study-verif branch (replaced each time). Publishes nothing on the site.
+name: Verification study
+
+on:
+  workflow_dispatch:
+    inputs:
+      script: {description: 'script in server/climate of saudi-wrf', default: 'verif_probe.py'}
+      args: {description: 'its arguments after the out folder', default: ''}
+
+permissions:
+  contents: write
+
+jobs:
+  study:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: saudi-wrf
+          path: code
+      - run: pip install -q numpy scipy shapely netCDF4 pygrib pillow h5py
+      - run: |
+          mkdir -p out
+          python3 code/server/climate/${{ inputs.script }} "$PWD/out" ${{ inputs.args }} 2>&1 | tee out/log.txt
+      - name: Keep the output
+        if: always()
+        run: |
+          cd out && git init -q -b study-verif && git add -A
+          git -c user.name="study" -c user.email="actions@users.noreply.github.com" commit -q -m "verification study"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" study-verif
