@@ -437,3 +437,6 @@ a { color: var(--sea); }
 /* the site's mark over the model map (Fahad, 28 Nov 2026: maps shared in groups without credit); screenshots keep it */
 .wmark { position: absolute; right: 10px; bottom: 96px; z-index: 450; pointer-events: none; font: 600 12px/1 system-ui, sans-serif;
   color: rgba(255,255,255,.8); text-shadow: 0 0 3px rgba(0,0,0,.7); letter-spacing: .2px; }
+/* live satellite clouds: the two looks (Fahad 29 Nov 2026) */
+.sat-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
+.sat-chips .chip { height: 28px; padding: 0 10px; font-size: .78rem; }

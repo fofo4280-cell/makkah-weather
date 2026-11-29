@@ -36,7 +36,7 @@
   const fmtDayShort = new Intl.DateTimeFormat(LOC, { timeZone: TZ, weekday: "short" });
   const fmtStamp = new Intl.DateTimeFormat(LOC, { timeZone: TZ, day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
   const arDigits = (t) => String(t ?? "").replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]).replace(/\b(\d{10})\b/g, "$1");
-  const LIVE = (p) => p === "lightning" || p === "radar";   // live observations: the rain radar and lightning, separate entries (Fahad 18 Nov 2026)
+  const LIVE = (p) => p === "lightning" || p === "radar" || p === "sat";   // + live satellite clouds (Fahad 29 Nov 2026)   // live observations: the rain radar and lightning, separate entries (Fahad 18 Nov 2026)
   const HOURLY = ["refl", "rain1h"];   // 700 hPa humidity and instability layers removed from the menu 17 Nov 2026 (Fahad); the runs still write them
   // products drawn with wind arrows on top: folder of the arrow files and the speed of a full-length arrow
   const VEC = { ivt: { dir: "ivt_vec", ref: 700 } };   // (the 925 hPa convergence map was removed on 14 Nov 2026: the report names the meeting zones)
@@ -857,7 +857,7 @@
     const P = (S.man && S.man.products) || {};
     const opt = (k) => (P[k] ? `<option value="${k}">${lab(k) || P[k].label}</option>` : "");
     // one flat list, live lightning first
-    sel.innerHTML = `<option value="radar">الرادار</option><option value="lightning">البرق</option>` + [...HOURLY, ...SINGLE, ...DAILY].map(opt).join("")
+    sel.innerHTML = `<option value="radar">الرادار</option><option value="sat">السحب من القمر الصناعي</option><option value="lightning">البرق</option>` + [...HOURLY, ...SINGLE, ...DAILY].map(opt).join("")
       + `<option value="svr">${SVR_LABEL}</option>`;
     const listed = [...HOURLY, ...SINGLE, ...DAILY].includes(S.prod);
     if ((!P[S.prod] || !listed) && !LIVE(S.prod) && S.prod !== "svr") S.prod = "refl";
@@ -899,7 +899,7 @@
 
   function setProduct(p) {
     S.prod = p; store.set("prod", p);
-    if (LIVE(p)) { if (!LX.on) liEnter(); else { S.frames = []; liFrames(); } return; }
+    if (LIVE(p)) { if (!LX.on) liEnter(); else { if (p !== "sat") satOff(); else satLoad(); S.frames = []; liFrames(); } return; }
     if (LX.on) liExit();
     // a product made only on some domains (water vapour transport: the Kingdom run) moves there
     const k = domFor(p);
@@ -1044,7 +1044,8 @@
   function liFrames() {
     if (!LX.on) return;
     const atEnd = S.idx >= S.frames.length - 1;
-    if (S.prod === "radar") S.frames = RV.frames.map((f) => ({ t: f.t }));   // the radar's last 12 hours (our archive) then the live 2 hours, every 10 minutes
+    if (S.prod === "sat") S.frames = SAT.times.map((t) => ({ t }));
+    else if (S.prod === "radar") S.frames = RV.frames.map((f) => ({ t: f.t }));   // the radar's last 12 hours (our archive) then the live 2 hours, every 10 minutes
     else {
       const times = [...LX.got.keys()].sort((a, b) => a - b);
       const newest = times.length ? times[times.length - 1] : 0;
@@ -1099,17 +1100,19 @@
     S.frames = []; S.idx = 0;
     liFrames();
     liLoad();
+    if (S.prod === "sat") satLoad();
     if (Date.now() - RV.got > 2 * 60e3) rvLoad();   // the radar list is fresh every time this mode opens
-    clearInterval(LX.timer); LX.timer = setInterval(() => { if (!document.hidden) liLoad(); }, 2 * 60e3);
+    clearInterval(LX.timer); LX.timer = setInterval(() => { if (!document.hidden) { liLoad(); if (S.prod === "sat") satLoad(); } }, 2 * 60e3);
   }
   // the phone stops timers while the page is in the background: update at once on return
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && LX.on) liLoad(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && LX.on) { liLoad(); if (S.prod === "sat") satLoad(); } });
   window.addEventListener("pageshow", (e) => { if (e.persisted && LX.on) liLoad(); });
   function liExit() {
     LX.on = false;
     clearInterval(LX.timer); LX.timer = null;
     stop();
     if (LX.layer) map.removeLayer(LX.layer);
+    satOff();
     $("domChips").hidden = false;
     $("mapEmpty").hidden = !!(S.man && Object.keys(S.man.domains).length);
   }
@@ -1119,11 +1122,14 @@
     const f = S.frames[S.idx];
     $("timeRange").max = Math.max(0, S.frames.length - 1);
     $("timeRange").value = S.idx;
-    $("timeLabel").textContent = f ? (S.prod === "radar" ? `الرادار ${fmtClock.format(f.t)}` : `البرق في الساعة المنتهية ${fmtClock.format(f.t)}`)
+    satSync(f);
+    $("timeLabel").textContent = f ? (S.prod === "sat" ? `القمر الصناعي ${fmtClock.format(f.t)}` : S.prod === "radar" ? `الرادار ${fmtClock.format(f.t)}` : `البرق في الساعة المنتهية ${fmtClock.format(f.t)}`)
+      : S.prod === "sat" ? (SAT.failed ? "تعذّر جلب صور القمر الصناعي، سيُعاد المحاولة" : "جارٍ جلب صور القمر الصناعي…")
       : S.prod === "radar" ? "جارٍ جلب صور الرادار…"
       : LX.busy ? "جارٍ جلب رصد البرق…" : "تعذّر جلب رصد البرق، سيُعاد المحاولة";
     if (LX.layer) LX.layer.redraw();
     rvSync();
+    if (S.prod === "sat") { satNote(); return; }
     const n = $("liCount"); if (n && S.prod !== "radar") n.textContent = liLate() + (f ? (LX.shown ? `مواضع البرق: ${num(LX.shown)}` : "لا برق في هذه الساعة") : "");
   }
   function liLate() {
@@ -1132,12 +1138,222 @@
   }
 
   function liLegend() {
+    if (S.prod === "sat") return satLegend();
     if (S.prod === "radar") return rvLegend();
     const svg = (c) => `<svg viewBox="-6 -6 12 12" width="13" height="13"><path d="M-0.1,-5 L3,-5 L1,-1 L3,-1 L-2.2,5 L-0.4,0.4 L-2.4,0.4 Z" fill="${c}" stroke="#1a1000" stroke-width=".7" stroke-linejoin="round"/></svg>`;
     const keys = LI_AGES.map(([m, c], i) => `<span>${svg(c)}${i === 0 ? `آخر ${num(m)} د` : `حتى ${num(m)} د`}</span>`).join("");
     setMini(`linear-gradient(to right, ${LI_AGES.map(([m, c]) => c).join(", ")})`);
     $("legend").innerHTML = `<div class="legend-title"><span>البرق المرصود من القمر الأوروبي، يتحدث كل ٥ دقائق</span><span id="liCount">${liLate()}${LX.shown ? `مواضع البرق: ${num(LX.shown)}` : ""}</span></div>
       <div class="bolt-key">${keys}</div>`;
+  }
+
+
+  // ------------------------------------------------------------------ live satellite clouds
+  // The European geostationary satellite over the Indian Ocean (Meteosat at 45.5° E, the best view of the Kingdom)
+  // through EUMETSAT's view service, every 15 minutes for the last 3 hours (Fahad 29 Nov 2026, item 3 of the accuracy
+  // audit). Two looks: the 10.8 µm infrared picture repainted so that cold, high tops stand out (day and night),
+  // and the «Convection RGB» (daytime: strong updrafts with small ice show bright yellow). Tops that brighten
+  // (cool) fast between two pictures 30 minutes apart are ringed: a growing cloud is often seen there 30-60 minutes
+  // before the radar or the lightning imager. The infrared brightness is the service's grey scale, not a
+  // calibrated temperature, so the rings are a sign to look at, not a measurement.
+  const SAT_BOX = { s: 12, n: 34, w: 32, e: 60 };
+  const SAT_STEP = 15 * 60e3, SAT_BACK = 3 * 3600e3;
+  const SAT_VIEWS = { ir: ["msg_iodc:ir108", "الأشعة تحت الحمراء"], conv: ["msg_iodc:rgb_convection", "الحمل الحراري الملوّن (نهارًا)"] };
+  // a top cools when it is brighter than ANY pixel of the earlier picture within about 30 km (r pixels): a cloud
+  // that only moves does not count, a cloud that grows upward does
+  const SAT_COOL = { dg: 30, g: 175, cell: 0.25, n: 6, r: 8 };
+  // cold-top colours over the infrared grey (0 warm ground .. 255 coldest tops)
+  const SAT_PAL = [[95, 0, 0, 0, 0], [120, 150, 160, 175, 110], [150, 205, 212, 222, 170], [175, 110, 190, 240, 205],
+    [195, 60, 120, 230, 220], [212, 250, 225, 70, 235], [228, 250, 140, 40, 240], [242, 225, 40, 40, 245], [255, 240, 120, 240, 250]];
+  const SAT = { view: store.get("satv") === "conv" ? "conv" : "ir", times: [], img: new Map(), grey: new Map(), busy: 0,
+    failed: false, end: 0, endAt: 0, layer: null, rings: null, cool: [] };
+  map.createPane("sat"); map.getPane("sat").style.zIndex = 610; map.getPane("sat").style.pointerEvents = "none";
+  const SAT_P0 = L.CRS.EPSG3857.project(L.latLng(SAT_BOX.s, SAT_BOX.w)), SAT_P1 = L.CRS.EPSG3857.project(L.latLng(SAT_BOX.n, SAT_BOX.e));
+  const SAT_W = 800, SAT_H = Math.round(SAT_W * (SAT_P1.y - SAT_P0.y) / (SAT_P1.x - SAT_P0.x));
+  const satKey = (t, v) => v + t;
+
+  async function satLatest() {
+    const ac = new AbortController(), kill = setTimeout(() => ac.abort(), 25e3);
+    try {
+      const r = await fetch(`${LI_WMS.replace("/wms", "/msg_iodc/ir108/wms")}?service=WMS&request=GetCapabilities&version=1.3.0`, { cache: "no-store", signal: ac.signal });
+      if (!r.ok) return 0;
+      const x = await r.text(), m = /<Dimension[^>]*name="time"[^>]*>([^<]+)</.exec(x);
+      if (!m) return 0;
+      const last = m[1].trim().split(",").pop();
+      return Date.parse(last.includes("/") ? last.split("/")[1] : last) || 0;
+    } catch (e) { return 0; } finally { clearTimeout(kill); }
+  }
+  function satUrl(t, v) {
+    return `${LI_WMS}?service=WMS&request=GetMap&version=1.3.0&layers=${SAT_VIEWS[v][0]}&styles=&crs=EPSG:3857` +
+      `&bbox=${SAT_P0.x},${SAT_P0.y},${SAT_P1.x},${SAT_P1.y}&width=${SAT_W}&height=${SAT_H}&format=image/png&transparent=true` +
+      `&time=${liTimeISO(t)}`;
+  }
+  function satColor(g) {
+    if (g <= SAT_PAL[0][0]) return null;
+    for (let k = 1; k < SAT_PAL.length; k++) {
+      const b = SAT_PAL[k];
+      if (g <= b[0]) { const a = SAT_PAL[k - 1], u = (g - a[0]) / (b[0] - a[0]); return [0, 1, 2, 3].map((i) => a[i + 1] + (b[i + 1] - a[i + 1]) * u); }
+    }
+    return SAT_PAL[SAT_PAL.length - 1].slice(1);
+  }
+  // one picture -> {url: what is drawn, grey: the infrared grey levels (infrared look only)}
+  async function satFetch(t, v) {
+    const ac = new AbortController(), kill = setTimeout(() => ac.abort(), 30e3);
+    let r;
+    try { r = await fetch(satUrl(t, v), { mode: "cors", cache: "no-store", signal: ac.signal }); } finally { clearTimeout(kill); }
+    if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/")) return null;
+    const blob = await r.blob();
+    if (blob.size < 2000) return null;   // an empty picture (not ready yet)
+    if (v !== "ir") return { url: URL.createObjectURL(blob) };
+    const bmp = await createImageBitmap(blob), cv = document.createElement("canvas");
+    cv.width = SAT_W; cv.height = SAT_H;
+    const cx = cv.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(bmp, 0, 0, SAT_W, SAT_H);
+    const im = cx.getImageData(0, 0, SAT_W, SAT_H), d = im.data, grey = new Uint8Array(SAT_W * SAT_H);
+    let lit = 0;
+    for (let k = 0; k < grey.length; k++) {
+      const g = d[4 * k + 3] < 8 ? 0 : d[4 * k];
+      grey[k] = g;
+      const c = satColor(g);
+      if (!c) { d[4 * k + 3] = 0; continue; }
+      d[4 * k] = c[0]; d[4 * k + 1] = c[1]; d[4 * k + 2] = c[2]; d[4 * k + 3] = c[3]; lit++;
+    }
+    if (!lit && grey.every((g) => g === 0)) return null;
+    cx.putImageData(im, 0, 0);
+    const out = await new Promise((res) => cv.toBlob((b) => res(b), "image/png"));
+    return { url: URL.createObjectURL(out), grey };
+  }
+  async function satLoad() {
+    if (SAT.busy && Date.now() - SAT.busy < 90e3) return;
+    const run = SAT.busy = Date.now(), v = SAT.view;
+    if (!SAT.endAt || Date.now() - SAT.endAt > 5 * 60e3) { const e = await satLatest(); if (e) { SAT.end = e; SAT.endAt = Date.now(); } }
+    const top = Math.floor((SAT.end || Date.now() - 25 * 60e3) / SAT_STEP) * SAT_STEP, want = [];
+    for (let t = top; t > top - SAT_BACK; t -= SAT_STEP) if (!SAT.img.has(satKey(t, v)) || t > top - 30 * 60e3) want.push(t);
+    let next = 0, since = 0;
+    const worker = async () => {
+      while (next < want.length) {
+        const t = want[next++];
+        try {
+          const x = await satFetch(t, v);
+          if (x) {
+            const old = SAT.img.get(satKey(t, v)); if (old) URL.revokeObjectURL(old.url);
+            SAT.img.set(satKey(t, v), x);
+            if (++since >= 2) { since = 0; satTimes(); }
+          }
+        } catch (e) { /* not ready, or offline */ }
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, worker));
+    for (const [k, x] of SAT.img) { const t = +k.replace(/^\D+/, ""); if (t < top - SAT_BACK - SAT_STEP) { URL.revokeObjectURL(x.url); SAT.img.delete(k); } }
+    if (v === "ir") satCooling(); else if (!SAT.coolAt || Date.now() - SAT.coolAt > 10 * 60e3) satCoolingFromIr(top);
+    SAT.failed = ![...SAT.img.keys()].some((k) => k.startsWith(v));
+    if (SAT.busy === run) SAT.busy = 0;
+    satTimes();
+  }
+  function satTimes() {
+    const v = SAT.view;
+    SAT.times = [...SAT.img.keys()].filter((k) => k.startsWith(v)).map((k) => +k.slice(v.length)).sort((a, b) => a - b);
+    if (LX.on && S.prod === "sat") liFrames();
+  }
+  // tops cooling fast: the newest infrared picture against the one 30 minutes before
+  function satCooling() {
+    const ts = [...SAT.img.keys()].filter((k) => k.startsWith("ir")).map((k) => +k.slice(2)).sort((a, b) => a - b);
+    SAT.cool = [];
+    if (ts.length < 3) return;
+    const t1 = ts[ts.length - 1], t0 = ts.find((t) => t >= t1 - 30 * 60e3 - 1) ?? ts[0];
+    const a = SAT.img.get("ir" + t0), b = SAT.img.get("ir" + t1);
+    if (!a || !b || !a.grey || !b.grey || t1 - t0 < 25 * 60e3) return;
+    const pm = satMaxFilter(a.grey, SAT_COOL.r), cells = new Map();
+    for (let j = 0; j < SAT_H; j += 2) {
+      const y = SAT_P1.y - (j + 0.5) * (SAT_P1.y - SAT_P0.y) / SAT_H;
+      for (let i = 0; i < SAT_W; i += 2) {
+        const k = j * SAT_W + i, g = b.grey[k];
+        if (g < SAT_COOL.g || g - pm[k] < SAT_COOL.dg) continue;
+        const ll = L.CRS.EPSG3857.unproject(L.point(SAT_P0.x + (i + 0.5) * (SAT_P1.x - SAT_P0.x) / SAT_W, y));
+        const ck = Math.floor(ll.lat / SAT_COOL.cell) * 1000 + Math.floor(ll.lng / SAT_COOL.cell);
+        const c = cells.get(ck) || { n: 0, la: 0, lo: 0 };
+        c.n++; c.la += ll.lat; c.lo += ll.lng; cells.set(ck, c);
+      }
+    }
+    // neighbouring cells join into one ring per growing cloud cluster (within about 80 km)
+    const pts = [...cells.values()].filter((c) => c.n >= SAT_COOL.n).map((c) => [c.la / c.n, c.lo / c.n, c.n]).sort((x, y) => y[2] - x[2]);
+    for (const [la, lo, n] of pts) {
+      const g = SAT.cool.find((c) => Math.abs(c[0] - la) < 0.8 && Math.abs(c[1] - lo) < 0.8 / Math.cos(la * Math.PI / 180));
+      if (g) { g[0] = (g[0] * g[2] + la * n) / (g[2] + n); g[1] = (g[1] * g[2] + lo * n) / (g[2] + n); g[2] += n; }
+      else SAT.cool.push([la, lo, n]);
+    }
+    SAT.coolT = t1; SAT.coolAt = Date.now();
+  }
+  function satMaxFilter(g, r) {   // the largest grey within r pixels (separable square window)
+    const W = SAT_W, H = SAT_H, t = new Uint8Array(W * H), o = new Uint8Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      let m = 0; for (let k = Math.max(0, i - r), e = Math.min(W - 1, i + r); k <= e; k++) if (g[j * W + k] > m) m = g[j * W + k];
+      t[j * W + i] = m;
+    }
+    for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) {
+      let m = 0; for (let k = Math.max(0, j - r), e = Math.min(H - 1, j + r); k <= e; k++) if (t[k * W + i] > m) m = t[k * W + i];
+      o[j * W + i] = m;
+    }
+    return o;
+  }
+  async function satCoolingFromIr(top) {   // the colour look still rings the cooling tops, from two infrared pictures
+    for (const t of [top, top - 30 * 60e3]) if (!SAT.img.has("ir" + t)) { try { const x = await satFetch(t, "ir"); if (x) SAT.img.set("ir" + t, x); } catch (e) { /* skip */ } }
+    satCooling();
+  }
+  function satNear(la, lo) {   // the nearest named place of the map labels, for the cooling note
+    let best = null, bd = 1e9;
+    for (const [k, n, a, b] of NAMES) {
+      if (!k.startsWith("p")) continue;
+      const d = (a - la) ** 2 + ((b - lo) * Math.cos(la * Math.PI / 180)) ** 2;
+      if (d < bd) { bd = d; best = n; }
+    }
+    return bd < 1.2 ** 2 ? best : null;
+  }
+  function satSync(f) {
+    if (!(LX.on && S.prod === "sat")) return;
+    const x = f && SAT.img.get(satKey(f.t, SAT.view));
+    if (!x) return;
+    const B = [[SAT_BOX.s, SAT_BOX.w], [SAT_BOX.n, SAT_BOX.e]];
+    if (!SAT.layer) SAT.layer = L.imageOverlay(x.url, B, { pane: "sat", opacity: SAT.view === "ir" ? 0.95 : 0.85, interactive: false,
+      attribution: "صور القمر الصناعي: EUMETSAT" }).addTo(map);
+    else { SAT.layer.setUrl(x.url); SAT.layer.setOpacity(SAT.view === "ir" ? 0.95 : 0.85); if (!map.hasLayer(SAT.layer)) SAT.layer.addTo(map); }
+    if (SAT.rings) { map.removeLayer(SAT.rings); SAT.rings = null; }
+    if (SAT.cool.length && f.t >= (SAT.coolT || 0) - 1) {
+      SAT.rings = L.layerGroup(SAT.cool.map(([la, lo, n]) => L.circleMarker([la, lo], { pane: "sat", radius: 10 + Math.min(16, Math.sqrt(n) * 1.6),
+        color: "#ff3b6b", weight: 2.5, fill: false, dashArray: "4 3", interactive: false }))).addTo(map);
+    }
+  }
+  function satOff() {
+    if (SAT.layer) map.removeLayer(SAT.layer);
+    if (SAT.rings) { map.removeLayer(SAT.rings); SAT.rings = null; }
+  }
+  function satNote() {
+    const n = $("liCount");
+    if (!n) return;
+    const late = SAT.end && Date.now() - SAT.end > 60 * 60e3 ? `مصدر الصور متوقف منذ ${fmtClock.format(SAT.end)}، المعروض آخر ما أرسله. ` : "";
+    let t = "";
+    if (SAT.cool.length) {
+      const names = [...new Set(SAT.cool.sort((a, b) => b[2] - a[2]).map(([la, lo]) => satNear(la, lo)).filter(Boolean))].slice(0, 4);
+      t = `قمم تبرد بسرعة الآن (الدوائر): ${num(SAT.cool.length)}${names.length ? `، قرب ${names.join("، ")}` : ""}`;
+    } else if (SAT.coolT) t = "لا قمم تبرد بسرعة في آخر نصف ساعة";
+    n.textContent = late + t;
+  }
+  function satLegend() {
+    const grad = `linear-gradient(to right, ${SAT_PAL.slice(1).map(([g, r, gg, b]) => `rgb(${r},${gg},${b})`).join(", ")})`;
+    setMini(SAT.view === "ir" ? grad : "linear-gradient(to right, #6b3fa0, #e0408f, #f4e04d)");
+    const chips = Object.entries(SAT_VIEWS).map(([k, [, n]]) => `<button type="button" class="chip${k === SAT.view ? " active" : ""}" data-satv="${k}">${n}</button>`).join("");
+    const key = SAT.view === "ir"
+      ? `<div class="legend-bar" style="background:${grad}"></div><div class="legend-title" style="margin-top:2px"><span>سحب منخفضة دافئة</span><span>متوسطة</span><span>قمم باردة عالية</span><span>قمم عواصف</span></div>`
+      : `<div class="legend-title"><span>الأصفر الساطع: تيارات صاعدة قوية بجليد صغير (عواصف ناشئة)، والوردي: قمم عالية ناضجة. صورة نهارية فقط</span></div>`;
+    $("legend").innerHTML = `<div class="legend-title"><span>القمر الأوروبي فوق المحيط الهندي، صورة كل ١٥ دقيقة، والدوائر الحمراء قمم تبرد بسرعة</span><span id="liCount"></span></div>
+      <div class="sat-chips">${chips}</div>${key}`;
+    $("legend").querySelectorAll("[data-satv]").forEach((b) => b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (SAT.view === b.dataset.satv) return;
+      SAT.view = b.dataset.satv; store.set("satv", SAT.view);
+      satTimes(); satLegend(); satLoad();
+    }));
+    satNote();
   }
 
   // ------------------------------------------------------------------ live rain radar
@@ -3157,7 +3373,7 @@
   (async function start() {
     map.getContainer().classList.toggle("hide-labels", map.getZoom() < 7);
     if (LIVE(S.prod)) {  // show lightning / radar straight away; the model data loads behind it
-      $("prodSelect").innerHTML = `<option value="radar">الرادار</option><option value="lightning">البرق</option>`; $("prodSelect").value = S.prod;
+      $("prodSelect").innerHTML = `<option value="radar">الرادار</option><option value="sat">السحب من القمر الصناعي</option><option value="lightning">البرق</option>`; $("prodSelect").value = S.prod;
       liEnter();
     } else {
       setTimeout(liLoad, 2000);  // fetch quietly so switching to lightning is instant
