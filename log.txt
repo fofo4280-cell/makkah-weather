@@ -1,0 +1,123 @@
+pdir3h pdirnow3h26112918.bin.gz <HTTPError 404: 'Not Found'>
+observed window 2026-11-29 06:00:00 to 2026-11-29 18:00:00 step 12
+20261129060000-12h-oper-fc.grib2:   0%|          | 0.00/377k [00:00<?, ?B/s]20261129060000-12h-oper-fc.grib2: 100%|██████████| 377k/377k [00:00<00:00, 1.03MB/s]                                                                                    /home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_admin_0_countries.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+By downloading data from the ECMWF open data dataset, you agree to the terms: Attribution 4.0 International (CC BY 4.0). Please attribute ECMWF when downloading this data.
+{
+ "window": [
+  "2026-11-29T06:00:00",
+  "2026-11-29T18:00:00"
+ ],
+ "ICON": {
+  "kingdom": {
+   "t1": {
+    "hits": 110,
+    "false": 67,
+    "missed": 665,
+    "POD": 0.14,
+    "FAR": 0.38,
+    "CSI": 0.13,
+    "BIAS": 0.23
+   },
+   "t5": {
+    "hits": 8,
+    "false": 60,
+    "missed": 222,
+    "POD": 0.03,
+    "FAR": 0.88,
+    "CSI": 0.03,
+    "BIAS": 0.3
+   },
+   "corr": 0.11,
+   "fc_mean": 0.46,
+   "obs_mean": 1.27,
+   "fc_max": 30.5,
+   "obs_max": 19.8
+  },
+  "hijaz": {
+   "t1": {
+    "hits": 71,
+    "false": 56,
+    "missed": 165,
+    "POD": 0.3,
+    "FAR": 0.44,
+    "CSI": 0.24,
+    "BIAS": 0.54
+   },
+   "t5": {
+    "hits": 6,
+    "false": 54,
+    "missed": 65,
+    "POD": 0.08,
+    "FAR": 0.9,
+    "CSI": 0.05,
+    "BIAS": 0.85
+   },
+   "corr": 0.08,
+   "fc_mean": 1.84,
+   "obs_mean": 1.83,
+   "fc_max": 30.5,
+   "obs_max": 15.9
+  }
+ },
+ "ECMWF": {
+  "kingdom": {
+   "t1": {
+    "hits": 205,
+    "false": 151,
+    "missed": 570,
+    "POD": 0.26,
+    "FAR": 0.42,
+    "CSI": 0.22,
+    "BIAS": 0.46
+   },
+   "t5": {
+    "hits": 13,
+    "false": 59,
+    "missed": 217,
+    "POD": 0.06,
+    "FAR": 0.82,
+    "CSI": 0.04,
+    "BIAS": 0.31
+   },
+   "corr": 0.2,
+   "fc_mean": 0.6,
+   "obs_mean": 1.27,
+   "fc_max": 29.9,
+   "obs_max": 19.8
+  },
+  "hijaz": {
+   "t1": {
+    "hits": 92,
+    "false": 64,
+    "missed": 144,
+    "POD": 0.39,
+    "FAR": 0.41,
+    "CSI": 0.31,
+    "BIAS": 0.66
+   },
+   "t5": {
+    "hits": 6,
+    "false": 41,
+    "missed": 65,
+    "POD": 0.08,
+    "FAR": 0.87,
+    "CSI": 0.05,
+    "BIAS": 0.66
+   },
+   "corr": 0.11,
+   "fc_mean": 1.62,
+   "obs_mean": 1.83,
+   "fc_max": 29.9,
+   "obs_max": 15.9
+  }
+ }
+}
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_land.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_ocean.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_coastline.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_cultural/ne_50m_admin_0_boundary_lines_land.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
