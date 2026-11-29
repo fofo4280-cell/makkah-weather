@@ -517,11 +517,20 @@ def draw_line(path, rows, today):
               loc="upper left", frameon=False, fontsize=9, labelcolor="#c9d1db", ncol=4, bbox_to_anchor=(0, 1.13), handlelength=1.2,
               columnspacing=1.0)
     ax.set_title("Where the collision sits, western region", loc="right", color="#c9d1db", fontsize=11.5, fontweight="semibold", pad=24)
-    ax.set_xticks(x)
-    ax.set_xticklabels([("Today" if d == today else _day_label(d)) for d in ds], rotation=0, fontsize=8.5, color=MUTED)
-    for lab, d in zip(ax.get_xticklabels(), ds):
-        if d == today:
+    # 29 Nov 2026 (Fahad circled the axis: 23 dates overlapped on phone/iPad): label every other day counted from
+    # today (Today always labelled), "29 Nov" style; the skipped days keep a small tick under their bar.
+    ref = ti if ti is not None else 0
+    lab_k = [k for k in x if (k - ref) % 2 == 0]
+    ax.set_xticks(lab_k)
+    ax.set_xticks(x, minor=True)
+    ax.tick_params(axis="x", which="minor", length=2.5, color="#56616e")
+    ax.tick_params(axis="x", which="major", length=4, color="#56616e", pad=3)
+    ax.set_xticklabels([("Today" if ds[k] == today else f"{ds[k].day} {ds[k]:%b}") for k in lab_k],
+                       rotation=0, fontsize=8, color=MUTED)
+    for lab, k in zip(ax.get_xticklabels(), lab_k):
+        if ds[k] == today:
             lab.set_color("#c9d1db")
+            lab.set_fontweight("semibold")
     ax.set_xlim(-.6, len(rows) - .4)
     fig.subplots_adjust(left=.08, right=.98, top=.84, bottom=.08)
     fig.savefig(path, dpi=180, facecolor=BG)
