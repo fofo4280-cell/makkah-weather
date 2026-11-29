@@ -48,20 +48,25 @@
   const SINGLE = ["rain24", "tsprob"];   // one map for the whole run
   // chance of a severe storm, the next 8 Makkah days (Fahad, 22 Nov 2026): GFS 0.25 ingredients joined by a fit tested
   // against satellite rain (saudi-wrf server/climate/svrprob.py), made by the nightly climate run on climate-data
-  // (svr.json + fig/svr_KK.png, pictures already in Web Mercator rows over EXTENT); the same for both model tabs
-  const SVR = { j: null, p: null, at: 0 };
+  // (svr.json + fig/svr_KK.png, pictures already in Web Mercator rows over EXTENT). Each model tab its own (Fahad,
+  // 29 Nov 2026: «الأمريكي في الأمريكي والاوروبي في الاوروبي»): the ECMWF tab reads svr_ec.json + fig/svre_KK.png
+  // (svrec.py, the IFS ingredients and the fit of the river storm outlook)
+  const SVRS = { gfs: { j: null, p: null, at: 0, file: "svr.json", name: "النموذج الأمريكي" },
+                 ec: { j: null, p: null, at: 0, file: "svr_ec.json", name: "النموذج الأوروبي" } };
+  const SVR = () => SVRS[MODEL === "ec" ? "ec" : "gfs"];
   const SVR_LABEL = "احتمال العاصفة الشديدة";
   function svrLoad() {
-    if (SVR.j && Date.now() - SVR.at < 30 * 60e3) return Promise.resolve(SVR.j);
-    if (SVR.failed && Date.now() - SVR.failed < 5 * 60e3) return Promise.resolve(SVR.j);
-    if (!SVR.p) SVR.p = getJSON(CL + "svr.json").then((j) => {
+    const sv = SVR();
+    if (sv.j && Date.now() - sv.at < 30 * 60e3) return Promise.resolve(sv.j);
+    if (sv.failed && Date.now() - sv.failed < 5 * 60e3) return Promise.resolve(sv.j);
+    if (!sv.p) sv.p = getJSON(CL + sv.file).then((j) => {
       j.days.forEach((x) => { const b = atob(x.vals || ""); x.v = Uint8Array.from(b, (ch) => ch.charCodeAt(0)); });
-      SVR.j = j; SVR.at = Date.now(); SVR.failed = 0; return j;
-    }).catch(() => { SVR.failed = Date.now(); return SVR.j; }).finally(() => { SVR.p = null; });
-    return SVR.p;
+      sv.j = j; sv.at = Date.now(); sv.failed = 0; return j;
+    }).catch(() => { sv.failed = Date.now(); return sv.j; }).finally(() => { sv.p = null; });
+    return sv.p;
   }
   function svrAt(lat, lon) {   // the chance (%) at a point on the shown day, from the 0.25 degree values
-    const f = S.frames[S.idx], j = SVR.j;
+    const f = S.frames[S.idx], j = SVR().j;
     if (!j || !f || f.svr == null) return null;
     const g = j.grid, x = j.days[f.svr];
     const r = Math.round((g.lat0 - lat) / g.d), c = Math.round((lon - g.lon0) / g.d);
@@ -326,7 +331,7 @@
 
   const cache = new Map();
   function preload(i) {
-    if (S.prod === "svr") { const x = SVR.j && S.frames[i] && SVR.j.days[S.frames[i].svr]; if (x) loadImg(svrURL(x)); return; }
+    if (S.prod === "svr") { const j = SVR().j, x = j && S.frames[i] && j.days[S.frames[i].svr]; if (x) loadImg(svrURL(x)); return; }
     const d = S.man && S.man.domains[S.dom];
     const us = d && d.members ? d.members.map((m) => urlFor(m, S.frames[i])) : [frameURL(i)];
     for (const u of us) if (u) loadImg(u);
@@ -706,15 +711,15 @@
     if (vec.url === url && vec.layer) vec.layer.setData(all.flat());
   }
 
-  const svrURL = (x) => `${CL}fig/${x.file}?c=${SVR.j.cycle}`;
+  const svrURL = (x) => `${CL}fig/${x.file}?c=${SVR().j.cycle}`;
   function svrShow() {
-    const f = S.frames[S.idx], x = f && SVR.j && SVR.j.days[f.svr];
+    const f = S.frames[S.idx], x = f && SVR().j && SVR().j.days[f.svr];
     if (!x) {
-      clearOverlay(); $("timeLabel").textContent = SVR.failed ? "لم تصدر الخريطة بعد" : "جارٍ التحميل…";
-      if (!SVR.j) svrLoad().then((j) => { if (j && S.prod === "svr") { buildFrames(false); drawLegend(); showFrame(); } });
+      clearOverlay(); $("timeLabel").textContent = SVR().failed ? "لم تصدر الخريطة بعد" : "جارٍ التحميل…";
+      if (!SVR().j) svrLoad().then((j) => { if (j && S.prod === "svr") { buildFrames(false); drawLegend(); showFrame(); } });
       return;
     }
-    const e = SVR.j.extent;
+    const e = SVR().j.extent;
     MOS.token++; clearMulti(); overlayTo(svrURL(x), [[e[2], e[0]], [e[3], e[1]]]);
     $("timeRange").max = S.frames.length - 1;
     $("timeRange").value = S.idx;
@@ -763,7 +768,7 @@
     const d = S.man && S.man.domains[S.dom];
     const prevKey = keepTime && S.frames[S.idx] ? S.frames[S.idx] : null;
     if (S.prod === "svr") {   // one map per Makkah day, opening on today
-      const j = SVR.j;
+      const j = SVR().j;
       S.frames = j ? j.days.map((x, i) => ({ svr: i, d: x.d })) : [];
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
       if (!prevKey || prevKey.svr == null) S.idx = Math.max(0, S.frames.findIndex((f) => f.d >= today));
@@ -785,7 +790,7 @@
   const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${(Math.max(a, 90) / 255).toFixed(2)})`;
   function drawLegend() {
     if (LX.on) return liLegend();
-    const p = S.prod === "svr" ? SVR.j && { label: SVR_LABEL + " · النموذج الأمريكي", unit: "٪", legend: SVR.j.legend } : S.man && S.man.products[S.prod];
+    const p = S.prod === "svr" ? SVR().j && { label: SVR_LABEL + " · " + SVR().name, unit: "٪", legend: SVR().j.legend } : S.man && S.man.products[S.prod];
     if (!p) { $("legend").innerHTML = ""; return; }
     const lg = p.legend;
     const grad = lg.bands
@@ -1158,14 +1163,43 @@
   // calibrated temperature, so the rings are a sign to look at, not a measurement.
   const SAT_BOX = { s: 12, n: 34, w: 32, e: 60 };
   const SAT_STEP = 15 * 60e3, SAT_BACK = 3 * 3600e3;
-  const SAT_VIEWS = { ir: ["msg_iodc:ir108", "الأشعة تحت الحمراء"], conv: ["msg_iodc:rgb_convection", "الحمل الحراري الملوّن (نهارًا)"] };
+  const SAT_VIEWS = { vis: ["msg_iodc:vis006", "صورة السحب الطبيعية"], ir: ["msg_iodc:ir108", "الأشعة تحت الحمراء"],
+    conv: ["msg_iodc:rgb_convection", "الحمل الحراري الملوّن (نهارًا)"] };
+  // the natural cloud picture (Fahad 29 Nov 2026, a screenshot: «أبيها بالشكل ذا الجميل»): the visible channel with
+  // its sunlit texture, tinted dark grey ground -> golden cloud edges -> white tops, the infrared filling in where the
+  // sun is down, and the coldest tops coloured over it (blue -> green -> yellow -> red) as in the shared picture
+  // tuned on the 29 Nov 2026 07:15 UTC pictures against Fahad's screenshot of the same time (the Al-Wajh cell)
+  const SAT_TOPS = [[200, 70, 90, 230], [210, 40, 200, 225], [222, 120, 235, 80], [232, 250, 225, 50], [244, 245, 120, 30], [255, 220, 30, 40]];
+  function satRamp(pal, g) {
+    if (g <= pal[0][0]) return pal[0].slice(1);
+    for (let k = 1; k < pal.length; k++) {
+      const b = pal[k];
+      if (g <= b[0]) { const a = pal[k - 1], u = (g - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((i) => a[i] + (b[i] - a[i]) * u); }
+    }
+    return pal[pal.length - 1].slice(1);
+  }
+  function satVisPaint(dv, di) {   // visible + infrared tiles (RGBA) -> the natural picture, in dv
+    for (let k = 0; k < dv.length; k += 4) {
+      const v = dv[k + 3] < 8 ? 0 : dv[k], ir = di && di[k + 3] >= 8 ? di[k] : 0;
+      let L = 255 * Math.pow(Math.min(1, Math.max(0, (v - 10) / 120)), 1.05);
+      // the night side: the infrared clouds in grey (the visible is dark there)
+      L = Math.max(L, Math.min(230, Math.max(0, (ir - 60) * 1.5)) * Math.max(0, 1 - L / 60));
+      const t = Math.min(1, Math.max(0, (ir - 110) / 70)), f = 1 - L / 255;   // 0 warm ground / low cloud .. 1 high cloud
+      let c = [L * (0.86 + 0.11 * t) + 10 * f, L * (0.74 + 0.24 * t) + 12 * f, L * (0.56 + 0.44 * t) + 18 * f];
+      if (ir >= SAT_TOPS[0][0]) {
+        const tp = satRamp(SAT_TOPS, ir), a = Math.min(0.8, 0.3 + (ir - SAT_TOPS[0][0]) / 30);
+        c = [0, 1, 2].map((i) => c[i] * (1 - a) + tp[i] * a);
+      }
+      dv[k] = c[0]; dv[k + 1] = c[1]; dv[k + 2] = c[2]; dv[k + 3] = 255;
+    }
+  }
   // a top cools when it is brighter than ANY pixel of the earlier picture within about 30 km (r pixels): a cloud
   // that only moves does not count, a cloud that grows upward does
   const SAT_COOL = { dg: 30, g: 175, cell: 0.25, n: 6, r: 8 };
   // cold-top colours over the infrared grey (0 warm ground .. 255 coldest tops)
   const SAT_PAL = [[95, 0, 0, 0, 0], [120, 150, 160, 175, 110], [150, 205, 212, 222, 170], [175, 110, 190, 240, 205],
     [195, 60, 120, 230, 220], [212, 250, 225, 70, 235], [228, 250, 140, 40, 240], [242, 225, 40, 40, 245], [255, 240, 120, 240, 250]];
-  const SAT = { view: store.get("satv") === "conv" ? "conv" : "ir", times: [], img: new Map(), tiles: new Map(), busy: 0,
+  const SAT = { view: SAT_VIEWS[store.get("satv")] ? store.get("satv") : "vis", times: [], img: new Map(), tiles: new Map(), busy: 0,
     failed: false, end: 0, endAt: 0, layer: null, rings: null, cool: [] };
   map.createPane("sat"); map.getPane("sat").style.zIndex = 610; map.getPane("sat").style.pointerEvents = "none";
   // the detailed infrared picture over the Kingdom, read for the cooling rings only (not drawn)
@@ -1227,15 +1261,23 @@
       const tile = document.createElement("canvas");
       tile.width = tile.height = 256;
       const R = 20037508.342789244, sz = 2 * R / 2 ** c.z, x0 = -R + c.x * sz, y1 = R - c.y * sz;
-      const v = this.options.v;
-      fetch(satUrl(this.options.t, v, [x0, y1 - sz, x0 + sz, y1], 256, 256), { mode: "cors" })
+      const v = this.options.v, bb = [x0, y1 - sz, x0 + sz, y1];
+      const one = (w) => fetch(satUrl(this.options.t, w, bb, 256, 256), { mode: "cors" })
         .then((r) => (r.ok && (r.headers.get("content-type") || "").startsWith("image/") ? r.blob() : null))
-        .then((b) => (b ? createImageBitmap(b) : null))
-        .then((bmp) => {
+        .then((b) => (b ? createImageBitmap(b) : null)).catch(() => null);
+      Promise.all(v === "vis" ? [one("vis"), one("ir")] : [one(v)])
+        .then(([bmp, bir]) => {
           if (bmp) {
-            const cx = tile.getContext("2d", { willReadFrequently: v === "ir" });
+            const cx = tile.getContext("2d", { willReadFrequently: v !== "conv" });
             cx.drawImage(bmp, 0, 0, 256, 256);
             if (v === "ir") { const im = cx.getImageData(0, 0, 256, 256); satPaint(im.data); cx.putImageData(im, 0, 0); }
+            if (v === "vis") {
+              const im = cx.getImageData(0, 0, 256, 256);
+              let di = null;
+              if (bir) { const c2 = document.createElement("canvas"); c2.width = c2.height = 256;
+                const x2 = c2.getContext("2d", { willReadFrequently: true }); x2.drawImage(bir, 0, 0, 256, 256); di = x2.getImageData(0, 0, 256, 256).data; }
+              satVisPaint(im.data, di); cx.putImageData(im, 0, 0);
+            }
           }
           done(null, tile);
         })
@@ -1256,7 +1298,7 @@
     return l;
   }
   function satShowLayer(l) {   // the new picture appears when its tiles are in; the previous one goes then
-    const op = SAT.view === "ir" ? 0.95 : 0.85;
+    const op = SAT.view === "ir" ? 0.95 : SAT.view === "vis" ? 1 : 0.85;
     l.setOpacity(op);
     for (const [k, x] of SAT.tiles) if (x !== l && x !== SAT.pre && map.hasLayer(x)) { x.setOpacity(0); map.removeLayer(x); }
     SAT.shown = l;
@@ -1368,9 +1410,12 @@
   }
   function satLegend() {
     const grad = `linear-gradient(to right, ${SAT_PAL.slice(1).map(([g, r, gg, b]) => `rgb(${r},${gg},${b})`).join(", ")})`;
-    setMini(SAT.view === "ir" ? grad : "linear-gradient(to right, #6b3fa0, #e0408f, #f4e04d)");
+    const tops = `linear-gradient(to right, ${SAT_TOPS.map(([g, r, gg, b]) => `rgb(${r},${gg},${b})`).join(", ")})`;
+    setMini(SAT.view === "ir" ? grad : SAT.view === "vis" ? tops : "linear-gradient(to right, #6b3fa0, #e0408f, #f4e04d)");
     const chips = Object.entries(SAT_VIEWS).map(([k, [, n]]) => `<button type="button" class="chip${k === SAT.view ? " active" : ""}" data-satv="${k}">${n}</button>`).join("");
-    const key = SAT.view === "ir"
+    const key = SAT.view === "vis"
+      ? `<div class="legend-bar" style="background:${tops}"></div><div class="legend-title" style="margin-top:2px"><span>قمم باردة</span><span>أبرد</span><span>قمم عواصف عميقة</span></div><div class="legend-title"><span>صورة ضوئية نهارًا بظلال السحب، وفي الليل تكملها الأشعة تحت الحمراء</span></div>`
+      : SAT.view === "ir"
       ? `<div class="legend-bar" style="background:${grad}"></div><div class="legend-title" style="margin-top:2px"><span>سحب منخفضة دافئة</span><span>متوسطة</span><span>قمم باردة عالية</span><span>قمم عواصف</span></div>`
       : `<div class="legend-title"><span>الأصفر الساطع: تيارات صاعدة قوية بجليد صغير (عواصف ناشئة)، والوردي: قمم عالية ناضجة. صورة نهارية فقط</span></div>`;
     $("legend").innerHTML = `<div class="legend-title"><span>القمر الأوروبي فوق المحيط الهندي، صورة كل ١٥ دقيقة، والدوائر الحمراء قمم تبرد بسرعة</span><span id="liCount"></span></div>
@@ -2214,9 +2259,7 @@
       const lg = (st.figs || {}).pw;
       if (!lg) { $("pwLegend").innerHTML = ""; return; }
       const grad = lg.stops.map((x) => `${x.c} ${(x.p * 100).toFixed(1)}%`).join(", ");
-      const ticks = lg.ticks.map((v) => `<span style="left:${((v - lg.vmin) / (lg.vmax - lg.vmin) * 100).toFixed(1)}%">${num(v)}</span>`).join("");
-      $("pwLegend").innerHTML = `<div class="legend-title"><span>${lg.label}</span><span>${lg.unit}</span></div>
-        <div class="legend-bar" style="background:linear-gradient(to right, ${grad})"></div><div class="legend-ticks">${ticks}</div>`;
+      $("pwLegend").innerHTML = legendHTML(lg);
     };
     $("pwDay").max = Math.max(0, days.length - 1);
     if (!pwMapCard.done) { $("pwDay").value = todayIdx(days); pwMapCard.done = true; }
@@ -3111,9 +3154,11 @@
   // Rossby waves at 500 hPa: daily figure, and the troughs near the Kingdom
   function legendHTML(lg) {
     const grad = lg.stops.map((x) => `${x.c} ${(x.p * 100).toFixed(1)}%`).join(", ");
-    const ticks = lg.ticks.map((v) => `<span style="left:${((v - lg.vmin) / (lg.vmax - lg.vmin) * 100).toFixed(1)}%">${v < 0 ? "−" + num(-v) : num(v)}</span>`).join("");
-    return `<div class="legend-title"><span>${lg.label}</span><span>${lg.unit}</span></div>
-      <div class="legend-bar" style="background:linear-gradient(to right, ${grad})"></div><div class="legend-ticks">${ticks}</div>`;
+    // the map legends in English with plain digits, read left to right (Fahad, 29 Nov 2026: «أريد بيانات الخرائط كلها
+    // باللغة الانجليزية»)
+    const ticks = lg.ticks.map((v) => `<span style="left:${((v - lg.vmin) / (lg.vmax - lg.vmin) * 100).toFixed(1)}%">${v < 0 ? "−" + -v : v}</span>`).join("");
+    return `<div dir="ltr"><div class="legend-title"><span>${lg.label}</span><span>${lg.unit}</span></div>
+      <div class="legend-bar" style="background:linear-gradient(to right, ${grad})"></div><div class="legend-ticks">${ticks}</div></div>`;
   }
 
   // 19 Nov 2026 (Fahad: the site was very slow): the page fetched every frame of every map at once (about 44 MB when

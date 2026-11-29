@@ -435,8 +435,11 @@ a { color: var(--sea); }
 .snd-n { margin: 6px 0 0; font-size: .74rem; color: var(--muted, #9aa4b1); }
 
 /* the site's mark over the model map (Fahad, 28 Nov 2026: maps shared in groups without credit); screenshots keep it */
-.wmark { position: absolute; right: 10px; bottom: 96px; z-index: 450; pointer-events: none; font: 600 12px/1 system-ui, sans-serif;
-  color: rgba(255,255,255,.8); text-shadow: 0 0 3px rgba(0,0,0,.7); letter-spacing: .2px; }
+/* softer, with the «fh» badge beside the name (Fahad, 29 Nov 2026: «اجعل اسمي مكتوب بشكل انعم وحط شعاري بجانب اسمي») */
+.wmark { position: absolute; right: 10px; bottom: 96px; z-index: 450; pointer-events: none; display: flex; align-items: center;
+  gap: 6px; font: 400 12px/1 "IBM Plex Sans Arabic", system-ui, sans-serif; color: rgba(255,255,255,.88);
+  text-shadow: 0 1px 2px rgba(0,0,0,.45); letter-spacing: .3px; }
+.wmark img { width: 20px; height: 20px; border-radius: 50%; opacity: .95; }
 /* live satellite clouds: the two looks (Fahad 29 Nov 2026) */
 .sat-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
 .sat-chips .chip { height: 28px; padding: 0 10px; font-size: .78rem; }
