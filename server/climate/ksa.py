@@ -32,26 +32,26 @@ SCALES = {
     "krh7": {"vmin": 0, "vmax": 100, "cols": [(0, "#7a4a1f"), (.15, "#b88a52"), (.3, "#dcc49a"), (.45, "#ece6d6"),
                                                (.55, "#bfe3b4"), (.7, "#62bf7e"), (.82, "#1f9a62"), (.92, "#0b6e66"),
                                                (1, "#0a3f5c")],
-             "label": "الرطوبة النسبية عند ٧٠٠ هكتوباسكال (نحو ٣ كم)", "unit": "٪", "ticks": [0, 20, 40, 60, 80, 100]},
+             "label": "Relative humidity 700 hPa (~3 km)", "unit": "%", "ticks": [0, 20, 40, 60, 80, 100]},
     "krh5": {"vmin": 0, "vmax": 100, "cols": [(0, "#7a4a1f"), (.15, "#b88a52"), (.3, "#dcc49a"), (.45, "#ece6d6"),
                                                (.55, "#bfe3b4"), (.7, "#62bf7e"), (.82, "#1f9a62"), (.92, "#0b6e66"),
                                                (1, "#0a3f5c")],
-             "label": "الرطوبة النسبية عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم)", "unit": "٪", "ticks": [0, 20, 40, 60, 80, 100]},
+             "label": "Relative humidity 500 hPa (~5.5 km)", "unit": "%", "ticks": [0, 20, 40, 60, 80, 100]},
     "kconv": {"vmin": 0, "vmax": 8, "cols": [(0, "#ffffff00"), (.12, "#ffffff00"), (.2, "#f6e27a"), (.4, "#f5a623"),
                                              (.6, "#e2532d"), (.8, "#b3124a"), (1, "#5c0a6b")],
-              "label": "شدة تصادم الرياح السطحية (تقارب الرياح عند ١٠ أمتار)", "unit": "",
+              "label": "Surface wind collision (10 m convergence)", "unit": "",
               "ticks": [1, 2, 4, 6, 8]},
     "kt5": {"vmin": -26, "vmax": -2, "cols": [(0, "#3b0f6f"), (.17, "#3a3fb0"), (.33, "#2f7fd0"), (.47, "#8fd0ea"),
                                               (.58, "#eef3ea"), (.68, "#f6d27a"), (.8, "#ef9440"), (.9, "#d2462b"),
                                               (1, "#7a0f12")],
-            "label": "درجة الحرارة عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم)", "unit": "°م",
+            "label": "Temperature 500 hPa (~5.5 km)", "unit": "°C",
             "ticks": [-26, -22, -18, -14, -10, -6, -2]},
     "kw7": {"vmin": 0, "vmax": 30, "cols": [(0, "#2b3f5c"), (.15, "#2f6f9e"), (.3, "#35a3a8"), (.45, "#7cc87a"),
                                             (.6, "#e9d65a"), (.75, "#f29a3c"), (.88, "#d9472f"), (1, "#8e1f5a")],
-            "label": "سرعة الرياح عند ٧٠٠ هكتوباسكال (نحو ٣ كم)", "unit": "م/ث", "ticks": [0, 5, 10, 15, 20, 25, 30]},
+            "label": "Wind speed 700 hPa (~3 km)", "unit": "m/s", "ticks": [0, 5, 10, 15, 20, 25, 30]},
     "kw5": {"vmin": 0, "vmax": 50, "cols": [(0, "#2b3f5c"), (.15, "#2f6f9e"), (.3, "#35a3a8"), (.45, "#7cc87a"),
                                             (.6, "#e9d65a"), (.75, "#f29a3c"), (.88, "#d9472f"), (1, "#8e1f5a")],
-            "label": "سرعة الرياح عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم)", "unit": "م/ث", "ticks": [0, 10, 20, 30, 40, 50]},
+            "label": "Wind speed 500 hPa (~5.5 km)", "unit": "m/s", "ticks": [0, 10, 20, 30, 40, 50]},
 }
 
 # reference places for naming a low (name, lat, lon)
@@ -185,9 +185,11 @@ def legend(kind):
             "stops": stops}
 
 
-CAPTION = {"krh7": "النسبة المئوية، والخطوط عند ٥٠ و٧٠ و٩٠", "krh5": "النسبة المئوية، والخطوط عند ٥٠ و٧٠ و٩٠",
-           "kt5": "درجة مئوية، وخط عند كل درجة", "kw7": "متر في الثانية، وخط كل ٥ م/ث، والأسهم اتجاه الرياح",
-           "kw5": "متر في الثانية، وخط كل ٥ م/ث، والأسهم اتجاه الرياح", "kconv": "تقارب الرياح عند ١٠ أمتار"}
+CAPTION = {"krh7": "Relative humidity 700 hPa (%), lines at 50, 70, 90",
+           "krh5": "Relative humidity 500 hPa (%), lines at 50, 70, 90",
+           "kt5": "Temperature 500 hPa (°C), a line every degree",
+           "kw7": "Wind speed 700 hPa (m/s), a line every 5 m/s",
+           "kw5": "Wind speed 500 hPa (m/s), a line every 5 m/s", "kconv": "10 m wind convergence"}
 TITLE = {"krh7": "الرطوبة النسبية عند ٧٠٠ هكتوباسكال (نحو ٣ كم)", "krh5": "الرطوبة النسبية عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم)",
          "kt5": "درجة الحرارة عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم)", "kw7": "الرياح عند ٧٠٠ هكتوباسكال (نحو ٣ كم)",
          "kw5": "الرياح عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم)", "kconv": "تصادم الرياح السطحية"}
@@ -292,7 +294,7 @@ def draw(path, kind, f, lws=(), trough=None, width_px=1000, when=None, model="ا
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.55, edgecolor="#1d232a", alpha=0.75, zorder=2)
     ax.coastlines(resolution="50m", linewidth=0.6, color="#1d232a", alpha=0.9, zorder=2)
     halo = [pe.withStroke(linewidth=2.2, foreground="#10161d")]
-    dig = lambda x: ("\u200e" if x < 0 else "") + f"{int(round(x))}".translate(AR)   # LRM: the minus stays in front
+    dig = lambda x: f"{int(round(x))}".replace("-", "−")
     if kind in ("krh7", "krh5"):
         cs = ax.contour(flo, fla, gaussian_filter(fine, 3), levels=[50, 70, 90], colors=["#f4efe2", "#d8f3dc", "#ffffff"],
                         linewidths=[0.7, 0.9, 1.1], transform=pc, zorder=3)
@@ -332,7 +334,7 @@ def draw(path, kind, f, lws=(), trough=None, width_px=1000, when=None, model="ا
             # the name beside the line, west of it, south of Jeddah, where it fits inside the map
             cand = [k for k in range(len(xs)) if ys[k] <= 20.5 and xs[k] >= w + 5.4]
             m = cand[-1] if cand else len(xs) // 2
-            ax.text(xs[m] - 0.45, ys[m], "أخدود البحر الأحمر", transform=pc, ha="right", va="center",
+            ax.text(xs[m] - 0.45, ys[m], "Red Sea trough", transform=pc, ha="right", va="center",
                     fontsize=9.5, fontfamily=fam, fontweight="bold", color="#5fd4ff",
                     path_effects=[pe.withStroke(linewidth=3.2, foreground="#10161d")], zorder=6)
         for lw_ in lws:
@@ -343,7 +345,7 @@ def draw(path, kind, f, lws=(), trough=None, width_px=1000, when=None, model="ا
             # beside the dot when a city label sits just above it
             side = any(abs(cx - x) < 1.3 and 0 < cy - y < 1.2 for _, cy, cx, _, _ in F.SAUDI_CITIES)
             tx, ty, tha, tva = (x + 0.3, y, "left", "center") if side else (x, y + 0.35, "center", "bottom")
-            ax.text(tx, ty, "منخفض" if lw_["closed"] else "منخفض ضعيف", transform=pc, ha=tha, va=tva,
+            ax.text(tx, ty, "Low" if lw_["closed"] else "Weak low", transform=pc, ha=tha, va=tva,
                     fontsize=10.5, fontfamily=fam, fontweight="bold", color=col,
                     path_effects=[pe.withStroke(linewidth=3.2, foreground="#10161d")], zorder=6)
             ax.text(x, y - 0.35, dig(lw_["p"]), transform=pc, ha="center", va="top", fontsize=9, fontfamily=fam,
@@ -361,7 +363,7 @@ def draw(path, kind, f, lws=(), trough=None, width_px=1000, when=None, model="ا
             continue
         if trough and name == "البحر الأحمر":   # the trough line runs over it and carries the sea's name
             continue
-        ax.text(x, y, F._rtl(name), transform=pc, ha="center", va="center", fontsize=8, fontfamily=fam,
+        ax.text(x, y, F.en(name), transform=pc, ha="center", va="center", fontsize=8, fontfamily=fam,
                 fontweight="bold", color="#e3e7eb" if kd == "sea" else "#22272d", alpha=0.85,
                 path_effects=[pe.withStroke(linewidth=2, foreground="#3a3f45" if kd == "sea" else "#eef0f2")], zorder=5)
     for name, y, x, where, big in (F.SAUDI_CITIES if kind == "kconv" else []):
@@ -372,7 +374,7 @@ def draw(path, kind, f, lws=(), trough=None, width_px=1000, when=None, model="ا
         where = {"الدمام": "w"}.get(name, where)   # the Gulf's name sits north of it
         dx, dy, ha, va = {"n": (0, 0.22, "center", "bottom"), "s": (0, -0.22, "center", "top"),
                           "e": (0.25, 0, "left", "center"), "w": (-0.25, 0, "right", "center")}[where]
-        ax.text(x + dx, y + dy, F._rtl(name), transform=pc, ha=ha, va=va, fontsize=8, fontfamily=fam,
+        ax.text(x + dx, y + dy, F.en(name), transform=pc, ha=ha, va=va, fontsize=8, fontfamily=fam,
                 fontweight="bold", color="#111111", path_effects=[pe.withStroke(linewidth=2, foreground="#ffffff")],
                 zorder=5)
     ax.spines["geo"].set_visible(False)

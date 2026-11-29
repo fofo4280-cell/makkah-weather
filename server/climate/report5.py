@@ -418,15 +418,23 @@ def s_maps(C, out_dir):
         grid = np.max(gs, axis=0)
         when = f"يوم {ar_date(days[0])}" if y == days[0] else f"من {ar_date(days[0])} إلى {ar_date(y)}"
         m = refwave.wave_metrics(C["st"].get("wave_rain") or [], days[0], y) or {}
-        panels = [(grid, m, "الموجة القادمة" if k == len(plan) - 1 else when.removeprefix("يوم "),
+        # the picture in English (Fahad, 29 Nov 2026), the report text stays Arabic
+        dd0 = days[0]
+        when_en = f"{dd0:%a %b} {dd0.day}" if y == dd0 else f"{dd0:%b} {dd0.day} to {y:%b} {y.day}"
+        title_en = (["Rain strength, day 1"] + ["Up to the end of day 2"] * (n >= 2)
+                    + (["Up to the end of day 3" if n > 3 else "Up to the end of the wave"] if n >= 3 else [])
+                    + ["Whole wave against the reference wave"])[k]
+        panels = [(grid, m, "Coming wave" if k == len(plan) - 1 else when_en,
                    refwave.sea_plume(C["st"], days[0], y))]
         if k == len(plan) - 1:
             ref = C["st"].get("ref_wave") or refwave.current(None)
             if ref and ref.get("grid") is not None:
-                panels.append((ref["grid"], ref, "الموجة المرجعية " + ar_date(date.fromisoformat(ref["d"]), weekday=False)))
+                rd = date.fromisoformat(ref["d"])
+                panels.append((ref["grid"], ref, f"Reference wave, {rd:%b} {rd.day}, {rd.year}"))
         img = f"wmap_{k + 1}.png"
         try:
-            refwave.draw(os.path.join(out_dir, "fig", img), panels, title, f"{when} بتوقيت مكة، من قراءة الصورة الكبرى والتذبذب")
+            refwave.draw(os.path.join(out_dir, "fig", img), panels, title_en,
+                          f"{when_en} (Makkah time), from our reading of the big picture and the oscillations")
         except Exception as e:  # noqa: BLE001
             print("report5: wave map failed:", img, repr(e), flush=True)
             continue

@@ -167,8 +167,8 @@ PAPER, INK, MUTED, GRID = "#faf8f3", "#1d1d1d", "#6b6b6b", "#c9c4b8"
 COLD_INK, WARM_INK = "#3b6aa8", "#c0392b"
 PALETTE = ["#13305e", "#2a568f", "#5a88c0", "#9dbbdc", "#d3e0ec", "#f6f2e9",
            "#f4dcb0", "#eeb06c", "#e07f3d", "#c4512a", "#982519", "#5e0c10"]
-SECTORS = [(45, "قطاع التذبذب الشرقي ١", COLD_INK), (135, "قطاع التذبذب الشرقي ٢", COLD_INK),
-           (225, "قطاع التذبذب الغربي ١", WARM_INK), (315, "قطاع التذبذب الغربي ٢", WARM_INK)]
+SECTORS = [(45, "MJO east sector 1", COLD_INK), (135, "MJO east sector 2", COLD_INK),
+           (225, "MJO west sector 1", WARM_INK), (315, "MJO west sector 2", WARM_INK)]
 UP = 4                      # display only: the 1 degree field is drawn smooth at a quarter degree
 
 
@@ -179,31 +179,31 @@ def _fonts():
 
 
 def _when(valid):
+    """English on the pictures (Fahad, 29 Nov 2026)"""
     mk = valid + timedelta(hours=3)
-    return f"{DAYS[mk.weekday()]} {_n(mk.day)} {MONTHS[mk.month - 1]} {_n(mk.year)}، الثالثة عصرًا بتوقيت مكة"
+    return f"{mk:%a %b} {mk.day}, {mk.year}, 15:00 Makkah time"
 
 
 def _n(x):
-    return str(x).translate(str.maketrans("0123456789-.", "٠١٢٣٤٥٦٧٨٩−٫"))
+    return str(x).replace("-", "−")
 
 
 def _sn(x, nd=1):
-    """a number in Arabic digits, a negative one with the word «سالب» (a sign beside Arabic digits flips side)"""
-    t = _n(f"{abs(x):.{nd}f}")
-    return "سالب " + t if round(x, nd) < 0 else t
+    """a signed number with a true minus"""
+    return _n(f"{x:.{nd}f}")
 
 
 def _lon_ar(lo):
     lo = lo % 360
     if lo == 0 or lo == 180:
-        return _n(int(lo))
-    return _n(int(lo if lo < 180 else 360 - lo)) + (" شرقًا" if lo < 180 else " غربًا")
+        return f"{int(lo)}°"
+    return f"{int(lo if lo < 180 else 360 - lo)}°" + ("E" if lo < 180 else "W")
 
 
 def _lat_ar(la):
     if la == 0:
-        return "خط الاستواء"
-    return _n(int(abs(la))) + (" شمالًا" if la > 0 else " جنوبًا")
+        return "Equator"
+    return f"{int(abs(la))}°" + ("N" if la > 0 else "S")
 
 
 def _cmap():
@@ -300,7 +300,7 @@ def _cbar(fig, im, rect, ticks, cold, warm, fp, fb):
     yl = rect[1] - .36 / fig.get_figheight()
     fig.text(x0, yl, cold, fontproperties=fb, fontsize=9.5, color=COLD_INK, ha="left", va="top")
     fig.text(x1, yl, warm, fontproperties=fb, fontsize=9.5, color=WARM_INK, ha="right", va="top")
-    fig.text((x0 + x1) / 2, yl, "بلا وحدة", fontproperties=fb, fontsize=9.5, color=MUTED, ha="center", va="top")
+    fig.text((x0 + x1) / 2, yl, "no unit", fontproperties=fb, fontsize=9.5, color=MUTED, ha="center", va="top")
 
 
 def _save(fig, path):
@@ -333,10 +333,10 @@ def _extremes(a):
 
 
 def _where(lo, la):
-    return f"عند {_lon_ar(int(lo))} و{_lat_ar(int(round(la)))}"
+    return f"at {_lon_ar(int(lo))} {_lat_ar(int(round(la)))}"
 
 
-DOMAIN = "النطاق بين ٤٥ شمالًا و٤٥ جنوبًا"
+DOMAIN = "45°N–45°S"
 
 
 def _single(field, vmax, ticks, u, v, valid, path, title, stats, cold, warm, cbar_x=.45):
@@ -349,7 +349,7 @@ def _single(field, vmax, ticks, u, v, valid, path, title, stats, cold, warm, cba
     fig = plt.figure(figsize=(W, H), dpi=130, facecolor=PAPER)
     y = lambda inch: inch / H
     mw, mh = .9, .9 * W / 4
-    _title(fig, y(H - .2), title, _when(valid) + " • النموذج الأمريكي", fp, fb)
+    _title(fig, y(H - .2), title, _when(valid) + " • GFS", fp, fb)
     b = H - .75 - mh
     ax = _map(fig, [.07, y(b), mw, y(mh)], fp, fb)
     im = _shade(ax, field, vmax)
@@ -365,10 +365,10 @@ def draw(i, u, v, valid, path):
     """the index alone with the 800 hPa streamlines (fig/lw_KK.png); the energy is its own map since 25 Nov 2026"""
     fr, mn, hi, lo = _extremes(i)
     _single(i, 4.0, _ticks(4.0), u, v, valid, path,
-            "مؤشر الحدث الدافئ والبارد قرب الأرض (٢ متر و٨٠٠ هكتوباسكال) وخطوط الرياح عند ٨٠٠ هكتوباسكال",
-            [f"المؤشر • حدث دافئ على {_n(round(fr * 100))}٪ من {DOMAIN} • المتوسط {_sn(mn, 2)}",
-             f"أقوى دافئ {_sn(hi[0])} {_where(hi[1], hi[2])} • أقوى بارد {_sn(lo[0])} {_where(lo[1], lo[2])}"],
-            "حمل ضحل أو مكبوت (حدث بارد)", "حمل عميق مهيأ (حدث دافئ)")
+            "Low-level warm / cold event index (2 m and 800 hPa) with 800 hPa streamlines",
+            [f"Index • warm event over {round(fr * 100)}% of {DOMAIN} • mean {_sn(mn, 2)}",
+             f"Strongest warm {_sn(hi[0])} {_where(hi[1], hi[2])} • strongest cold {_sn(lo[0])} {_where(lo[1], lo[2])}"],
+            "Shallow or suppressed convection (cold event)", "Deep convection primed (warm event)")
 
 
 def draw_energy(ep, u, v, valid, path):
@@ -376,10 +376,10 @@ def draw_energy(ep, u, v, valid, path):
     the index and the energy each in its own tab and map)"""
     fr, mn, hi, lo = _extremes(ep)
     _single(ep, 120.0, [-120, -80, -40, 0, 40, 80, 120], u, v, valid, path,
-            "طاقة الحمل في الحدث: مؤشر الحدث قرب الأرض مضروبًا في جذر طاقة عدم الاستقرار",
-            [f"طاقة الحمل • موجبة على {_n(round(fr * 100))}٪ من {DOMAIN} • المتوسط {_sn(mn, 1)}",
-             f"أعلى طاقة {_sn(hi[0], 0)} {_where(hi[1], hi[2])} • أشد كبت {_sn(lo[0], 0)} {_where(lo[1], lo[2])}"],
-            "حدث بارد يكبت الحمل", "حدث دافئ ومعه طاقة عالية")
+            "Convective energy of the event: low-level index × √CAPE",
+            [f"Energy • positive over {round(fr * 100)}% of {DOMAIN} • mean {_sn(mn, 1)}",
+             f"Highest {_sn(hi[0], 0)} {_where(hi[1], hi[2])} • strongest suppression {_sn(lo[0], 0)} {_where(lo[1], lo[2])}"],
+            "Cold event suppresses convection", "Warm event with high energy")
 
 
 def draw_change(di, u, v, valid, path):
@@ -391,8 +391,8 @@ def draw_change(di, u, v, valid, path):
     fig = plt.figure(figsize=(W, H), dpi=130, facecolor=PAPER)
     y = lambda inch: inch / H
     mw, mh = .9, .9 * W / 4
-    _title(fig, y(H - .2), "تغير مؤشر الحدث الدافئ والبارد قرب الأرض (٢ متر و٨٠٠ هكتوباسكال) — ملخص ٢٤ ساعة",
-           _when(valid) + " • النموذج الأمريكي", fp, fb)
+    _title(fig, y(H - .2), "24-hour change of the low-level warm / cold event index (2 m and 800 hPa)",
+           _when(valid) + " • GFS", fp, fb)
     b = H - .75 - mh
     ax = _map(fig, [.07, y(b), mw, y(mh)], fp, fb)
     vmax = max(1.0, float(np.ceil(np.nanpercentile(np.abs(di), 99.7) * 2) / 2))
@@ -400,10 +400,10 @@ def draw_change(di, u, v, valid, path):
     _flow(ax, u, v)
     _coasts(ax)
     fr, mn, hi, lo = _extremes(di)
-    _stats(fig, .07, y(b - .5), [f"تغير ٢٤ ساعة • اشتداد على {_n(round(fr * 100))}٪ من {DOMAIN} • متوسط التغير {_sn(mn, 2)}",
-                                 f"أكبر ارتفاع {_sn(hi[0])} {_where(hi[1], hi[2])} • أكبر هبوط {_sn(abs(lo[0]))} {_where(lo[1], lo[2])}"],
+    _stats(fig, .07, y(b - .5), [f"24-hour change • rising over {round(fr * 100)}% of {DOMAIN} • mean change {_sn(mn, 2)}",
+                                 f"Largest rise {_sn(hi[0])} {_where(hi[1], hi[2])} • largest fall {_sn(abs(lo[0]))} {_where(lo[1], lo[2])}"],
            WARM_INK, fp)
-    _cbar(fig, im, [.45, y(b - .62), .48, y(.13)], _ticks(vmax), "نحو حمل ضحل أو مكبوت (حدث بارد)",
-          "نحو حمل عميق مهيأ (حدث دافئ)", fp, fb)
+    _cbar(fig, im, [.45, y(b - .62), .48, y(.13)], _ticks(vmax), "Toward shallow / suppressed convection (cold)",
+          "Toward deep convection (warm)", fp, fb)
     _save(fig, path)
     plt.close(fig)

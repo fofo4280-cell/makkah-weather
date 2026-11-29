@@ -41,7 +41,7 @@ UP = [("u850", r":UGRD:850 mb:"), ("v850", r":VGRD:850 mb:"), ("cape", r":CAPE:s
 # afternoon surface CAPE (Fahad, 17 Nov 2026: third view of the card), J/kg; calm sequential scale on the dark map
 CAPE_SCALE = {"vmin": 0, "vmax": 2500, "cols": [(0, "#00000000"), (.04, "#00000000"), (.1, "#2c7f8c"), (.2, "#3fa79a"),
                                                 (.4, "#a9cf6a"), (.6, "#e9cf55"), (.8, "#e58a4c"), (1, "#c2445a")],
-              "label": "طاقة عدم الاستقرار السطحية (النموذج الأمريكي)", "unit": "جول/كجم", "ticks": [0, 500, 1000, 1500, 2000, 2500]}
+              "label": "Surface-based instability (CAPE)", "unit": "J/kg", "ticks": [0, 500, 1000, 1500, 2000, 2500]}
 STATIC = [("hgt", r":HGT:surface:"), ("land", r":LAND:surface:")]
 PLACES = [("جدة", 21.54, 39.17), ("رابغ", 22.80, 39.03), ("مكة", 21.42, 39.83), ("الطائف", 21.27, 40.42), ("الهدا", 21.36, 40.28), ("الشفا", 21.07, 40.33),
           ("السيل", 21.6, 40.43), ("حرة رهاط", 22.8, 40.1), ("الجموم", 21.62, 39.70)]
@@ -405,13 +405,13 @@ def draw_map(path, f, width_px=1400, kind="conv", hour="11", when=None, model="�
         F.card_cities(ax)
         if kind == "cape":
             leg = {"cols": CAPE_SCALE["cols"][2:], "vmin": CAPE_SCALE["vmin"], "vmax": CAPE_SCALE["vmax"],
-                   "ticks": CAPE_SCALE["ticks"], "caption": "جول/كجم، والخط المتقطع محور تصادم الرياح"}
+                   "ticks": CAPE_SCALE["ticks"], "caption": "CAPE (J/kg), dashed: wind collision axis"}
             leg["cols"] = [(0, CAPE_SCALE["cols"][2][1])] + leg["cols"]
             ttl = "طاقة عدم الاستقرار"
         else:
             leg = {"cols": [(0, "#8fd0ea"), (.5, "#3a434e"), (.62, "#f6e27a"), (.72, "#f5a623"), (.86, "#e2532d"),
                             (1, "#b3124a")], "vmin": -8, "vmax": 8, "ticks": [-8, -4, 0, 4, 8],
-                   "caption": "تقارب الرياح السطحية بالأحمر، والمتقطع محور التصادم"}
+                   "caption": "Surface wind convergence in red, dashed: collision axis"}
             ttl = "تصادم الرياح السطحية"
         F.card_frame(fig, f"{ttl} — النموذج {model}", F.when_ar(when, int(hour)), lines, leg)
     fig.savefig(path, dpi=200, facecolor=BG)
@@ -466,7 +466,7 @@ def conv_axes(cv, lat, lon, land, thr=AXIS_MIN, min_len=0.6):
 
 
 def _day_label(d):
-    return f"{ar(d.day)}/{ar(d.month)}"
+    return f"{d.day}/{d.month}"
 
 
 WEST_C = {"taif": "#e0895a", "edge": "#6f9fd8", "sea": "#3fb8a6"}
@@ -492,7 +492,7 @@ def draw_line(path, rows, today):
     ax.spines["bottom"].set_visible(False)
     ax.grid(axis="y", color=GRID, lw=.6)
     ax.tick_params(colors=MUTED, length=0, labelsize=10)
-    ax.yaxis.set_major_formatter(mt.FuncFormatter(lambda v, p: ar(f"{v:g}")))
+    ax.yaxis.set_major_formatter(mt.FuncFormatter(lambda v, p: f"{v:g}".replace("-", "−")))
     wi = np.array([r.get("wi") if r.get("wz") else np.nan for r in rows], float)
     lim = max(8, np.nanmax(np.abs(wi)) * 1.25 if np.isfinite(wi).any() else 8)
     for k, r in enumerate(rows):
@@ -500,7 +500,7 @@ def draw_line(path, rows, today):
         if z in WEST_C:
             ax.bar(k, wi[k], .62, color=WEST_C[z], alpha=.9 if not r.get("fc") else .75, hatch="~~~" if z == "sea" else None,
                    edgecolor=BG if z != "sea" else "#0c1118", lw=0)
-            ax.text(k, wi[k] + (lim * .03 if wi[k] > 0 else -lim * .03), ar(f"{abs(wi[k]):.0f}"), ha="center",
+            ax.text(k, wi[k] + (lim * .03 if wi[k] > 0 else -lim * .03), f"{abs(wi[k]):.0f}", ha="center",
                     va="bottom" if wi[k] > 0 else "top", color=WEST_C[z], fontsize=8)
         elif z == "weak":
             ax.plot(k, 0, "o", color="#5d6773", ms=4)
@@ -509,16 +509,16 @@ def draw_line(path, rows, today):
         ax.axvline(ti, color="#c9d1db", lw=.8, ls=(0, (3, 3)), alpha=.5)
         ax.axvspan(ti + .5, len(rows) - .4, color="#ffffff", alpha=.025, lw=0)
     ax.set_ylim(-lim, lim)
-    ax.text(len(rows) - .5, lim * .9, "موجب: التصادم على الطائف وهضبته", ha="right", va="top", color=WEST_C["taif"], fontsize=9.5)
-    ax.text(len(rows) - .5, -lim * .9, "سالب: على الحافة والجبال وما تحتها", ha="right", va="bottom", color=WEST_C["edge"], fontsize=9.5)
-    ax.legend(handles=[Patch(color=WEST_C["taif"], label="الطائف"), Patch(color=WEST_C["edge"], label="الحافة"),
-                       Patch(facecolor=WEST_C["sea"], hatch="~~~", edgecolor=BG, label="فوق البحر"),
-                       plt.Line2D([], [], marker="o", ls="", color="#5d6773", label="ضعيف")],
+    ax.text(len(rows) - .5, lim * .9, "Positive: collision over Taif and its plateau", ha="right", va="top", color=WEST_C["taif"], fontsize=9.5)
+    ax.text(len(rows) - .5, -lim * .9, "Negative: on the escarpment, mountains and below", ha="right", va="bottom", color=WEST_C["edge"], fontsize=9.5)
+    ax.legend(handles=[Patch(color=WEST_C["taif"], label="Taif"), Patch(color=WEST_C["edge"], label="Escarpment"),
+                       Patch(facecolor=WEST_C["sea"], hatch="~~~", edgecolor=BG, label="Over the sea"),
+                       plt.Line2D([], [], marker="o", ls="", color="#5d6773", label="Weak")],
               loc="upper left", frameon=False, fontsize=9, labelcolor="#c9d1db", ncol=4, bbox_to_anchor=(0, 1.13), handlelength=1.2,
               columnspacing=1.0)
-    ax.set_title("مؤشر مكان التصادم في المنطقة الغربية", loc="right", color="#c9d1db", fontsize=11.5, fontweight="semibold", pad=24)
+    ax.set_title("Where the collision sits, western region", loc="right", color="#c9d1db", fontsize=11.5, fontweight="semibold", pad=24)
     ax.set_xticks(x)
-    ax.set_xticklabels([("اليوم" if d == today else _day_label(d)) for d in ds], rotation=0, fontsize=8.5, color=MUTED)
+    ax.set_xticklabels([("Today" if d == today else _day_label(d)) for d in ds], rotation=0, fontsize=8.5, color=MUTED)
     for lab, d in zip(ax.get_xticklabels(), ds):
         if d == today:
             lab.set_color("#c9d1db")

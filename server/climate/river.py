@@ -253,12 +253,12 @@ def draw(path, mag, lat, lon, land, hgt, width_px=1400, track=None):
     ax.contour(flo, fla, lf, levels=[0.5], colors=["#5d6670"], linewidths=[.55], zorder=3)
     txt = [pe.withStroke(linewidth=1.4, foreground=(1, 1, 1, 0.75))]     # soft names (Fahad, 23 Nov 2026)
     for nm, y, x in SEAS:
-        ax.text(x, y, F._rtl(nm), ha="center", va="center", fontsize=8, color="#7a93ab", family=fam, zorder=5,
+        ax.text(x, y, F.en(nm), ha="center", va="center", fontsize=8, color="#7a93ab", family=fam, zorder=5,
                 path_effects=txt, fontweight="normal", alpha=0.9)
     for nm, y, x, side in PLACES:
         ax.plot(x, y, "o", ms=2.4, color="#5b6673", mec="#ffffff", mew=.4, zorder=6)
         dx = .55 if side == "e" else -.55
-        ax.text(x + dx, y + .05, F._rtl(nm), ha="left" if side == "e" else "right", va="center", fontsize=7.6,
+        ax.text(x + dx, y + .05, F.en(nm), ha="left" if side == "e" else "right", va="center", fontsize=7.6,
                 color="#4a5562", family=fam, path_effects=txt, zorder=6, fontweight="normal")
     if track is not None:                         # the path of the river core (riverstorm.py), star on this day
         import riverstorm as RS
@@ -277,10 +277,10 @@ def draw(path, mag, lat, lon, land, hgt, width_px=1400, track=None):
         bx.set_xticks([]); bx.set_yticks([])
         for sp_ in bx.spines.values():
             sp_.set_visible(False)
-        rng = f"{F.ar_num(v)}–{F.ar_num(CATS[k + 1] - 1)}" if k + 1 < n else f"{F.ar_num(v)} فأكثر"
-        fig.text(x0 + wbar * (k + .5) / n, 0.26 * hh, F._rtl(rng), ha="center", va="center", fontsize=8,
+        rng = f"{v}–{CATS[k + 1] - 1}" if k + 1 < n else f"{v}+"
+        fig.text(x0 + wbar * (k + .5) / n, 0.26 * hh, rng, ha="center", va="center", fontsize=8,
                  color="#33414f", family=fam)
-    fig.text(0.5, 0.84 * hh, F._rtl("شدة تدفق الرطوبة نحو الأعلى حتى ارتفاع ٤ كم تقريبًا، كجم/م/ث"), ha="center",
+    fig.text(0.5, 0.84 * hh, "Integrated water vapour transport, surface to 600 hPa (kg/m/s)", ha="center",
              va="center", fontsize=8.5, color="#33414f", family=fam)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     fig.savefig(path, dpi=200, facecolor=PAPER)
@@ -331,6 +331,8 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
         rows.append(r)
         mags.append(m)
     cores = RS.track(mags, *grid) if grid is not None else [None] * DAYS
+    # the dated line on the maps: the branch over the Red Sea and Arabia (Fahad, 29 Nov 2026)
+    path = RS.track(mags, *grid, box=RS.ARABIA_BOX, cmin=RS.ARABIA_MIN) if grid is not None else [None] * DAYS
     for r, c in zip(rows, cores):
         r["core"] = None if c is None else [round(c[0], 2), round(c[1], 2), round(c[2])]
     # thunderstorm chance per UTC day (00-24 UTC = steps fh-12 .. fh+12), where the run reaches the day's end
@@ -363,7 +365,7 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
         if m is None:
             continue
         try:
-            draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(cores, days, k))
+            draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k))
             if probs[k] is not None:
                 RS.draw(os.path.join(out_fig, f"rst_{k:02d}.png"), probs[k], *grid, land, dser,
                         _dt(days[k].year, days[k].month, days[k].day, 15), mag=m, gate=gate)
