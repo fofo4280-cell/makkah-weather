@@ -140,11 +140,16 @@ def cmorph_30m(t):
     import tempfile
     import netCDF4
     u = f"{CM2}{t:%Y}/{t:%Y%m}/{t:%Y%m%d}/CMORPH2_0.25deg-30min_{t:%Y%m%d%H%M}.RT.nc"
-    try:
-        raw = get(u)
-    except Exception as e:  # noqa: BLE001
-        print("cmorph2", t, repr(e)[:100], flush=True)
-        return None
+    import time
+    raw = None
+    for k in range(3):
+        try:
+            raw = get(u); break
+        except Exception as e:  # noqa: BLE001
+            if "404" in repr(e) or k == 2:
+                print("cmorph2", t, repr(e)[:100], flush=True)
+                return None
+            time.sleep(5 * (k + 1))
     with tempfile.NamedTemporaryFile(suffix=".nc") as f:
         f.write(raw); f.flush()
         with netCDF4.Dataset(f.name) as nc:

@@ -46,8 +46,7 @@ def grid(day):
 def mw_check(tot, lat, lon, t0, t1):
     """PDIR reads rain from cold cloud tops, so it puts rain under cold high cloud that does not rain (Fahad 29 Nov:
     south of Madinah and Riyadh). CMORPH2 (microwave blend, 0.25 deg) sees the rain itself: a PDIR pixel stays only
-    where CMORPH2 has at least 0.5 mm over the same hours within one 0.25 deg cell around it."""
-    from scipy.ndimage import maximum_filter
+    where CMORPH2 (bilinear onto the pixel) has at least 1 mm over the same hours."""
     cm, la, lo, k, t = None, None, None, 0, t0
     want = int((t1 - t0).total_seconds() // 1800)
     while t < t1:
@@ -60,12 +59,15 @@ def mw_check(tot, lat, lon, t0, t1):
     if cm is None or k < 0.75 * want:
         print("cmorph2: only", k, "of", want, "half hours; no check", flush=True)
         return tot, {"used": False, "halfhours": k, "want": want}
-    wet = maximum_filter(cm >= 0.5, size=3)
-    jj = np.clip(np.searchsorted(la, lat) , 0, len(la) - 1)
-    jj = np.where((jj > 0) & (np.abs(la[jj - 1] - lat) < np.abs(la[jj] - lat)), jj - 1, jj)
-    ii = np.clip(np.searchsorted(lo, lon), 0, len(lo) - 1)
-    ii = np.where((ii > 0) & (np.abs(lo[ii - 1] - lon) < np.abs(lo[ii] - lon)), ii - 1, ii)
-    m = wet[np.ix_(jj, ii)]
+    # CMORPH2 smoothly onto the 4 km pixels (bilinear: no 25 km squares), rain kept where it reaches 1 mm
+    from scipy.interpolate import RegularGridInterpolator
+    f = RegularGridInterpolator((la, lo), cm, bounds_error=False, fill_value=0.0)
+    LA_, LO_ = np.meshgrid(lat, lon, indexing="ij")
+    cmi = f(np.stack([LA_.ravel(), LO_.ravel()], -1)).reshape(LA_.shape)
+    m = cmi >= 1.0
+    for nm_, (y0, y1, x0, x1) in {"south of Madinah": (23, 24.6, 39, 41.5), "Riyadh": (23.8, 25.5, 45.5, 48)}.items():
+        b = cm[np.ix_((la >= y0) & (la <= y1), (lo >= x0) & (lo <= x1))]
+        print(f"cmorph2 {nm_}: max {b.max():.1f} mm, cells >= 1 mm {int((b >= 1).sum())}/{b.size}", flush=True)
     was = int((tot >= 1).sum())
     out = np.where(m, tot, 0.0)
     kept = int((out >= 1).sum())
