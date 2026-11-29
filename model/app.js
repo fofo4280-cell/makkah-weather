@@ -486,7 +486,10 @@
     }
     const cell = MOS_STEP * 111.32 * Math.cos(((s + n) / 2) * Math.PI / 180) / 3;   // mosaic pixel in 3 km cells
     const fade = new Float32Array(W * H);
-    for (let p = 0; p < W * H; p++) fade[p] = Math.max(0, Math.min(1, (dist[p] * cell - MOS_SKIP) / MOS_RAMP));
+    // the outer fade is long and soft (29 Nov 2026, Fahad: «لم تصلح القص»): a ramp of ~50 km still read as a cut line where a
+    // grid ends (north of Kuwait, or beside a grid that has not finished yet); now it dissolves over ~130 km with a smoothstep
+    const FADE_KM = 130;
+    for (let p = 0; p < W * H; p++) { const t = Math.max(0, Math.min(1, (dist[p] * cell * 3 - 6) / FADE_KM)); fade[p] = t * t * (3 - 2 * t); }
     // Seams (29 Nov 2026, Fahad: «مقصوص غير مندمج»): where one grid ends INSIDE another (not at the outer edge of all
     // of them). The grids overlap by only ~15 km, and next to its own boundary a grid has not spun its rain up yet, so two
     // grids can disagree completely across that line (west grid wet, centre grid dry): the 15 km blend still showed a
