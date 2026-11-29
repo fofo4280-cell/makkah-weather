@@ -1,0 +1,58 @@
+name: live-shots
+on:
+  push:
+    branches: [live-shots]
+    paths-ignore: ['shots/**']
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install --with-deps chromium webkit
+          sudo apt-get install -y fonts-noto-core fonts-kacst >/dev/null
+          cat > shot.mjs <<'JS'
+          import { chromium, webkit, devices } from 'playwright';
+          import fs from 'fs';
+          const URL0 = 'https://fofo4280-cell.github.io/makkah-weather/model/?nocache=' + Date.now();
+          const cases = [['ec', 'rain24'], ['ec', 'refl'], ['gfs', 'rain24'], ['gfs', 'refl']];
+          const log = [];
+          for (const [eng, name, opts] of [[chromium, 'chrome', { viewport: { width: 412, height: 860 }, deviceScaleFactor: 2 }], [webkit, 'iphone', devices['iPhone 13']]]) {
+            const b = await eng.launch();
+            for (const [model, prod] of cases) {
+              const ctx = await b.newContext({ ...opts, locale: 'ar' });
+              const p = await ctx.newPage();
+              const errs = [];
+              p.on('pageerror', (e) => errs.push('pageerror ' + e.message));
+              p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ' ' + m.text()); });
+              await p.addInitScript(([model, prod]) => {
+                localStorage.setItem('swrf.model', model); localStorage.setItem('swrf.prod', prod);
+                let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(x) { _L = x; x.Map.addInitHook(function () { window.__map = this; }); } });
+              }, [model, prod]);
+              await p.goto(URL0);
+              await p.waitForTimeout(8000);
+              if (prod === 'refl') await p.evaluate(() => { const r = document.getElementById('timeRange'); r.value = 18; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); });
+              await p.evaluate(() => window.__map && window.__map.setView([26, 43], 5.5, { animate: false }));
+              await p.waitForTimeout(20000);
+              const info = await p.evaluate(() => ({
+                script: [...document.scripts].map((s) => s.src).filter((s) => s.includes('app.js')),
+                label: (document.getElementById('timeLabel') || {}).textContent,
+                layers: [...document.querySelectorAll('img.wx-layer')].map((i) => [i.src.slice(0, 90), i.style.opacity]),
+              }));
+              log.push({ browser: name, model, prod, ...info, errs });
+              await p.screenshot({ path: `shots/${name}-${model}-${prod}.png` });
+              await ctx.close();
+            }
+            await b.close();
+          }
+          fs.writeFileSync('shots/log.json', JSON.stringify(log, null, 1));
+          JS
+          mkdir -p shots && node shot.mjs
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add shots && git commit -m "live shots" && git push
