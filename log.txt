@@ -1,0 +1,228 @@
+days [('2026-11-29', [0, 6]), ('2026-11-30', [12, 18, 24, 30]), ('2026-12-01', [36, 42, 48, 54]), ('2026-12-02', [60, 66, 72, 78])]
+ICON 2026-11-29 ivt max 602 cape max 4394
+ICON 2026-11-30 ivt max 562 cape max 3983
+ICON 2026-12-01 ivt max 579 cape max 2919
+ICON 2026-12-02 ivt max 543 cape max 2261
+Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 3 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 4 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 5 of 500
+Retrying in 120 seconds
+<multiple>:   0%|          | 0.00/118M [00:00<?, ?B/s]<multiple>:   0%|          | 397k/118M [00:00<03:40, 561kB/s]<multiple>:   1%|          | 862k/118M [00:02<04:55, 416kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:   1%|          | 862k/118M [00:20<04:55, 416kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 3 of 500
+Retrying in 120 seconds
+<multiple>:   1%|          | 1.26M/118M [06:04<12:42:38, 2.68kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:   1%|          | 1.26M/118M [06:20<12:42:38, 2.68kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 3 of 500
+Retrying in 120 seconds
+<multiple>:   1%|▏         | 1.64M/118M [12:06<19:21:50, 1.75kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:   1%|▏         | 1.64M/118M [12:20<19:21:50, 1.75kB/s]<multiple>:   2%|▏         | 2.06M/118M [14:08<15:41:20, 2.16kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:   2%|▏         | 2.06M/118M [14:20<15:41:20, 2.16kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 3 of 500
+Retrying in 120 seconds
+<multiple>:   3%|▎         | 3.06M/118M [20:11<13:21:02, 2.51kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:   3%|▎         | 3.16M/118M [20:30<13:20:19, 2.51kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 3 of 500
+Retrying in 120 seconds
+<multiple>:   3%|▎         | 3.75M/118M [26:13<14:27:47, 2.30kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:   3%|▎         | 3.75M/118M [26:30<14:27:47, 2.30kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+<multiple>:   4%|▎         | 4.32M/118M [30:15<14:06:13, 2.35kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:   4%|▎         | 4.32M/118M [30:30<14:06:13, 2.35kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 3 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 4 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 5 of 500
+Retrying in 120 seconds
+<multiple>:   4%|▍         | 5.01M/118M [40:19<18:35:10, 1.77kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:   4%|▍         | 5.01M/118M [40:30<18:35:10, 1.77kB/s]<multiple>:   5%|▍         | 5.56M/118M [42:20<15:18:21, 2.14kB/s]<multiple>:   6%|▌         | 6.56M/118M [42:22<8:49:18, 3.69kB/s] <multiple>:   6%|▋         | 7.56M/118M [42:22<5:28:04, 5.89kB/s]<multiple>:   7%|▋         | 8.05M/118M [42:22<4:18:30, 7.44kB/s]<multiple>:   7%|▋         | 8.82M/118M [42:24<2:56:50, 10.8kB/s]<multiple>:   8%|▊         | 9.24M/118M [42:25<2:22:23, 13.4kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:   8%|▊         | 9.24M/118M [42:40<2:22:23, 13.4kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 3 of 500
+Retrying in 120 seconds
+<multiple>:   8%|▊         | 9.66M/118M [48:28<7:35:07, 4.17kB/s]<multiple>:   9%|▊         | 10.1M/118M [48:29<5:39:15, 5.57kB/s]<multiple>:   9%|▉         | 10.7M/118M [48:30<3:53:50, 8.03kB/s]<multiple>:   9%|▉         | 11.2M/118M [48:31<2:44:10, 11.4kB/s]<multiple>:  10%|█         | 12.2M/118M [48:33<1:31:54, 20.1kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  10%|█         | 12.4M/118M [48:50<1:31:46, 20.1kB/s]<multiple>:  11%|█         | 13.1M/118M [50:34<2:27:27, 12.5kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  11%|█         | 13.1M/118M [50:50<2:27:27, 12.5kB/s]<multiple>:  12%|█▏        | 14.1M/118M [52:36<2:50:13, 10.7kB/s]<multiple>:  13%|█▎        | 15.1M/118M [52:36<1:50:19, 16.3kB/s]<multiple>:  14%|█▎        | 16.0M/118M [52:37<1:14:34, 23.9kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  14%|█▎        | 16.0M/118M [52:50<1:14:34, 23.9kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+<multiple>:  14%|█▍        | 16.4M/118M [56:38<3:46:53, 7.84kB/s]<multiple>:  14%|█▍        | 16.8M/118M [56:39<3:05:51, 9.53kB/s]<multiple>:  15%|█▍        | 17.2M/118M [56:41<2:25:42, 12.1kB/s]<multiple>:  15%|█▌        | 18.0M/118M [56:42<1:30:11, 19.4kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  15%|█▌        | 18.0M/118M [57:00<1:30:11, 19.4kB/s]<multiple>:  16%|█▌        | 19.0M/118M [58:44<2:13:49, 12.9kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  16%|█▌        | 19.2M/118M [59:00<2:13:37, 12.9kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 3 of 500
+Retrying in 120 seconds
+<multiple>:  17%|█▋        | 19.7M/118M [1:04:46<5:36:28, 5.11kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  17%|█▋        | 19.7M/118M [1:05:00<5:36:28, 5.11kB/s]<multiple>:  18%|█▊        | 20.7M/118M [1:06:48<4:43:21, 6.01kB/s]<multiple>:  18%|█▊        | 20.8M/118M [1:06:48<4:31:05, 6.28kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  18%|█▊        | 20.8M/118M [1:07:00<4:31:05, 6.28kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+<multiple>:  18%|█▊        | 21.4M/118M [1:10:51<6:31:29, 4.32kB/s]<multiple>:  19%|█▉        | 22.4M/118M [1:10:52<3:44:52, 7.44kB/s]<multiple>:  20%|█▉        | 23.6M/118M [1:10:53<2:11:41, 12.6kB/s]<multiple>:  21%|██        | 24.3M/118M [1:10:54<1:36:08, 17.1kB/s]<multiple>:  21%|██▏       | 25.1M/118M [1:10:56<1:06:13, 24.6kB/s]<multiple>:  22%|██▏       | 25.5M/118M [1:10:57<55:51, 29.0kB/s]  <multiple>:  22%|██▏       | 25.9M/118M [1:10:58<44:57, 35.9kB/s]<multiple>:  23%|██▎       | 26.9M/118M [1:10:59<27:01, 59.0kB/s]<multiple>:  24%|██▎       | 28.0M/118M [1:11:01<17:02, 92.4kB/s]<multiple>:  25%|██▍       | 29.0M/118M [1:11:01<11:12, 139kB/s] <multiple>:  26%|██▌       | 30.4M/118M [1:11:02<07:17, 211kB/s]<multiple>:  26%|██▋       | 31.3M/118M [1:11:04<05:45, 264kB/s]<multiple>:  27%|██▋       | 31.9M/118M [1:11:05<05:13, 289kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  27%|██▋       | 31.9M/118M [1:11:20<05:13, 289kB/s]<multiple>:  27%|██▋       | 32.2M/118M [1:13:06<1:16:48, 19.6kB/s]<multiple>:  28%|██▊       | 32.6M/118M [1:13:07<1:02:54, 23.8kB/s]<multiple>:  28%|██▊       | 33.5M/118M [1:13:09<40:23, 36.6kB/s]  Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  28%|██▊       | 33.5M/118M [1:13:20<40:23, 36.6kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 3 of 500
+Retrying in 120 seconds
+<multiple>:  29%|██▊       | 33.9M/118M [1:19:12<4:40:15, 5.25kB/s]<multiple>:  30%|██▉       | 34.9M/118M [1:19:14<2:44:00, 8.87kB/s]<multiple>:  30%|███       | 35.8M/118M [1:19:15<1:46:46, 13.5kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  30%|███       | 35.8M/118M [1:19:30<1:46:46, 13.5kB/s]<multiple>:  31%|███       | 36.8M/118M [1:21:17<2:06:39, 11.2kB/s]<multiple>:  33%|███▎      | 38.5M/118M [1:21:18<1:06:46, 20.8kB/s]<multiple>:  34%|███▎      | 39.6M/118M [1:21:20<46:54, 29.3kB/s]  Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  34%|███▎      | 39.8M/118M [1:21:40<46:46, 29.3kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 3 of 500
+Retrying in 120 seconds
+<multiple>:  34%|███▍      | 40.2M/118M [1:27:22<3:06:14, 7.31kB/s]<multiple>:  34%|███▍      | 40.6M/118M [1:27:23<2:36:46, 8.64kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  34%|███▍      | 40.6M/118M [1:27:40<2:36:46, 8.64kB/s]<multiple>:  35%|███▍      | 41.1M/118M [1:29:25<3:15:53, 6.88kB/s]<multiple>:  35%|███▌      | 41.4M/118M [1:29:26<2:37:21, 8.52kB/s]<multiple>:  35%|███▌      | 41.9M/118M [1:29:27<1:58:45, 11.2kB/s]<multiple>:  36%|███▋      | 42.9M/118M [1:29:28<1:06:33, 19.8kB/s]<multiple>:  37%|███▋      | 44.1M/118M [1:29:30<38:38, 33.5kB/s]  <multiple>:  38%|███▊      | 44.9M/118M [1:29:31<27:25, 46.7kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  38%|███▊      | 44.9M/118M [1:29:50<27:25, 46.7kB/s]<multiple>:  39%|███▊      | 45.5M/118M [1:31:33<1:17:09, 16.5kB/s]<multiple>:  39%|███▉      | 46.5M/118M [1:31:34<49:35, 25.2kB/s]  Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  39%|███▉      | 46.6M/118M [1:31:50<49:31, 25.2kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+<multiple>:  40%|████      | 47.6M/118M [1:35:36<2:04:36, 9.89kB/s]<multiple>:  41%|████      | 48.3M/118M [1:35:38<1:34:43, 12.9kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  41%|████      | 48.3M/118M [1:35:50<1:34:43, 12.9kB/s]<multiple>:  41%|████      | 48.7M/118M [1:37:39<2:18:51, 8.75kB/s]<multiple>:  42%|████▏     | 49.1M/118M [1:37:40<1:51:09, 10.9kB/s]<multiple>:  42%|████▏     | 49.5M/118M [1:37:41<1:28:18, 13.6kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  42%|████▏     | 49.5M/118M [1:38:00<1:28:18, 13.6kB/s]<multiple>:  42%|████▏     | 49.9M/118M [1:39:43<2:28:02, 8.06kB/s]<multiple>:  43%|████▎     | 50.9M/118M [1:39:44<1:19:39, 14.8kB/s]<multiple>:  44%|████▍     | 52.0M/118M [1:39:46<46:13, 25.0kB/s]  <multiple>:  45%|████▍     | 53.1M/118M [1:39:47<28:32, 39.8kB/s]<multiple>:  45%|████▌     | 53.8M/118M [1:39:48<22:02, 51.1kB/s]<multiple>:  46%|████▋     | 54.8M/118M [1:39:50<14:50, 74.7kB/s]<multiple>:  47%|████▋     | 55.7M/118M [1:39:50<10:08, 108kB/s] <multiple>:  47%|████▋     | 56.1M/118M [1:39:51<08:42, 124kB/s]<multiple>:  48%|████▊     | 57.1M/118M [1:39:53<06:00, 178kB/s]<multiple>:  49%|████▉     | 57.7M/118M [1:39:54<05:02, 210kB/s]<multiple>:  50%|████▉     | 58.7M/118M [1:39:55<03:38, 286kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  50%|████▉     | 58.8M/118M [1:40:10<03:37, 286kB/s]<multiple>:  50%|█████     | 59.5M/118M [1:41:57<46:56, 21.9kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  50%|█████     | 59.5M/118M [1:42:10<46:56, 21.9kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+<multiple>:  51%|█████     | 60.1M/118M [1:45:59<2:06:15, 8.04kB/s]<multiple>:  52%|█████▏    | 61.1M/118M [1:46:00<1:19:55, 12.5kB/s]<multiple>:  53%|█████▎    | 62.3M/118M [1:46:02<49:52, 19.6kB/s]  <multiple>:  54%|█████▎    | 63.4M/118M [1:46:03<32:24, 29.5kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  54%|█████▎    | 63.5M/118M [1:46:20<32:21, 29.5kB/s]<multiple>:  54%|█████▍    | 63.9M/118M [1:48:05<1:06:33, 14.3kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  54%|█████▍    | 63.9M/118M [1:48:20<1:06:33, 14.3kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+<multiple>:  54%|█████▍    | 64.3M/118M [1:52:07<2:24:48, 6.50kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  54%|█████▍    | 64.3M/118M [1:52:20<2:24:48, 6.50kB/s]<multiple>:  55%|█████▌    | 65.1M/118M [1:54:09<2:18:17, 6.70kB/s]<multiple>:  55%|█████▌    | 65.5M/118M [1:54:10<1:53:25, 8.11kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  55%|█████▌    | 65.5M/118M [1:54:30<1:53:25, 8.11kB/s]<multiple>:  56%|█████▋    | 66.5M/118M [1:56:12<1:48:41, 8.31kB/s]<multiple>:  57%|█████▋    | 67.5M/118M [1:56:12<1:07:45, 13.1kB/s]<multiple>:  58%|█████▊    | 68.7M/118M [1:56:13<40:51, 21.1kB/s]  Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  58%|█████▊    | 68.9M/118M [1:56:30<40:44, 21.1kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+<multiple>:  59%|█████▉    | 69.9M/118M [2:00:15<1:24:41, 9.97kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  59%|█████▉    | 70.0M/118M [2:00:30<1:24:31, 9.97kB/s]<multiple>:  60%|██████    | 71.0M/118M [2:02:17<1:24:24, 9.77kB/s]<multiple>:  60%|██████    | 71.3M/118M [2:02:17<1:13:38, 11.1kB/s]<multiple>:  61%|██████    | 71.7M/118M [2:02:19<1:01:23, 13.2kB/s]<multiple>:  61%|██████    | 72.1M/118M [2:02:20<48:00, 16.8kB/s]  <multiple>:  61%|██████▏   | 72.5M/118M [2:02:21<38:05, 21.0kB/s]<multiple>:  62%|██████▏   | 72.9M/118M [2:02:22<28:53, 27.4kB/s]<multiple>:  62%|██████▏   | 73.3M/118M [2:02:23<21:44, 36.1kB/s]<multiple>:  63%|██████▎   | 74.3M/118M [2:02:24<11:39, 65.7kB/s]<multiple>:  63%|██████▎   | 75.0M/118M [2:02:26<08:22, 90.2kB/s]<multiple>:  64%|██████▍   | 75.6M/118M [2:02:27<06:20, 117kB/s] Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  64%|██████▍   | 75.6M/118M [2:02:40<06:20, 117kB/s]<multiple>:  65%|██████▍   | 76.6M/118M [2:04:29<38:04, 19.1kB/s]<multiple>:  66%|██████▌   | 77.6M/118M [2:04:30<23:03, 30.7kB/s]<multiple>:  66%|██████▌   | 78.0M/118M [2:04:30<19:33, 35.9kB/s]<multiple>:  66%|██████▋   | 78.5M/118M [2:04:31<14:38, 47.3kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  66%|██████▋   | 78.5M/118M [2:04:50<14:38, 47.3kB/s]<multiple>:  67%|██████▋   | 79.1M/118M [2:06:33<48:14, 14.1kB/s]<multiple>:  67%|██████▋   | 79.5M/118M [2:06:34<37:43, 17.9kB/s]<multiple>:  68%|██████▊   | 79.9M/118M [2:06:35<29:27, 22.7kB/s]<multiple>:  68%|██████▊   | 80.3M/118M [2:06:36<22:33, 29.4kB/s]<multiple>:  68%|██████▊   | 80.7M/118M [2:06:37<16:19, 40.1kB/s]<multiple>:  69%|██████▊   | 81.1M/118M [2:06:38<12:10, 53.1kB/s]<multiple>:  70%|██████▉   | 82.1M/118M [2:06:40<06:26, 97.7kB/s]<multiple>:  70%|███████   | 82.8M/118M [2:06:41<04:38, 133kB/s] <multiple>:  71%|███████   | 83.8M/118M [2:06:42<03:01, 199kB/s]<multiple>:  72%|███████▏  | 84.5M/118M [2:06:43<02:08, 274kB/s]<multiple>:  72%|███████▏  | 85.5M/118M [2:06:44<01:35, 360kB/s]<multiple>:  73%|███████▎  | 85.8M/118M [2:06:44<01:21, 416kB/s]<multiple>:  73%|███████▎  | 86.8M/118M [2:06:45<01:04, 511kB/s]<multiple>:  74%|███████▍  | 87.3M/118M [2:06:47<01:06, 484kB/s]<multiple>:  74%|███████▍  | 87.7M/118M [2:06:48<01:12, 442kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  74%|███████▍  | 87.7M/118M [2:07:00<01:12, 442kB/s]<multiple>:  75%|███████▌  | 88.7M/118M [2:08:50<26:02, 19.8kB/s]<multiple>:  76%|███████▌  | 89.9M/118M [2:08:51<14:18, 34.5kB/s]<multiple>:  77%|███████▋  | 90.7M/118M [2:08:52<10:25, 46.1kB/s]<multiple>:  77%|███████▋  | 91.3M/118M [2:08:53<07:48, 60.1kB/s]<multiple>:  78%|███████▊  | 92.3M/118M [2:08:55<05:03, 89.1kB/s]<multiple>:  79%|███████▊  | 93.0M/118M [2:08:56<03:51, 114kB/s] <multiple>:  79%|███████▉  | 93.6M/118M [2:08:57<03:06, 138kB/s]<multiple>:  80%|███████▉  | 94.1M/118M [2:08:58<02:29, 169kB/s]<multiple>:  80%|████████  | 94.7M/118M [2:08:59<01:59, 206kB/s]<multiple>:  81%|████████  | 95.6M/118M [2:09:01<01:25, 277kB/s]<multiple>:  81%|████████  | 96.0M/118M [2:09:02<01:20, 291kB/s]<multiple>:  82%|████████▏ | 96.4M/118M [2:09:03<01:14, 305kB/s]<multiple>:  82%|████████▏ | 96.7M/118M [2:09:04<01:11, 313kB/s]<multiple>:  83%|████████▎ | 97.7M/118M [2:09:05<00:50, 424kB/s]<multiple>:  84%|████████▎ | 98.9M/118M [2:09:07<00:36, 551kB/s]<multiple>:  84%|████████▍ | 99.0M/118M [2:09:07<00:35, 568kB/s]<multiple>:  84%|████████▍ | 99.5M/118M [2:09:08<00:36, 539kB/s]<multiple>:  85%|████████▍ | 100M/118M [2:09:09<00:36, 523kB/s] <multiple>:  86%|████████▌ | 101M/118M [2:09:11<00:29, 613kB/s]<multiple>:  86%|████████▋ | 102M/118M [2:09:12<00:25, 650kB/s]<multiple>:  87%|████████▋ | 103M/118M [2:09:12<00:22, 732kB/s]<multiple>:  88%|████████▊ | 104M/118M [2:09:14<00:20, 755kB/s]<multiple>:  88%|████████▊ | 104M/118M [2:09:15<00:21, 682kB/s]<multiple>:  88%|████████▊ | 105M/118M [2:09:16<00:24, 593kB/s]<multiple>:  89%|████████▉ | 106M/118M [2:09:17<00:20, 657kB/s]<multiple>:  90%|████████▉ | 106M/118M [2:09:19<00:18, 659kB/s]<multiple>:  91%|█████████ | 107M/118M [2:09:20<00:18, 618kB/s]<multiple>:  91%|█████████▏| 108M/118M [2:09:21<00:16, 652kB/s]<multiple>:  92%|█████████▏| 109M/118M [2:09:23<00:13, 729kB/s]<multiple>:  93%|█████████▎| 110M/118M [2:09:23<00:08, 1.03MB/s]<multiple>:  94%|█████████▍| 111M/118M [2:09:24<00:07, 948kB/s] <multiple>:  94%|█████████▍| 112M/118M [2:09:25<00:09, 764kB/s]<multiple>:  95%|█████████▍| 112M/118M [2:09:26<00:09, 648kB/s]<multiple>:  95%|█████████▌| 112M/118M [2:09:28<00:11, 549kB/s]<multiple>:  96%|█████████▌| 113M/118M [2:09:29<00:10, 529kB/s]<multiple>:  96%|█████████▌| 113M/118M [2:09:30<00:09, 512kB/s]<multiple>:  97%|█████████▋| 114M/118M [2:09:32<00:07, 512kB/s]<multiple>:  97%|█████████▋| 115M/118M [2:09:32<00:06, 534kB/s]<multiple>:  98%|█████████▊| 116M/118M [2:09:33<00:04, 650kB/s]<multiple>:  99%|█████████▉| 117M/118M [2:09:35<00:02, 737kB/s]<multiple>: 100%|█████████▉| 118M/118M [2:09:36<00:00, 845kB/s]                                                               By downloading data from the ECMWF open data dataset, you agree to the terms: Attribution 4.0 International (CC BY 4.0). Please attribute ECMWF when downloading this data.
+<multiple>:   0%|          | 0.00/10.1M [00:00<?, ?B/s]<multiple>:   3%|▎         | 283k/10.1M [00:00<00:10, 944kB/s]<multiple>:   6%|▌         | 588k/10.1M [00:01<00:18, 526kB/s]<multiple>:   8%|▊         | 870k/10.1M [00:02<00:25, 377kB/s]<multiple>:  11%|█▏        | 1.14M/10.1M [00:02<00:16, 552kB/s]<multiple>:  14%|█▍        | 1.41M/10.1M [00:03<00:22, 407kB/s]<multiple>:  17%|█▋        | 1.74M/10.1M [00:03<00:16, 535kB/s]<multiple>:  20%|█▉        | 2.01M/10.1M [00:04<00:20, 412kB/s]<multiple>:  23%|██▎       | 2.37M/10.1M [00:04<00:13, 590kB/s]<multiple>:  26%|██▌       | 2.64M/10.1M [00:05<00:17, 448kB/s]<multiple>:  30%|███       | 3.03M/10.1M [00:06<00:11, 638kB/s]<multiple>:  33%|███▎      | 3.30M/10.1M [00:07<00:15, 473kB/s]<multiple>:  37%|███▋      | 3.71M/10.1M [00:07<00:09, 671kB/s]<multiple>:  40%|███▉      | 3.98M/10.1M [00:08<00:13, 490kB/s]<multiple>:  44%|████▍     | 4.41M/10.1M [00:08<00:08, 697kB/s]<multiple>:  47%|████▋     | 4.69M/10.1M [00:09<00:11, 507kB/s]<multiple>:  51%|█████     | 5.14M/10.1M [00:09<00:07, 725kB/s]<multiple>:  54%|█████▎    | 5.41M/10.1M [00:10<00:09, 519kB/s]<multiple>:  58%|█████▊    | 5.88M/10.1M [00:10<00:05, 746kB/s]<multiple>:  61%|██████    | 6.16M/10.1M [00:11<00:07, 533kB/s]<multiple>:  66%|██████▌   | 6.64M/10.1M [00:12<00:04, 764kB/s]<multiple>:  69%|██████▊   | 6.91M/10.1M [00:13<00:06, 540kB/s]<multiple>:  73%|███████▎  | 7.40M/10.1M [00:13<00:03, 767kB/s]<multiple>:  76%|███████▌  | 7.68M/10.1M [00:14<00:04, 548kB/s]<multiple>:  81%|████████  | 8.19M/10.1M [00:14<00:02, 794kB/s]<multiple>:  84%|████████▍ | 8.47M/10.1M [00:15<00:02, 563kB/s]<multiple>:  89%|████████▉ | 8.99M/10.1M [00:15<00:01, 818kB/s]<multiple>:  92%|█████████▏| 9.27M/10.1M [00:16<00:01, 575kB/s]<multiple>:  97%|█████████▋| 9.80M/10.1M [00:16<00:00, 835kB/s]<multiple>: 100%|██████████| 10.1M/10.1M [00:17<00:00, 586kB/s]                                                               ECMWF 2026-11-29 ivt max 595 cape max 5488
+ECMWF 2026-11-30 ivt max 576 cape max 4896
+ECMWF 2026-12-01 ivt max 538 cape max 4824
+ECMWF 2026-12-02 ivt max 476 cape max 4192
+/home/runner/work/makkah-weather/makkah-weather/code/server/climate/icon_cmp.py:270: UserWarning: This figure includes Axes that are not compatible with tight_layout, so results might be incorrect.
+  fig.tight_layout(rect=(0, 0.03, 1, 0.975))
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_land.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_ocean.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_coastline.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_cultural/ne_50m_admin_0_boundary_lines_land.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/work/makkah-weather/makkah-weather/code/server/climate/icon_cmp.py:270: UserWarning: This figure includes Axes that are not compatible with tight_layout, so results might be incorrect.
+  fig.tight_layout(rect=(0, 0.03, 1, 0.975))
+{
+ "ICON": {
+  "2026-11-29": {
+   "ivt_max_hijaz": 455,
+   "ivt_max_arabia": 455,
+   "area_250_arabia_pct": 14.6,
+   "cape_max_hijaz": 4394,
+   "rain_max_hijaz_mm": 36.5,
+   "rain2_area_arabia_pct": 6.7
+  },
+  "2026-11-30": {
+   "ivt_max_hijaz": 432,
+   "ivt_max_arabia": 445,
+   "area_250_arabia_pct": 20.0,
+   "cape_max_hijaz": 3983,
+   "rain_max_hijaz_mm": 59.6,
+   "rain2_area_arabia_pct": 10.3
+  },
+  "2026-12-01": {
+   "ivt_max_hijaz": 561,
+   "ivt_max_arabia": 561,
+   "area_250_arabia_pct": 22.3,
+   "cape_max_hijaz": 2919,
+   "rain_max_hijaz_mm": 51.6,
+   "rain2_area_arabia_pct": 13.3
+  },
+  "2026-12-02": {
+   "ivt_max_hijaz": 481,
+   "ivt_max_arabia": 501,
+   "area_250_arabia_pct": 18.8,
+   "cape_max_hijaz": 2261,
+   "rain_max_hijaz_mm": 6.1,
+   "rain2_area_arabia_pct": 7.0
+  }
+ },
+ "ECMWF": {
+  "2026-11-29": {
+   "ivt_max_hijaz": 358,
+   "ivt_max_arabia": 359,
+   "area_250_arabia_pct": 14.2,
+   "cape_max_hijaz": 5488,
+   "rain_max_hijaz_mm": 22.5,
+   "rain2_area_arabia_pct": 5.9
+  },
+  "2026-11-30": {
+   "ivt_max_hijaz": 476,
+   "ivt_max_arabia": 476,
+   "area_250_arabia_pct": 17.9,
+   "cape_max_hijaz": 4896,
+   "rain_max_hijaz_mm": 63.5,
+   "rain2_area_arabia_pct": 14.2
+  },
+  "2026-12-01": {
+   "ivt_max_hijaz": 538,
+   "ivt_max_arabia": 538,
+   "area_250_arabia_pct": 22.3,
+   "cape_max_hijaz": 4824,
+   "rain_max_hijaz_mm": 52.7,
+   "rain2_area_arabia_pct": 15.5
+  },
+  "2026-12-02": {
+   "ivt_max_hijaz": 442,
+   "ivt_max_arabia": 444,
+   "area_250_arabia_pct": 16.7,
+   "cape_max_hijaz": 3712,
+   "rain_max_hijaz_mm": 11.8,
+   "rain2_area_arabia_pct": 10.3
+  }
+ }
+}

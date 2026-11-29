@@ -1,0 +1,70 @@
+{
+ "ICON": {
+  "2026-11-29": {
+   "ivt_max_hijaz": 455,
+   "ivt_max_arabia": 455,
+   "area_250_arabia_pct": 14.6,
+   "cape_max_hijaz": 4394,
+   "rain_max_hijaz_mm": 36.5,
+   "rain2_area_arabia_pct": 6.7
+  },
+  "2026-11-30": {
+   "ivt_max_hijaz": 432,
+   "ivt_max_arabia": 445,
+   "area_250_arabia_pct": 20.0,
+   "cape_max_hijaz": 3983,
+   "rain_max_hijaz_mm": 59.6,
+   "rain2_area_arabia_pct": 10.3
+  },
+  "2026-12-01": {
+   "ivt_max_hijaz": 561,
+   "ivt_max_arabia": 561,
+   "area_250_arabia_pct": 22.3,
+   "cape_max_hijaz": 2919,
+   "rain_max_hijaz_mm": 51.6,
+   "rain2_area_arabia_pct": 13.3
+  },
+  "2026-12-02": {
+   "ivt_max_hijaz": 481,
+   "ivt_max_arabia": 501,
+   "area_250_arabia_pct": 18.8,
+   "cape_max_hijaz": 2261,
+   "rain_max_hijaz_mm": 6.1,
+   "rain2_area_arabia_pct": 7.0
+  }
+ },
+ "ECMWF": {
+  "2026-11-29": {
+   "ivt_max_hijaz": 358,
+   "ivt_max_arabia": 359,
+   "area_250_arabia_pct": 14.2,
+   "cape_max_hijaz": 5488,
+   "rain_max_hijaz_mm": 22.5,
+   "rain2_area_arabia_pct": 5.9
+  },
+  "2026-11-30": {
+   "ivt_max_hijaz": 476,
+   "ivt_max_arabia": 476,
+   "area_250_arabia_pct": 17.9,
+   "cape_max_hijaz": 4896,
+   "rain_max_hijaz_mm": 63.5,
+   "rain2_area_arabia_pct": 14.2
+  },
+  "2026-12-01": {
+   "ivt_max_hijaz": 538,
+   "ivt_max_arabia": 538,
+   "area_250_arabia_pct": 22.3,
+   "cape_max_hijaz": 4824,
+   "rain_max_hijaz_mm": 52.7,
+   "rain2_area_arabia_pct": 15.5
+  },
+  "2026-12-02": {
+   "ivt_max_hijaz": 442,
+   "ivt_max_arabia": 444,
+   "area_250_arabia_pct": 16.7,
+   "cape_max_hijaz": 3712,
+   "rain_max_hijaz_mm": 11.8,
+   "rain2_area_arabia_pct": 10.3
+  }
+ }
+}
