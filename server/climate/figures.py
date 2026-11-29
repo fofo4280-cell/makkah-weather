@@ -27,6 +27,9 @@ def _logo():
     return _LOGO[0]
 
 
+CORNER_MARK = False    # name + logo in the picture corner (off: they go in the video strip)
+
+
 def _mark(fig):
     if getattr(fig, "_marked", False) or os.environ.get("NO_MARK"):
         return
@@ -38,12 +41,15 @@ def _mark(fig):
         fs = max(6.0, w_in * 72 * 0.0105)
         side = fs * 1.75 / 72                          # the badge, in inches
         pad = 0.006 * w_in
-        logo = _logo()
+        # the name and logo sit in the dark strip above the map in the videos (Fahad 29 Nov 2026: «ما ابغى شيء على
+        # الخريطة تحت»): only the soft diagonal watermark stays on the picture
+        logo = _logo() if CORNER_MARK else None
         x_txt = 1 - (pad + side + 0.55 * fs / 72) / w_in if logo is not None else 1 - pad / w_in
         # a soft dark pill behind the name, so it reads the same on light and dark maps
-        fig.text(x_txt, (pad + side / 2) / h_in, MARK, ha="right", va="center", fontsize=fs, color="#ffffff",
-                 alpha=.95, family=fam, fontweight="normal", zorder=1000,
-                 bbox=dict(boxstyle="round,pad=0.32,rounding_size=0.8", fc=(0.06, 0.08, 0.11, 0.62), ec="none"))
+        if CORNER_MARK:
+            fig.text(x_txt, (pad + side / 2) / h_in, MARK, ha="right", va="center", fontsize=fs, color="#ffffff",
+                     alpha=.95, family=fam, fontweight="normal", zorder=1000,
+                     bbox=dict(boxstyle="round,pad=0.32,rounding_size=0.8", fc=(0.06, 0.08, 0.11, 0.62), ec="none"))
         if logo is not None:
             ax = fig.add_axes([1 - (pad + side) / w_in, pad / h_in, side / w_in, side / h_in], zorder=1000)
             ax.imshow(logo, interpolation="lanczos")
