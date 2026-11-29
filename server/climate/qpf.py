@@ -31,7 +31,7 @@ TOWNS = [("أملج", 25.02, 37.27), ("الوجه", 26.24, 36.45), ("رابغ", 
          ("ضباء", 27.35, 35.69), ("حقل", 29.29, 34.94), ("تيماء", 27.63, 38.55), ("الليث", 20.15, 40.27),
          ("الخرج", 24.15, 47.31), ("رفحاء", 29.63, 43.50), ("عنيزة", 26.08, 43.99), ("الحناكية", 24.86, 40.51),
          ("الدوادمي", 24.51, 44.39), ("محايل", 18.55, 42.05), ("صبيا", 17.15, 42.63)]
-MODEL_W = {"ec": "الأوروبي", "gfs": "جي إف إس"}
+MODEL_W = {"ec": "ECMWF", "gfs": "GFS"}
 
 
 def _grid():
@@ -206,13 +206,13 @@ def _panel(fig, rect, g, la, lo, head, regs, ksa, fam, A, agree=None):
     soft = [pe.withStroke(linewidth=1.0, foreground=(1, 1, 1, 0.55))]
     for nm, a, b in TOWNS:
         ax.plot(b, a, marker="o", markersize=1.6, color="#1b1b1b", markeredgecolor="white", markeredgewidth=0.4, zorder=7)
-        ax.text(b, a - 0.22, A(nm), ha="center", va="top", fontsize=4.3, color="#1b1b1b", fontfamily=fam,
+        ax.text(b, a - 0.22, F.en(nm), ha="center", va="top", fontsize=4.3, color="#1b1b1b", fontfamily=fam,
                 path_effects=soft, zorder=7)
     halo = [pe.withStroke(linewidth=2.4, foreground="#111111")]
     if agree is None:   # the strongest centres with their amount
         for a, b, v in centres(np.where(NEAR, g, 0) if NEAR is not None and NEAR.shape == g.shape else g, la, lo):
             ax.plot(b, a, marker="+", markersize=6, color="#ffffff", markeredgewidth=1.2, zorder=8, path_effects=halo)
-            ax.text(b + 0.25, a + 0.2, A(f"{R2.ar(int(round(v)))} ملم"), ha="left", va="bottom", fontsize=6.4,
+            ax.text(b + 0.25, a + 0.2, f"{int(round(v))} mm", ha="left", va="bottom", fontsize=6.4,
                     fontweight="bold", color="#ffffff", fontfamily=fam, path_effects=halo, zorder=8)
     ax.text(0.5, 0.985, A(head), transform=ax.transAxes, ha="center", va="top", fontsize=10, fontweight="bold",
             color="#ffffff", fontfamily=fam, path_effects=halo, zorder=9)
@@ -253,19 +253,19 @@ def draw(path, panels, la, lo, title, sub, agree_key=False):
     kx = fig.add_axes([0.5 - kw / 2, 0.45 * foot / H, kw, 0.22 * foot / H])
     kx.imshow(np.arange(len(COLS))[None, :], cmap=ListedColormap(COLS), aspect="auto", extent=[0, len(COLS), 0, 1])
     kx.set_xticks(np.arange(len(COLS)))
-    kx.set_xticklabels([str(v).translate(F.AR_DIG) for v in LEVELS] + [""], fontsize=7, color="#e8edf2", fontfamily=fam)
+    kx.set_xticklabels([str(v) for v in LEVELS] + [""], fontsize=7, color="#e8edf2", fontfamily=fam)
     kx.set_yticks([])
     kx.tick_params(length=0, pad=1.5)
     for sp_ in kx.spines.values():
         sp_.set_visible(False)
-    fig.text(0.5 + kw / 2 + 0.01, 0.56 * foot / H, A("ملم"), ha="left", va="center", fontsize=8, color="#e8edf2",
+    fig.text(0.5 + kw / 2 + 0.01, 0.56 * foot / H, "mm", ha="left", va="center", fontsize=8, color="#e8edf2",
              fontfamily=fam)
     if agree_key:
-        items = [("#2fa35a", "يتفقان على ٥ ملم فأكثر"), ("#3c93d1", "الأوروبي وحده"), ("#f09430", "جي إف إس وحده")]
+        items = [("#2fa35a", "Both ≥ 5 mm"), ("#3c93d1", "ECMWF only"), ("#f09430", "GFS only")]
         for k, (c, t) in enumerate(items):
             x = 1 / n - 0.03 - k * 0.095
             fig.add_artist(Rectangle((x, 0.12 * foot / H), 0.012, 0.14 * foot / H, color=c, transform=fig.transFigure))
-            fig.text(x - 0.004, 0.19 * foot / H, A(t), ha="right", va="center", fontsize=6.6, color="#e8edf2", fontfamily=fam)
+            fig.text(x - 0.004, 0.19 * foot / H, t, ha="right", va="center", fontsize=6.6, color="#e8edf2", fontfamily=fam)
     fig.savefig(path, facecolor=fig.get_facecolor())
     plt.close(fig)
     try:
@@ -341,9 +341,14 @@ def make(st, out_dir, a, b, cycle=None):
         sub = f"{when}، {run_w}، بالملليمتر"
         panels = [(fl[m], MODEL_W[m], None) for m in models]
         if kind == "tot" and len(models) == 2:
-            panels.append((None, "الاتفاق والاختلاف", (fl["ec"], fl["gfs"])))
+            panels.append((None, "Agreement", (fl["ec"], fl["gfs"])))
         img = f"qpf_{k + 1}.png"
-        draw(os.path.join(out_dir, "fig", img), panels, la, lo, title, sub, agree_key=kind == "tot" and len(models) == 2)
+        t_en = {"d1": "Rain total, day 1", "d2": "Rain total to the end of day 2",
+                "d3": "Rain total to the end of day 3" if y < b else "Rain total to the end of the wave",
+                "tot": "Wave rain total"}[kind]
+        s_en = (f"{x:%a %b} {x.day} (Makkah day)" if x == y else f"{x:%b} {x.day} to {y:%b} {y.day} (Makkah days)") \
+            + f", {cycle[8:10]}Z run of {cycle[:4]}-{cycle[4:6]}-{cycle[6:8]}, mm"
+        draw(os.path.join(out_dir, "fig", img), panels, la, lo, t_en, s_en, agree_key=kind == "tot" and len(models) == 2)
         mx = {m: round(float(np.where(near, fl[m], 0).max()), 1) for m in models}   # the Kingdom and its seas only
         res["maps"].append({"img": img, "v": v, "a": x.isoformat(), "b": y.isoformat(), "kind": kind, "title": title,
                             "when": when, "max": mx, "cmp": compare_words(fl, la, lo, rmask) if kind in ("tot",) else None,
