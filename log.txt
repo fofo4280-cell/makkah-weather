@@ -1,0 +1,27 @@
+ensemble step failed 9 <HTTPError 503: 'Service Unavailable'>
+ensemble 2026-11-13 03 fh 12: 50 members (619 s)
+ensemble step failed 15 <HTTPError 503: 'Service Unavailable'>
+ensemble step failed 18 <HTTPError 503: 'Service Unavailable'>
+ensemble step failed 21 <HTTPError 503: 'Service Unavailable'>
+ensemble step failed 24 <HTTPError 503: 'Service Unavailable'>
+ensemble step failed 27 <HTTPError 503: 'Service Unavailable'>
+ensemble 2026-11-13 21 fh 30: 50 members (2417 s)
+day 2026-11-13 members 50 {'2026-11-13': 0}
+ensemble 2026-11-14 00 fh 9: 50 members (289 s)
+ensemble 2026-11-14 03 fh 12: 50 members (489 s)
+ensemble 2026-11-14 06 fh 15: 50 members (715 s)
+ensemble step failed 18 <HTTPError 503: 'Service Unavailable'>
+ensemble step failed 21 <HTTPError 503: 'Service Unavailable'>
+ensemble step failed 24 <HTTPError 503: 'Service Unavailable'>
+ensemble step failed 27 <HTTPError 503: 'Service Unavailable'>
+ensemble step failed 30 <HTTPError 503: 'Service Unavailable'>
+day 2026-11-14 members 50 {'2026-11-14': 0}
+ensemble step failed 9 <HTTPError 503: 'Service Unavailable'>
+ensemble step failed 12 <HTTPError 503: 'Service Unavailable'>
+ensemble step failed 15 <HTTPError 503: 'Service Unavailable'>
+ensemble step failed 18 <HTTPError 503: 'Service Unavailable'>
+ensemble 2026-11-15 12 fh 21: 50 members (1233 s)
+ensemble 2026-11-15 15 fh 24: 50 members (1615 s)
+ensemble 2026-11-15 18 fh 27: 50 members (1889 s)
+ensemble 2026-11-15 21 fh 30: 50 members (2183 s)
+day 2026-11-15 members 50 {'2026-11-15': 2}
