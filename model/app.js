@@ -1165,20 +1165,17 @@
   // cold-top colours over the infrared grey (0 warm ground .. 255 coldest tops)
   const SAT_PAL = [[95, 0, 0, 0, 0], [120, 150, 160, 175, 110], [150, 205, 212, 222, 170], [175, 110, 190, 240, 205],
     [195, 60, 120, 230, 220], [212, 250, 225, 70, 235], [228, 250, 140, 40, 240], [242, 225, 40, 40, 245], [255, 240, 120, 240, 250]];
-  const SAT = { view: store.get("satv") === "conv" ? "conv" : "ir", times: [], img: new Map(), wide: new Map(), busy: 0,
+  const SAT = { view: store.get("satv") === "conv" ? "conv" : "ir", times: [], img: new Map(), tiles: new Map(), busy: 0,
     failed: false, end: 0, endAt: 0, layer: null, rings: null, cool: [] };
-  map.createPane("satw"); map.getPane("satw").style.zIndex = 605; map.getPane("satw").style.pointerEvents = "none";
   map.createPane("sat"); map.getPane("sat").style.zIndex = 610; map.getPane("sat").style.pointerEvents = "none";
+  // the detailed infrared picture over the Kingdom, read for the cooling rings only (not drawn)
   const SAT_P0 = L.CRS.EPSG3857.project(L.latLng(SAT_BOX.s, SAT_BOX.w)), SAT_P1 = L.CRS.EPSG3857.project(L.latLng(SAT_BOX.n, SAT_BOX.e));
   const SAT_W = 800, SAT_H = Math.round(SAT_W * (SAT_P1.y - SAT_P0.y) / (SAT_P1.x - SAT_P0.x));
-  // the whole view of the satellite around the Kingdom (Fahad 29 Nov 2026: «خلها كاملة على الكرة الأرضية لكي نعرف
-  // مصدرها وحركتها»): a coarser picture from Africa and the Mediterranean to India under the detailed one
-  const SAT_WBOX = { s: -40, n: 60, w: -20, e: 110 };
-  const SAT_Q0 = L.CRS.EPSG3857.project(L.latLng(SAT_WBOX.s, SAT_WBOX.w)), SAT_Q1 = L.CRS.EPSG3857.project(L.latLng(SAT_WBOX.n, SAT_WBOX.e));
-  const SAT_WW = 1100, SAT_WH = Math.round(SAT_WW * (SAT_Q1.y - SAT_Q0.y) / (SAT_Q1.x - SAT_Q0.x));
-  const SAT_GEO = { reg: [SAT_P0, SAT_P1, SAT_W, SAT_H, SAT_BOX], wide: [SAT_Q0, SAT_Q1, SAT_WW, SAT_WH, SAT_WBOX] };
+  // what is drawn: map tiles over the whole view of the satellite (Fahad 29 Nov 2026: «خلها كاملة على الكرة الأرضية
+  // لكي نعرف مصدرها وحركتها», then «الصورة فيها خلل»: two pictures of different sharpness left a seam), one tile layer
+  // per picture time, sharp at every zoom, the same colours everywhere
+  const SAT_DISK = L.latLngBounds([[-65, -25], [65, 115]]);
   const satKey = (t, v) => v + t;
-
   async function satLatest() {
     const ac = new AbortController(), kill = setTimeout(() => ac.abort(), 25e3);
     try {
@@ -1190,12 +1187,9 @@
       return Date.parse(last.includes("/") ? last.split("/")[1] : last) || 0;
     } catch (e) { return 0; } finally { clearTimeout(kill); }
   }
-  function satUrl(t, v, g = "reg") {
-    const [P0, P1, W, H] = SAT_GEO[g];
+  function satUrl(t, v, bb = [SAT_P0.x, SAT_P0.y, SAT_P1.x, SAT_P1.y], w = SAT_W, h = SAT_H) {
     return `${LI_WMS}?service=WMS&request=GetMap&version=1.3.0&layers=${SAT_VIEWS[v][0]}&styles=&crs=EPSG:3857` +
-      // the wide picture as JPEG (a fifth of the PNG size on a phone; it has no edge to keep see-through)
-      `&bbox=${P0.x},${P0.y},${P1.x},${P1.y}&width=${W}&height=${H}&format=${g === "wide" ? "image/jpeg" : "image/png&transparent=true"}` +
-      `&time=${liTimeISO(t)}`;
+      `&bbox=${bb.join(",")}&width=${w}&height=${h}&format=image/png&transparent=true&time=${liTimeISO(t)}`;
   }
   function satColor(g) {
     if (g <= SAT_PAL[0][0]) return null;
@@ -1205,77 +1199,95 @@
     }
     return SAT_PAL[SAT_PAL.length - 1].slice(1);
   }
-  // one picture -> {url: what is drawn, grey: the infrared grey levels (infrared look only)}
-  async function satFetch(t, v, geo = "reg") {
+  function satPaint(d) {   // infrared grey -> cold-top colours, in place (RGBA pixels)
+    for (let k = 0; k < d.length; k += 4) {
+      const c = d[k + 3] < 8 ? null : satColor(d[k]);
+      if (!c) { d[k + 3] = 0; continue; }
+      d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = c[3];
+    }
+  }
+  // the detailed infrared picture over the Kingdom -> {grey} for the cooling rings
+  async function satFetch(t) {
     const ac = new AbortController(), kill = setTimeout(() => ac.abort(), 40e3);
-    const [, , SAT_W, SAT_H] = SAT_GEO[geo];
     let r;
-    try { r = await fetch(satUrl(t, v, geo), { mode: "cors", cache: "no-store", signal: ac.signal }); } finally { clearTimeout(kill); }
+    try { r = await fetch(satUrl(t, "ir"), { mode: "cors", cache: "no-store", signal: ac.signal }); } finally { clearTimeout(kill); }
     if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/")) return null;
     const blob = await r.blob();
     if (blob.size < 2000) return null;   // an empty picture (not ready yet)
-    if (v !== "ir") return { url: URL.createObjectURL(blob) };
     const bmp = await createImageBitmap(blob), cv = document.createElement("canvas");
     cv.width = SAT_W; cv.height = SAT_H;
     const cx = cv.getContext("2d", { willReadFrequently: true });
     cx.drawImage(bmp, 0, 0, SAT_W, SAT_H);
-    const im = cx.getImageData(0, 0, SAT_W, SAT_H), d = im.data, grey = new Uint8Array(SAT_W * SAT_H);
-    let lit = 0;
-    for (let k = 0; k < grey.length; k++) {
-      const g = d[4 * k + 3] < 8 ? 0 : d[4 * k];
-      grey[k] = g;
-      const c = satColor(g);
-      if (!c) { d[4 * k + 3] = 0; continue; }
-      d[4 * k] = c[0]; d[4 * k + 1] = c[1]; d[4 * k + 2] = c[2]; d[4 * k + 3] = c[3]; lit++;
+    const d = cx.getImageData(0, 0, SAT_W, SAT_H).data, grey = new Uint8Array(SAT_W * SAT_H);
+    for (let k = 0; k < grey.length; k++) grey[k] = d[4 * k + 3] < 8 ? 0 : d[4 * k];
+    return grey.some((g) => g > 0) ? { grey } : null;
+  }
+  const SatTiles = L.GridLayer.extend({
+    createTile(c, done) {
+      const tile = document.createElement("canvas");
+      tile.width = tile.height = 256;
+      const R = 20037508.342789244, sz = 2 * R / 2 ** c.z, x0 = -R + c.x * sz, y1 = R - c.y * sz;
+      const v = this.options.v;
+      fetch(satUrl(this.options.t, v, [x0, y1 - sz, x0 + sz, y1], 256, 256), { mode: "cors" })
+        .then((r) => (r.ok && (r.headers.get("content-type") || "").startsWith("image/") ? r.blob() : null))
+        .then((b) => (b ? createImageBitmap(b) : null))
+        .then((bmp) => {
+          if (bmp) {
+            const cx = tile.getContext("2d", { willReadFrequently: v === "ir" });
+            cx.drawImage(bmp, 0, 0, 256, 256);
+            if (v === "ir") { const im = cx.getImageData(0, 0, 256, 256); satPaint(im.data); cx.putImageData(im, 0, 0); }
+          }
+          done(null, tile);
+        })
+        .catch(() => done(null, tile));
+      return tile;
+    },
+  });
+  function satTileLayer(t, v) {
+    const k = satKey(t, v);
+    let l = SAT.tiles.get(k);
+    if (!l) {
+      l = new SatTiles({ t, v, pane: "sat", tileSize: 256, maxNativeZoom: 7, minZoom: 2, bounds: SAT_DISK, keepBuffer: 1,
+        updateWhenIdle: true, opacity: 0, attribution: "صور القمر الصناعي: EUMETSAT" });
+      l._ready = false;
+      l.on("load", () => { l._ready = true; if (l === SAT.want) satShowLayer(l); });
+      SAT.tiles.set(k, l);
     }
-    if (!lit && grey.every((g) => g === 0)) return null;
-    cx.putImageData(im, 0, 0);
-    const out = await new Promise((res) => cv.toBlob((b) => res(b), "image/png"));
-    return { url: URL.createObjectURL(out), grey: geo === "reg" ? grey : null };
+    return l;
+  }
+  function satShowLayer(l) {   // the new picture appears when its tiles are in; the previous one goes then
+    const op = SAT.view === "ir" ? 0.95 : 0.85;
+    l.setOpacity(op);
+    for (const [k, x] of SAT.tiles) if (x !== l && x !== SAT.pre && map.hasLayer(x)) { x.setOpacity(0); map.removeLayer(x); }
+    SAT.shown = l;
   }
   async function satLoad() {
     if (SAT.busy && Date.now() - SAT.busy < 90e3) return;
-    const run = SAT.busy = Date.now(), v = SAT.view;
+    const run = SAT.busy = Date.now();
     if (!SAT.endAt || Date.now() - SAT.endAt > 5 * 60e3) { const e = await satLatest(); if (e) { SAT.end = e; SAT.endAt = Date.now(); } }
-    const top = Math.floor((SAT.end || Date.now() - 25 * 60e3) / SAT_STEP) * SAT_STEP, want = [];
-    for (let t = top; t > top - SAT_BACK; t -= SAT_STEP) if (!SAT.img.has(satKey(t, v)) || t > top - 30 * 60e3) want.push(t);
-    let next = 0, since = 0;
-    const worker = async () => {
-      while (next < want.length) {
-        const t = want[next++];
-        try {
-          const x = await satFetch(t, v);
-          if (x) {
-            const old = SAT.img.get(satKey(t, v)); if (old) URL.revokeObjectURL(old.url);
-            SAT.img.set(satKey(t, v), x);
-            if (++since >= 2) { since = 0; satTimes(); }
-          }
-          const y = await satFetch(t, v, "wide");
-          if (y) {
-            const old = SAT.wide.get(satKey(t, v)); if (old) URL.revokeObjectURL(old.url);
-            SAT.wide.set(satKey(t, v), y);
-            if (S.frames[S.idx] && S.frames[S.idx].t === t) satSync(S.frames[S.idx]);
-          }
-        } catch (e) { /* not ready, or offline */ }
-      }
-    };
-    await Promise.all(Array.from({ length: 4 }, worker));
-    for (const M of [SAT.img, SAT.wide]) for (const [k, x] of M) { const t = +k.replace(/^\D+/, ""); if (t < top - SAT_BACK - SAT_STEP) { URL.revokeObjectURL(x.url); M.delete(k); } }
-    if (v === "ir") satCooling(); else if (!SAT.coolAt || Date.now() - SAT.coolAt > 10 * 60e3) satCoolingFromIr(top);
-    SAT.failed = ![...SAT.img.keys()].some((k) => k.startsWith(v));
+    SAT.failed = !SAT.end;
+    const top = Math.floor((SAT.end || Date.now() - 25 * 60e3) / SAT_STEP) * SAT_STEP;
+    const times = [];
+    for (let t = top - SAT_BACK; t <= top; t += SAT_STEP) times.push(t);
+    const changed = times.join() !== SAT.times.join();
+    SAT.times = times;
+    for (const [k, l] of SAT.tiles) { const t = +k.replace(/^\D+/, ""); if (t < times[0]) { if (map.hasLayer(l)) map.removeLayer(l); SAT.tiles.delete(k); } }
+    if (changed && LX.on && S.prod === "sat") liFrames();
+    // the cooling rings: the newest detailed infrared picture against the one 30 minutes before
+    for (const t of [top, top - 30 * 60e3]) if (!SAT.img.has("ir" + t)) { try { const x = await satFetch(t); if (x) SAT.img.set("ir" + t, x); } catch (e) { /* not ready */ } }
+    for (const k of [...SAT.img.keys()]) if (+k.slice(2) < top - 45 * 60e3) SAT.img.delete(k);
+    satCooling();
     if (SAT.busy === run) SAT.busy = 0;
-    satTimes();
+    if (LX.on && S.prod === "sat") { satNote(); const f = S.frames[S.idx]; if (f) satSync(f); }
   }
   function satTimes() {
-    const v = SAT.view;
-    SAT.times = [...SAT.img.keys()].filter((k) => k.startsWith(v)).map((k) => +k.slice(v.length)).sort((a, b) => a - b);
     if (LX.on && S.prod === "sat") liFrames();
   }
   // tops cooling fast: the newest infrared picture against the one 30 minutes before
   function satCooling() {
     const ts = [...SAT.img.keys()].filter((k) => k.startsWith("ir")).map((k) => +k.slice(2)).sort((a, b) => a - b);
     SAT.cool = [];
-    if (ts.length < 3) return;
+    if (ts.length < 2) return;
     const t1 = ts[ts.length - 1], t0 = ts.find((t) => t >= t1 - 30 * 60e3 - 1) ?? ts[0];
     const a = SAT.img.get("ir" + t0), b = SAT.img.get("ir" + t1);
     if (!a || !b || !a.grey || !b.grey || t1 - t0 < 25 * 60e3) return;
@@ -1312,10 +1324,6 @@
     }
     return o;
   }
-  async function satCoolingFromIr(top) {   // the colour look still rings the cooling tops, from two infrared pictures
-    for (const t of [top, top - 30 * 60e3]) if (!SAT.img.has("ir" + t)) { try { const x = await satFetch(t, "ir"); if (x) SAT.img.set("ir" + t, x); } catch (e) { /* skip */ } }
-    satCooling();
-  }
   function satNear(la, lo) {   // the nearest named place of the map labels, for the cooling note
     let best = null, bd = 1e9;
     for (const [k, n, a, b] of NAMES) {
@@ -1326,20 +1334,16 @@
     return bd < 1.2 ** 2 ? best : null;
   }
   function satSync(f) {
-    if (!(LX.on && S.prod === "sat")) return;
-    const x = f && SAT.img.get(satKey(f.t, SAT.view));
-    if (!x) return;
-    const op = SAT.view === "ir" ? 0.95 : 0.85;
-    const y = SAT.wide.get(satKey(f.t, SAT.view));
-    if (y) {
-      const WB = [[SAT_WBOX.s, SAT_WBOX.w], [SAT_WBOX.n, SAT_WBOX.e]];
-      if (!SAT.wlayer) SAT.wlayer = L.imageOverlay(y.url, WB, { pane: "satw", opacity: op, interactive: false }).addTo(map);
-      else { SAT.wlayer.setUrl(y.url); SAT.wlayer.setOpacity(op); if (!map.hasLayer(SAT.wlayer)) SAT.wlayer.addTo(map); }
-    }
-    const B = [[SAT_BOX.s, SAT_BOX.w], [SAT_BOX.n, SAT_BOX.e]];
-    if (!SAT.layer) SAT.layer = L.imageOverlay(x.url, B, { pane: "sat", opacity: SAT.view === "ir" ? 0.95 : 0.85, interactive: false,
-      attribution: "صور القمر الصناعي: EUMETSAT" }).addTo(map);
-    else { SAT.layer.setUrl(x.url); SAT.layer.setOpacity(SAT.view === "ir" ? 0.95 : 0.85); if (!map.hasLayer(SAT.layer)) SAT.layer.addTo(map); }
+    if (!(LX.on && S.prod === "sat") || !f) return;
+    const l = satTileLayer(f.t, SAT.view);
+    SAT.want = l;
+    if (!map.hasLayer(l)) l.addTo(map);
+    if (l._ready) satShowLayer(l);
+    // the next picture loads behind, so stepping or playing does not wait
+    const i = SAT.times.indexOf(f.t), nt = SAT.times[i + 1];
+    if (SAT.pre && SAT.pre !== l && SAT.pre !== SAT.shown && map.hasLayer(SAT.pre)) map.removeLayer(SAT.pre);
+    SAT.pre = null;
+    if (nt) { const n = satTileLayer(nt, SAT.view); if (!map.hasLayer(n)) { n.setOpacity(0); n.addTo(map); } SAT.pre = n; }
     if (SAT.rings) { map.removeLayer(SAT.rings); SAT.rings = null; }
     if (SAT.cool.length && f.t >= (SAT.coolT || 0) - 1) {
       SAT.rings = L.layerGroup(SAT.cool.map(([la, lo, n]) => L.circleMarker([la, lo], { pane: "sat", radius: 10 + Math.min(16, Math.sqrt(n) * 1.6),
@@ -1347,8 +1351,8 @@
     }
   }
   function satOff() {
-    if (SAT.layer) map.removeLayer(SAT.layer);
-    if (SAT.wlayer) map.removeLayer(SAT.wlayer);
+    for (const l of SAT.tiles.values()) if (map.hasLayer(l)) map.removeLayer(l);
+    SAT.shown = SAT.pre = SAT.want = null;
     if (SAT.rings) { map.removeLayer(SAT.rings); SAT.rings = null; }
   }
   function satNote() {
@@ -1375,7 +1379,7 @@
       e.stopPropagation();
       if (SAT.view === b.dataset.satv) return;
       SAT.view = b.dataset.satv; store.set("satv", SAT.view);
-      satTimes(); satLegend(); satLoad();
+      satOff(); satLegend(); satSync(S.frames[S.idx]);
     }));
     satNote();
   }
