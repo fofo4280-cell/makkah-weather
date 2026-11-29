@@ -98,6 +98,23 @@ def main():
         errs = reportcheck.check(rep, st)
     except Exception as e:  # noqa: BLE001
         errs = [f"self-check crashed: {e!r}"]
+    try:   # tonight's judgement in the verification log, if the nightly run could not record it (verif.py); written
+        # before the self-check verdict, so a blocked report still leaves tonight's zone log (29 Nov 2026)
+        import verif
+        vl = verif.load(out)
+        if day.isoformat() not in vl["fc"]:
+            verif.record(vl, day, st.get("cycle"), getattr(report4, "LAST_ROWS", []))
+            print("verification log: recorded", day, flush=True)
+        try:   # the zone log every 3 hours and the observed rain of past zone days (verif.py, 29 Nov 2026)
+            verif.merge_seed(vl)
+            if "0" not in (vl.get("zf") or {}).get(day.isoformat(), {}):
+                verif.record_zones(vl, day, st.get("cycle"), st)
+            verif.fill_obs_zones(vl, day)
+        except Exception as e:  # noqa: BLE001
+            print("zone verification failed:", repr(e), flush=True)
+        verif.save(out, vl)
+    except Exception as e:  # noqa: BLE001
+        print("verification log failed:", repr(e), flush=True)
     st["report_check"] = {"errors": errs}
     if errs:
         print("REPORT SELF-CHECK FAILED, not published:", *errs, sep="\n  ", flush=True)
@@ -109,18 +126,6 @@ def main():
         redraw_wave_map(st, out)
     except Exception as e:  # noqa: BLE001
         print("wave map not redrawn:", repr(e), flush=True)
-    try:   # tonight's judgement in the verification log, if the nightly run could not record it (verif.py)
-        import verif
-        vl = verif.load(out)
-        if day.isoformat() not in vl["fc"]:
-            verif.record(vl, day, st.get("cycle"), getattr(report4, "LAST_ROWS", []))
-            print("verification log: recorded", day, flush=True)
-        if "0" not in (vl.get("zf") or {}).get(day.isoformat(), {}):
-            verif.merge_seed(vl)
-            verif.record_zones(vl, day, st.get("cycle"), st)
-        verif.save(out, vl)
-    except Exception as e:  # noqa: BLE001
-        print("verification log failed:", repr(e), flush=True)
     json.dump(st, open(p, "w"), ensure_ascii=False, separators=(",", ":"))
     rd = os.path.join(out, "reports")
     os.makedirs(rd, exist_ok=True)
