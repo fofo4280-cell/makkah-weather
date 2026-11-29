@@ -7,6 +7,9 @@ Writes OUTDIR/FILE:YYYY-MM-DD_HH every 3 hours from 0 to MAXH, so metgrid reads 
 not used (ungrib cannot read the open-data soil fields since IFS cycle 49r1, nor their CCSDS packing).
 Fields: on the 13 pressure levels GHT TT UU VV RH; at the surface PSFC PMSL TT RH UU VV SKINTEMP LANDSEA SOILHGT,
 soil temperature and moisture in the four IFS layers (0-7, 7-28, 28-100, 100-289 cm).
+SWRF_EC_LAG=H (29 Nov 2026, Fahad): the files come from the ECMWF cycle H hours earlier, from its forecast hours
+H..MAXH+H, so the run still starts at YYYYMMDDHH (the 12 UTC run from the 06 UTC cycle is out by about 12:30 UTC
+instead of 19:35 UTC, and the run ends near midnight Makkah instead of the morning).
 The area is the one taken from GFS (4-42 N, 25-66 E). source: ecmwf (data.ecmwf.int, recent days) or aws
 (the open-data archive, older cycles); default: ecmwf, then aws.
 """
@@ -114,10 +117,13 @@ def main():
     sources = sys.argv[4:5] or ["ecmwf", "aws"]
     os.makedirs(out, exist_ok=True)
     steps = list(range(0, maxh + 1, 3))
+    lag = int(os.environ.get("SWRF_EC_LAG") or 0)
+    src = (datetime.strptime(cycle, "%Y%m%d%H") - timedelta(hours=lag)).strftime("%Y%m%d%H")
+    print(f"run {cycle} from ECMWF cycle {src}, forecast hours {lag}..{maxh + lag}")
     grib = os.path.join(out, "ifs.grib2")
     for s in sources:
         try:
-            fetch(cycle, steps, grib, s)
+            fetch(src, [h + lag for h in steps], grib, s)
             print(f"downloaded from {s}")
             break
         except Exception as e:  # noqa: BLE001
@@ -128,7 +134,7 @@ def main():
     data = {}
     for part in ("pl", "sfc", "sol", "z"):
         for sn, step, lev, a in messages(f"{grib}.{part}"):
-            data[(part, sn, step if part != "z" else 0, lev if part in ("pl", "sol") else 0)] = a
+            data[(part, sn, step - lag if part != "z" else 0, lev if part in ("pl", "sol") else 0)] = a
     bad = [k for k, v in data.items() if k[0] != "sol" and not np.isfinite(v).all()]
     if bad:
         sys.exit(f"fields with missing points: {bad[:6]}")
