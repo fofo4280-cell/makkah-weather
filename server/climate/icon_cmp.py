@@ -4,7 +4,7 @@ global model and the ECMWF IFS, same start time, day by day (Makkah days, 6-hour
 
     icon_cmp.py OUT YYYYMMDDHH LAST_DAY
 
-ICON: DWD open data (icosahedral 13 km, pressure-level QV U V, CAPE_ML, TOT_PREC), the last ~24 h of runs only.
+ICON: DWD open data (icosahedral 13 km, pressure-level T RELHUM U V, CAPE_ML, TOT_PREC), the last ~24 h of runs only.
 IFS: ECMWF open data (0.25 deg, q u v, mucape, tp) on AWS.
 IVT = 1/g * integral of q*V from 1000 to 600 hPa (1000 925 850 700 600, the levels both models give), as river.py.
 Writes OUT/ivt_cmp.png, OUT/storm_cmp.png, OUT/cmp.json.
@@ -85,7 +85,12 @@ class Icon:
         return a
 
     def frame(self, step):
-        q = {l: self.pl("QV", step, l) for l in LEV}
+        # ICON gives no specific humidity on pressure levels: from RELHUM and T (Bolton, over water)
+        q = {}
+        for l in LEV:
+            t, rh = self.pl("T", step, l), self.pl("RELHUM", step, l)
+            e = np.clip(rh, 0, 100) / 100 * 611.2 * np.exp(17.67 * (t - 273.15) / (t - 29.65))
+            q[l] = 0.622 * e / (l * 100.0 - 0.378 * e)
         u = {l: self.pl("U", step, l) for l in LEV}
         v = {l: self.pl("V", step, l) for l in LEV}
         return q, u, v, self.sl("CAPE_ML", step), self.sl("TOT_PREC", step)
