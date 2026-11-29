@@ -572,10 +572,16 @@ def _core(report, st, img, P):
                 a, b = _span(hd[hd.find("("):], day0)
                 wb = []
         rows = {r["d"]: r for r in st.get("wave_rain") or [] if r.get("kind") == "ingr"}
+        # the table of every wave to the end of the range (layout 6, 29 Nov 2026): a wave listed there is not dropped
+        listed = [_span(r[1], day0) for b_ in (secs[1]["blocks"] if len(secs) > 1 else []) if "table" in b_
+                  and (b_["table"].get("head") or [""])[0] == "الموجة" for r in b_["table"]["rows"]]
+        listed = [x for x in listed if x[0]]
         for k in range(0, 6):
             d = day0 + timedelta(days=k)
             r = rows.get(d.isoformat())
             if r and ((r.get("core") or 0) >= R3.PULSE_CORE or (r.get("cover") or 0) >= R3.PULSE_COVER):
+                if any(x <= d <= y + timedelta(days=1) for x, y in listed):
+                    continue
                 if not (a and a <= d <= b + timedelta(days=1)) and not (a and d < a and k == 0):
                     err.append(f"current wave dropped: {d} gathers the ingredients but section 2 gives {a}..{b}")
                     break

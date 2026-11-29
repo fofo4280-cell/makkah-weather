@@ -350,6 +350,46 @@ def _sys_of_day(C, d):
     return "لا هبوط علوي يُعتد به"
 
 
+def _all_waves_block(C):
+    """every fertile wave and trough sign after the running wave up to the end of the forecast range, strongest first
+    marked (Fahad 29 Nov 2026, 20:19: «في موجات الخصب القادمة حاول تحصيها حتى اقصى ما يمكنك ان تقرأ من الخرائط
+    والأكثر قوة وشدة ركز عليه في التقرير مع ذكر الموجات الأخرى وحدود تأثيرها»)"""
+    wa = C.get("wall") or []
+    if not wa:
+        return []
+    last = C["days"][-1] if C.get("days") else C["day0"] + timedelta(days=15)
+    last = last if isinstance(last, date) else date.fromisoformat(str(last))
+    fert = [x for x in wa if not x.get("sign")]
+    sig = [x for x in wa if x.get("sign")]
+    foc = C.get("nw")
+    rows = []
+    for x in wa:
+        per = ar_date(x["start"]) + ("" if x["end"] == x["start"] else " إلى " + ar_date(x["end"]))
+        kind = (f"إشارة أخدود {x['sign']}" if x.get("sign") else "موجة خصب") + (" (محور هذا القسم)" if x is foc else "")
+        regs = list(dict.fromkeys((x.get("regions") or []) + (x.get("land") or [])))[:5]
+        lim = []
+        if x.get("sign"):
+            lim.append("لا ترقى إلى موجة: لا تجتمع معها تغذية رطوبية كافية")
+        cv = x.get("cover") or 0
+        pc = R2.cover_pct(cv).removeprefix("نحو ")
+        lim.append(("أثرها " if pc.startswith("أقل") else "لا يتجاوز أثرها " if cv < 0.03 else "يغطي أثرها ") + pc
+                   + " من مساحة المملكة في ذروتها")
+        lim += (x.get("con") or [])[:2]
+        rows.append([kind, per, ar_date(x["peak"]), R2.n1(x.get("top") or 0), jl(regs) or "—", "؛ ".join(lim)])
+    top = max(wa, key=lambda x: (x.get("top") or 0, x.get("cover") or 0))
+    t = f"حتى آخر ما تبلغه خرائط الليلة ({ar_date(last)})" + (" وبعد الموجة الجارية" if C.get("cw") else "")
+    cnt = lambda n, one, two, few: (one + (" واحدة" if n == 1 else "") if n == 1 else two if n == 2
+                                    else f"{ar(n)} " + (few if n <= 10 else one))
+    t += (": " + cnt(len(fert), "موجة خصب", "موجتا خصب", "موجات خصب")) if fert else ": لا تظهر موجة خصب"
+    if sig:
+        t += "، و" + ("تظهر " if not fert else "") + cnt(len(sig), "إشارة أخدود", "إشارتا أخدود", "إشارات أخدود")
+    t += f". أقواها {'موجة' if not top.get('sign') else 'إشارة'} {ar_date(top['peak'])} بقوة {R2.n1(top.get('top') or 0)} من خمسة على مقياس الصورة الكبرى"
+    t += ("، وعليها يركز هذا القسم، والبقية في الجدول بحدود تأثيرها." if top is foc else "، والبقية في الجدول بحدود تأثيرها.")
+    return [{"h": "موجات الخصب وإشاراتها حتى نهاية مدى التوقع"}, {"p": t},
+            {"table": {"head": ["الموجة", "الفترة", "الذروة", "القوة (من خمسة، الصورة الكبرى)", "المناطق", "حدود تأثيرها"],
+                       "rows": rows}}]
+
+
 def s_wave(C):
     import engine as E
     import report5 as R5
@@ -365,15 +405,16 @@ def s_wave(C):
             if sg:
                 t += (f" وأقرب إشارة بعدها أخدود {sg['sign']} {ar_date(sg['start'])} على {jl(sg.get('regions') or [])}، "
                       "لا ترقى إلى موجة.")
-            return sec(HEAD[1], "wave", [{"p": t}])
+            return sec(HEAD[1], "wave", [{"p": t}] + _all_waves_block(C))
         return sec(HEAD[1], "wave", [{"p": "لا تظهر في توقع الليلة موجة خصب حقيقية على المملكة خلال الأيام الخمسة عشر "
                                           "القادمة: لا يجتمع أخدود فعّال مع تغذية رطوبية كافية في أي فترة، فلا يُصنع "
-                                          "توقع لموجة غير موجودة."}])
+                                          "توقع لموجة غير موجودة."}] + _all_waves_block(C))
     base = R5.s_wave(C)          # date, stages, class, drivers, the change sentence (report5 wording, tested)
     if cw:     # the run-to-run change belongs to the running wave, not to the next one
         base["blocks"] = [b for b in base["blocks"] if not (b.get("p") or "").startswith("التغير عن التشغيل السابق")]
         base["blocks"].insert(0, {"note": f"الموجة الجارية ({ar_date(cw['start'])} إلى {ar_date(cw['end'])}) في خلاصة "
-                                          "اليوم؛ وهذه أقرب موجة خصب بعدها."})
+                                          "اليوم؛ وهذه " + ("أقوى" if C.get("nw_near") not in (None, w) else "أقرب")
+                                          + " موجة خصب بعدها."})
     EW = E.wave(C["st"], w["start"], w["end"], C["day0"])
     C["ew"] = EW
     B = []
@@ -439,6 +480,11 @@ def s_wave(C):
                           "الرطوبة وآلية رفع في الساعة نفسها، فلا ترفعها طاقة الحمل أو الماء القابل للهطول وحدهما. وتُقرأ "
                           "كل منطقة كل ثلاث ساعات على ثالث أقوى قراءة، والموجة متوسط أنشط ربع مناطقها وأيامها. مقياس "
                           "تشغيلي لا احتمال، ويُضبط بسجل التحقق."})
+    near = C.get("nw_near")
+    if near is not None and near is not w:
+        B.insert(0, {"note": f"أقرب موجة خصب تبدأ {ar_date(near['start'])}، لكن الأقوى في مدى التوقع موجة "
+                             f"{ar_date(w['start'])}، فهي محور هذا القسم، وأقربها في جدول الموجات بحدود تأثيرها."})
+    B += _all_waves_block(C)
     return sec(HEAD[1], "wave", B)
 
 
@@ -836,6 +882,16 @@ def build(rep, st, out_dir=None):
         after = [x for x in C.get("wl") or [] if x["start"] > C["cw"]["end"]]
         C["nw"] = next((x for x in after if not x.get("sign")), None)
         C["nsign"] = next((x for x in after if x.get("sign")), None)
+    # every wave to the end of the range; the section's focus is the STRONGEST fertile wave, not only the nearest
+    # (Fahad 29 Nov 2026, 20:19); a placeholder for today's own spell («cur») stays as it was
+    C["wall"] = [x for x in C.get("wl") or [] if not x.get("cur") and x is not C["cw"]
+                 and (not C["cw"] or x["start"] > C["cw"]["end"])]
+    fert = [x for x in C["wall"] if not x.get("sign")]
+    C["nw_near"] = C.get("nw")
+    if fert and C.get("nw") is not None and not C["nw"].get("cur"):
+        best = max(fert, key=lambda x: (x.get("top") or 0, x.get("cover") or 0))
+        if (best.get("top") or 0) >= (C["nw"].get("top") or 0) + 0.3:
+            C["nw"] = best
     out = []
     def _on_running(f):
         """the maps and the decisive factors follow the running wave when there is one"""
