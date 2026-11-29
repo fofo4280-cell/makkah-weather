@@ -1320,7 +1320,8 @@ def main():
         status["report"] = prev
     print("Open-Meteo weight used:", round(om.used), flush=True)
     json.dump(status, open(os.path.join(out, "mjo.json"), "w"), ensure_ascii=False, separators=(",", ":"))
-    if status["report"] and ok:
+    if True:   # the verification log is written every night, even when the self-check kept yesterday's report
+        # (29 Nov 2026: the blocked 30 Nov report left verif.json without tonight's zone log zf/obsz)
         try:   # record tonight's judgement and fetch the observed rain of past days (verif.py)
             import verif
             import report4
@@ -1336,6 +1337,7 @@ def main():
             verif.save(out, vl)
         except Exception as e:  # noqa: BLE001
             print("verification log failed:", repr(e), flush=True)
+    if status["report"] and ok:
         rd = os.path.join(out, "reports")
         os.makedirs(rd, exist_ok=True)
         json.dump(status["report"], open(os.path.join(rd, t0.strftime("%Y%m%d") + ".json"), "w"), ensure_ascii=False)

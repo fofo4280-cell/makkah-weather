@@ -219,10 +219,16 @@ def wave_focus(C):
         mech = list(dict.fromkeys(z["mech"] for z in top))
         heavy = [z["name"] for z in called if z["inten"] == "غزير محليًا"]
         pk = max(called, key=lambda z: z["S"])
-        t = (f"{'تبدأ' if n == 0 else 'تتركز'} الموجة اليوم على {jl([z['name'] for z in top])}، "
-             f"وأقوى قلبها {pk['name']} نحو {timing.HOUR_W[pk['peak']]} ({R2.n1(pk['S'])} من ٥). "
+        # each zone named once in the paragraph (29 Nov 2026: the core zone was named in the start list, as the
+        # core and again as the heavy focus, and the auditor blocked the 30 Nov report for the repeated words)
+        others = [z["name"] for z in top if z["name"] != pk["name"]]
+        hv = [h for h in heavy if h != pk["name"]]
+        t = (f"{'تبدأ' if n == 0 else 'تتركز'} الموجة اليوم وأقوى قلبها على {pk['name']} نحو "
+             f"{timing.HOUR_W[pk['peak']]} ({R2.n1(pk['S'])} من ٥)" + (f"، ومعه {jl(others)}" if others else "") + ". "
              f"تجتمع المكونات على {ar(len(called))} من {ar(len(E.TR.ZONES))} منطقة تحليل، وآليتها {jl(mech[:2])}"
-             + (f"، وقد تبلغ الغزارة محليًا على {jl(heavy[:3])}" if heavy else "، وأغلبها زخات خفيفة إلى متوسطة") + ".")
+             + ((f"، وقد تبلغ الغزارة محليًا في قلبها" + (f" وعلى {jl(hv[:2])}" if hv else ""))
+                if pk["name"] in heavy else f"، وقد تبلغ الغزارة محليًا على {jl(hv[:3])}" if hv
+                else "، وأغلبها زخات خفيفة إلى متوسطة") + ".")
     else:
         t = "الموجة في مدتها، لكن المكونات لا تجتمع اليوم في ساعة واحدة على أي منطقة، فنشاطها اليوم ضعيف."
     B.append({"p": t.replace("تجتمع المكونات على", "يتزامن فيها الرفع والرطوبة على")})
