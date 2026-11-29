@@ -110,6 +110,57 @@ def summarise(a, regs):
     return out
 
 
+PDIR3 = "https://persiann.eng.uci.edu/CHRSdata/PDIRNow/PDIRNow3hourly/"
+# the Kingdom's window of the 0.04 deg grid (rows from 59.98 N, columns from 0.02 E)
+_J0, _J1 = int((60 - 33.5) / 0.04), int((60 - 15.5) / 0.04)
+_I0, _I1 = int(34.0 / 0.04), int(56.5 / 0.04)
+
+
+def pdir_3h(t):
+    """the 3-hour rain (mm) that starts at UTC time t on the Kingdom window, or None when the file is missing"""
+    n = f"pdirnow3h{t:%y%m%d%H}.bin.gz"
+    try:
+        raw = gzip.decompress(get(PDIR3 + n))
+    except Exception as e:  # noqa: BLE001
+        print("pdir3h", n, repr(e)[:100], flush=True)
+        return None
+    if len(raw) != 3000 * 9000 * 4:
+        print("pdir3h", n, "size", len(raw), flush=True)
+        return None
+    a = np.frombuffer(raw, dtype="<f4").reshape(3000, 9000)[_J0:_J1, _I0:_I1].astype(np.float32)
+    return np.where(a < 0, np.nan, a)
+
+
+def zones_day(d, zones=None):
+    """{zone: [[share x1000 >= 1 mm per frame], [max x10 per frame], day share x1000 >= 1 mm, day max x10]} of the
+    Makkah day d (frames of 3 hours from midnight Makkah = 21 UTC of the day before), troughreach.ZONES boxes;
+    None unless all 8 frames are there (verif.py zone log)"""
+    from datetime import datetime
+    import troughreach as TR
+    zones = zones or TR.ZONES
+    lat = 60 - 0.04 * (np.arange(_J0, _J1) + 0.5)
+    lon = 0.04 * (np.arange(_I0, _I1) + 0.5)
+    t0 = datetime(d.year, d.month, d.day) - timedelta(hours=3)
+    frames = []
+    for k in range(8):
+        a = pdir_3h(t0 + timedelta(hours=3 * k))
+        if a is None:
+            return None
+        frames.append(np.nan_to_num(a))
+    tot = sum(frames)
+    out = {}
+    for key, _n, a_, b_, c_, d_ in zones:
+        j = (lat >= a_) & (lat <= b_)
+        i = (lon >= c_) & (lon <= d_)
+        if not j.any() or not i.any():
+            continue
+        cut = lambda x: x[np.ix_(j, i)]
+        out[key] = [[int(round(1000 * float((cut(f) >= 1).mean()))) for f in frames],
+                    [int(round(10 * float(cut(f).max()))) for f in frames],
+                    int(round(1000 * float((cut(tot) >= 1).mean()))), int(round(10 * float(cut(tot).max())))]
+    return out
+
+
 def main():
     a, b, path = sys.argv[1:4]
     probe()
