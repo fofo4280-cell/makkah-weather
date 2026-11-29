@@ -120,7 +120,7 @@ def _mech(row_sys, places, ez):
     if m == "حمل حراري تضاريسي" and ("وقد تبلغ" in places):
         return m
     if m == "هطول طبقي":
-        return "هطول طبقي: رفع واسع لطبقة رطبة عند ٧٠٠ هكتوباسكال"
+        return "هطول طبقي: رفع واسع لطبقة رطبة عند ٧٠٠ هكتوباسكال (رطوبة الأوروبي)"
     if m == "خلايا بحرية":
         return "خلايا بحرية: التقاء الرياح ليلًا فوق بحر دافئ"
     if ez and ez.get("call") and ez["mech"] != m and ez["mech"] in ("تقارب سطحي", "رفع أخدودي"):
@@ -175,11 +175,110 @@ def _supports(C):
     return [E.CNAME[k] for k, v in sorted(avg.items(), key=lambda kv: -kv[1]) if v >= 0.35][:3]
 
 
+
+# ------------------------------------------------------------------ the wave of today (Fahad 29 Nov 2026, 07:25: «حالة
+# اليوم في التقرير المفترض جل تركيزها على بداية الموجة لكنك كتبت التقرير بأسلوبك المعتاد»): when the report's day is
+# the start of a wave or inside one, section 1 is built around it: where it starts, every 3 hours, how strong and how
+# wide, and how it moves on to Jeddah, Makkah, Al-Jumum and Khulais in the next days. «الأوروبي يتفوق في المطر الطبقي»:
+# the 700 hPa humidity of each hour is ECMWF's (the site's hourly maps), beside our ingredients reading.
+JM_W = "جدة ومكة والجموم وخليص"
+
+
+def wave_today(C):
+    w = C.get("nw")
+    d0 = C["day0"]
+    if not w or not (w["start"] <= d0 <= w["end"]):
+        return None
+    return w
+
+
+def _ec_hour(C, h):
+    K = C["st"].get("ksa") or {}
+    ds = C["day0"].isoformat()
+    if ds not in (K.get("days") or []) or not K.get("hrs"):
+        return "—"
+    x = next((x for x in K["hrs"][K["days"].index(ds)] if x.get("h") == h), None)
+    t = ((x or {}).get("t") or {}).get("krh7") or "—"
+    return t.replace("رطوبة عالية (٧٠٪ فأكثر) فوق ", "٧٠٪ فأكثر فوق ")
+
+
+def wave_focus(C):
+    import engine as E
+    import timing
+    w = wave_today(C)
+    if not w:
+        return []
+    d0 = C["day0"]
+    n = (d0 - w["start"]).days
+    called = [z for z in C.get("e0") or [] if z["call"]]
+    stage = ("اليوم بداية الموجة" if n == 0 else "اليوم ذروة الموجة" if d0 == w["peak"] else
+             "اليوم آخر أيام الموجة" if d0 == w["end"] else f"اليوم {('الثاني', 'الثالث', 'الرابع')[min(n, 3) - 1]} من الموجة")
+    B = [{"h": stage + f" ({ar_date(w['start'])} إلى {ar_date(w['end'])})"}]
+    if called:
+        top = called[:4]
+        mech = list(dict.fromkeys(z["mech"] for z in top))
+        heavy = [z["name"] for z in called if z["inten"] == "غزير محليًا"]
+        pk = max(called, key=lambda z: z["S"])
+        t = (f"{'تبدأ' if n == 0 else 'تتركز'} الموجة اليوم على {jl([z['name'] for z in top])}، "
+             f"وأقوى قلبها {pk['name']} نحو {timing.HOUR_W[pk['peak']]} ({R2.n1(pk['S'])} من ٥). "
+             f"تجتمع المكونات على {ar(len(called))} من {ar(len(E.TR.ZONES))} منطقة تحليل، وآليتها {jl(mech[:2])}"
+             + (f"، وقد تبلغ الغزارة محليًا على {jl(heavy[:3])}" if heavy else "، وأغلبها زخات خفيفة إلى متوسطة") + ".")
+    else:
+        t = "الموجة في مدتها، لكن المكونات لا تجتمع اليوم في ساعة واحدة على أي منطقة، فنشاطها اليوم ضعيف."
+    B.append({"p": t.replace("تجتمع المكونات على", "يتزامن فيها الرفع والرطوبة على")})
+    # every 3 hours: the zones whose ingredients meet in that frame (engine), and ECMWF's 700 hPa humidity
+    rows = []
+    for h in timing.HOURS:
+        act = sorted([(f[1], z["name"]) for z in C.get("e0") or [] for f in z.get("frames") or []
+                      if f[0] == h and f[2] >= 0.8 and f[1] >= 0.3], reverse=True)
+        rows.append([timing.HOUR_W[h], jl([nm for _s, nm in act[:4]]) + (" وغيرها" if len(act) > 4 else "") if act else "—",
+                     _ec_hour(C, h)])
+    B.append({"table": {"head": ["الساعة", "حيث يتزامن الرفع والرطوبة (قراءتنا)", "رطوبة ٧٠٠ هكتوباسكال (الأوروبي)"],
+                        "rows": rows}})
+    # how it moves on: Jeddah, Makkah, Al-Jumum and Khulais day by day, and where the activity goes
+    prog = []
+    d = d0
+    seen = {z["zone"] for z in called}
+    while d <= w["end"] + timedelta(days=1):
+        r = E.day_read(C["st"], d, d0) if d != d0 else C.get("e0") or []
+        if not r:
+            break
+        jm = next((z for z in r if z["zone"] == "jeddah_makkah"), None)
+        ss = next((z for z in r if z["zone"] == "sea_s"), None)
+        if jm and jm["call"]:
+            jt = (f"زخات {({'خفيف': 'خفيفة', 'متوسط': 'متوسطة'}.get(jm['inten'], 'غزيرة محليًا'))} {jm['call']}ة، "
+                  f"أشدها {timing.HOUR_W[jm['peak']]}")
+        elif ss and ss["call"]:
+            jt = f"خلايا بحرية {ss['call']}ة أمام الساحل {timing.HOUR_W[ss['peak']]}، وقد تدخل اليابسة"
+        else:
+            jt = "لا تتزامن المكونات" + (f" ({jl(jm['held'][:2])})" if jm and jm.get("held") else "")
+        new = [z["name"] for z in r if z["call"] in ("مرجح", "متوقع") and z["zone"] not in seen]
+        seen |= {z["zone"] for z in r if z["call"]}
+        prog.append([ar_date(d), jt, ("يتقدم إلى " + jl(new[:4])) if new else ("تبدأ على مناطقها المذكورة أعلاه" if d == d0 and n == 0 else "يبقى على مناطقه" if d <= w["end"] else "ينحسر")])
+        d += timedelta(days=1)
+    if prog:
+        B.append({"h": "تقدم الموجة نحو " + JM_W})
+        B.append({"table": {"head": ["اليوم", JM_W, "أين يتقدم النشاط"], "rows": prog}})
+    B.append({"note": "في المطر الطبقي (رفع واسع لطبقة رطبة دون حمل قوي) يُحكم بالرطوبة في الأوروبي لأنه أدق فيه من "
+                      "جي إف إس، أما الحمل والتصادم فمن جي إف إس كل ثلاث ساعات."})
+    return B
+
+
 def s_today(C):
     import report5 as R5
     rows = today_table(C)
     C["t6"] = rows
     B = [{"note": run_note(C)}]
+    try:
+        wf = wave_focus(C)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        print("report6: wave focus failed:", repr(e), flush=True)
+        wf = []
+    B += wf
+    if wf:
+        B.append({"h": "تفصيل المطر اليوم على المناطق"})
     land = [r for r in rows if "خلايا بحرية" not in r[4]]
     sea = [r for r in rows if "خلايا بحرية" in r[4]]
     if not rows:
@@ -200,7 +299,8 @@ def s_today(C):
     if sea:
         t.append(f"وليلًا {sea[0][3].replace('زخات رعدية', 'خلايا بحرية رعدية')} على {sea[0][1].split('، وقد')[0]}.")
     t.append(f"آلياته: {jl(mech[:3])}" + (f"؛ وأقوى ما يدعمه {jl(_supports(C))}." if _supports(C) else "."))
-    B.append({"p": " ".join(t)})
+    if not wf:      # on a wave day the wave paragraph above is the summary; the table follows it
+        B.append({"p": " ".join(t)})
     B.append({"table": {"head": ["المنطقة", "المدن والمحافظات والقرى", "التوقيت", "طبيعة الهطول وشدته", "آلية الهطول",
                                  "الثقة"], "rows": rows}})
     B.append({"note": "«متوقعة» أقوى من «مرجحة» وهذه أقوى من «محتملة»، بحسب تزامن المكونات وعدد ساعاته، وليست نسبًا "
