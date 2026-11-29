@@ -14,7 +14,6 @@ percentage of chance.
 """
 import json
 import os
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -66,22 +65,19 @@ def step(cycle, fh, procs=8):
     want = {(p, lv): n for n, p, lv in FIELDS}
     jobs = [x for x in idx if (x["param"], x.get("levelist", "")) in want and x.get("type") in ("pf", "cf")]
     out = {}
-    lock = threading.Lock()
 
-    def one(x):
-        raw = _get(_url(cycle, fh) + ".grib2", (x["_offset"], x["_offset"] + x["_length"] - 1))
-        g = pygrib.fromstring(raw)
-        a = np.asarray(g.values, dtype=np.float32)
-        lats = g.latlons()
-        if lats[0][0, 0] < lats[0][-1, 0]:
-            a = a[::-1]
-        if float(lats[1][0, 0]) >= 0:          # a 0..360 grid: move it to -180..180 first
-            a = np.roll(a, a.shape[1] // 2, axis=1)
-        m = int(x.get("number", 0))
-        with lock:
-            out.setdefault(m, {})[want[(x["param"], x.get("levelist", ""))]] = _cut(a)
+    def raw(x):       # bytes in threads; pygrib decoding is not thread-safe, so it runs on this thread below
+        return x, _get(_url(cycle, fh) + ".grib2", (x["_offset"], x["_offset"] + x["_length"] - 1))
     with ThreadPoolExecutor(procs) as ex:
-        list(ex.map(one, jobs))
+        for x, b in ex.map(raw, jobs):
+            g = pygrib.fromstring(b)
+            a = np.asarray(g.values, dtype=np.float32)
+            lats = g.latlons()
+            if lats[0][0, 0] < lats[0][-1, 0]:
+                a = a[::-1]
+            if float(lats[1][0, 0]) >= 0:          # a 0..360 grid: move it to -180..180 first
+                a = np.roll(a, a.shape[1] // 2, axis=1)
+            out.setdefault(int(x.get("number", 0)), {})[want[(x["param"], x.get("levelist", ""))]] = _cut(a)
     return {m: g for m, g in out.items() if len(g) == len(FIELDS)}
 
 
