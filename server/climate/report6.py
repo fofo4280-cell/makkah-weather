@@ -709,12 +709,41 @@ def s_change(C, full):
 
 
 # ------------------------------------------------------------------ 7. verification
+def obs_blocks(C, out_dir):
+    """the rain observed on the day that just ended: one picture, map and the five wettest places (obsday.py)"""
+    import obsday
+    d = C["day0"] - timedelta(days=1)
+    r = obsday.run(d, out_dir)
+    C["st"]["obsday"] = r
+    if not r:
+        return [{"h": f"المطر المرصود يوم {ar_date(d)}"},
+                {"p": "لم تنشر ملفات المطر المرصود بالأقمار الصناعية لهذا اليوم بعد، فتُضاف الخريطة في التحديث القادم."}]
+    from datetime import datetime as _dt
+    t1 = date.fromisoformat(r["window"][1][:10])
+    h1 = (int(r["window"][1][11:13]) + 3) % 24
+    till = "حتى منتصف الليل" if h1 == 0 else f"حتى الساعة {ar(h1 % 12 or 12)} {'صباحًا' if h1 < 12 else 'مساءً'}"
+    top = r["top"]
+    t = (f"المطر الذي نزل على المملكة يوم {ar_date(d)} من منتصف الليل {till} بتوقيت مكة، بتقدير الأقمار الصناعية "
+         f"(بيرسيان الآني، دقة أربعة كيلومترات)، وغطى ملم فأكثر {R2.cover_pct(r['cover'])} من مساحة المملكة.")
+    if top:
+        t += f" وأغزر المواقع {top[0]['name']} في {top[0]['region']}، وجدولها في الخريطة."
+    else:
+        t += " ولم يُرصد مطر يبلغ ملمًا في أي موضع."
+    return [{"h": f"المطر المرصود يوم {ar_date(d)}"}, {"img": r["img"], "v": _dt.utcnow().strftime("%Y%m%d%H%M%S"),
+            "alt": "المطر المرصود"}, {"note": t}]
+
+
 def s_verif(C, out_dir):
     import verif
     vl = verif.load(out_dir) if out_dir else {"fc": {}, "obs": {}}
     a, b, c, d_, days = verif.table(vl)
     n = a + b + c
     B = []
+    try:     # Fahad 29 Nov 2026: the observed rain of the day, at midnight with the report
+        if out_dir:
+            B += obs_blocks(C, out_dir)
+    except Exception as e:  # noqa: BLE001
+        print("observed rain map not written:", repr(e), flush=True)
     first = min(vl["fc"]) if vl.get("fc") else None
     t = ("يُحفظ حكم كل ليلة على المناطق الثلاث عشرة" + (f" منذ {ar_date(date.fromisoformat(first), weekday=False)}" if first else "")
          + "، ويُقارن بأمطار الأقمار الصناعية (بيرسيان الآني، بالأشعة تحت الحمراء، وهي تقلل من عواصف الجبال الصغيرة) بعد "
