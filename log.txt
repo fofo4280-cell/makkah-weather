@@ -1,0 +1,64 @@
+pdir3h pdirnow3h26112918.bin.gz <HTTPError 404: 'Not Found'>
+cmorph2 south of Madinah: max 2.0 mm, cells >= 1 mm 9/60
+cmorph2 Riyadh: max 0.4 mm, cells >= 1 mm 0/70
+cmorph2 42/42 half hours: rain pixels 74782 -> 25757
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_land.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_ocean.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_coastline.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_cultural/ne_50m_admin_0_boundary_lines_land.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+{
+ "img": "obsrain.png",
+ "window": [
+  "2026-11-28T21:00:00",
+  "2026-11-29T18:00:00"
+ ],
+ "frames": 7,
+ "top": [
+  {
+   "name": "جنوب غرب عرعر",
+   "region": "الجوف",
+   "mm": 28.2,
+   "lat": 30.46,
+   "lon": 40.660000000000004
+  },
+  {
+   "name": "شرق عرعر",
+   "region": "الحدود الشمالية",
+   "mm": 25.4,
+   "lat": 31.18,
+   "lon": 41.74
+  },
+  {
+   "name": "وادي خرساء",
+   "region": "تبوك",
+   "mm": 22.1,
+   "lat": 27.060000000000002,
+   "lon": 36.82000000000001
+  },
+  {
+   "name": "شرق حائل",
+   "region": "حائل",
+   "mm": 21.2,
+   "lat": 27.54,
+   "lon": 41.86000000000001
+  },
+  {
+   "name": "جنوب غرب العلا",
+   "region": "المدينة المنورة",
+   "mm": 20.3,
+   "lat": 26.18,
+   "lon": 37.660000000000004
+  }
+ ],
+ "cover": 0.14948554951176354,
+ "mw": {
+  "used": true,
+  "halfhours": 42,
+  "want": 42,
+  "removed": 0.656
+ }
+}
