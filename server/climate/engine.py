@@ -206,6 +206,7 @@ def zone_day(st, zk, d, day0, inp=None):
             "conf": conf, "mech": mech, "sup": sup, "O": round(O, 2),
             "comp": {k: round(base[k], 2) for k in ("D", "M", "I", "T", "K")} | {"O": round(O, 2)},
             "best": {k: best[k] for k in ("h", "D", "M", "I", "T", "K", "src", "w", "rh", "cape", "pw", "cv")},
+            "frames": [(f["h"], round(f["s"], 3), round(f["K"], 2)) for f in frames],
             "hours": hs, "start": hs[0] if hs else None, "peak": best["h"], "end": hs[-1] if hs else None,
             "held": holds_back(best)}
 

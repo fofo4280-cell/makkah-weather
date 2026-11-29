@@ -536,7 +536,7 @@ def _core(report, st, img, P):
                 break
     # the today table: rainy places only, each place once
     if secs:
-        tab = next((b["table"] for b in secs[0]["blocks"] if "table" in b), None)
+        tab = next((b["table"] for b in secs[0]["blocks"] if "table" in b and b["table"]["head"][0] == "المنطقة"), None)
         if tab:
             if len(tab["head"]) != P['ncol']:
                 err.append(f"today table: not {P['ncol']} columns")
@@ -638,7 +638,7 @@ def check6(report, st, img=None):
     no percentage next to a confidence or a probability word, the strength out of 5 explained by its components, the
     run cycle stated, the verification scores only from enough events"""
     import report6
-    err = _core(report, st, img, {"heads": HEAD6, "cap": lambda r: report6.MAX_WORDS, "ncol": 6, "sent": 6, "maps": 4})
+    err = _core(report, st, img, {"heads": HEAD6, "cap": lambda r: report6.MAX_WORDS, "ncol": 6, "sent": 10, "maps": 4})
     secs = report.get("sections") or []
     alltext = "\n".join(t for *_, t in _texts(report))
     if secs and not any("دورة التشغيل" in (b.get("note") or "") for b in secs[0].get("blocks") or []):
@@ -650,6 +650,21 @@ def check6(report, st, img=None):
         if "من ٥" in wt and "الوزن" not in " ".join(" ".join(b["table"]["head"]) for b in secs[1]["blocks"] if "table" in b) \
                 and not any("لا موجة" in (b.get("p") or "") or "خارج مدى القراءة" in wt for b in secs[1]["blocks"]):
             err.append("wave: a strength out of 5 without its components and weights")
+    # a wave running on the report's day: section 1 is built around it (Fahad 29 Nov 2026, 07:25)
+    try:
+        day0 = date.fromisoformat(report.get("day") or "")
+        wb = secs[1]["blocks"] if len(secs) > 1 else []
+        para = next((b["p"] for b in wb if (b.get("p") or "").startswith("الموعد: ")), "")
+        a_, b2 = _span(para.split("،")[0], day0) if para else (None, None)
+        if a_ and b2 and a_ <= day0 <= b2:
+            s1 = secs[0]["blocks"]
+            hs = [x.get("h") or "" for x in s1[:3]]
+            if not any(h.startswith("اليوم") and "الموجة" in h for h in hs):
+                err.append("today: the wave runs today but section 1 does not lead with it")
+            if not any("table" in x and x["table"]["head"][0] == "الساعة" for x in s1):
+                err.append("today: the wave runs today but its 3-hourly timeline is missing")
+    except Exception as e:  # noqa: BLE001
+        err.append(f"wave focus not checked: {e!r}")
     if len(secs) > 6:
         vt = " ".join(b.get("p") or "" for b in secs[6]["blocks"])
         import verif
