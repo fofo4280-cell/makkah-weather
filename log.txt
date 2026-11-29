@@ -1,0 +1,116 @@
+days [('2026-11-29', [0, 6, 12]), ('2026-11-30', [18, 24, 30, 36]), ('2026-12-01', [42, 48, 54, 60]), ('2026-12-02', [66, 72, 78, 84])]
+ICON 2026-11-29 ivt max 571 cape max 4163
+ICON 2026-11-30 ivt max 593 cape max 3471
+ICON 2026-12-01 ivt max 584 cape max 3170
+ICON 2026-12-02 ivt max 525 cape max 2496
+Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 3 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 4 of 500
+Retrying in 120 seconds
+Recovering from HTTP error [503 Service Unavailable], attempt 5 of 500
+Retrying in 120 seconds
+<multiple>:   0%|          | 0.00/126M [00:00<?, ?B/s]<multiple>:   0%|          | 425k/126M [00:00<01:25, 1.53MB/s]<multiple>:   1%|          | 815k/126M [00:00<02:45, 790kB/s] <multiple>:   1%|▏         | 1.64M/126M [00:01<02:18, 942kB/s]<multiple>:   2%|▏         | 2.06M/126M [00:02<02:35, 836kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:   2%|▏         | 2.06M/126M [00:20<02:35, 836kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500
+Retrying in 120 seconds
+<multiple>:   2%|▏         | 3.06M/126M [04:03<4:16:14, 8.37kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:   3%|▎         | 3.40M/126M [04:20<4:15:31, 8.37kB/s]<multiple>:   3%|▎         | 4.08M/126M [06:05<4:07:59, 8.58kB/s]<multiple>:   4%|▎         | 4.67M/126M [06:05<3:03:31, 11.5kB/s]<multiple>:   5%|▍         | 5.67M/126M [06:06<1:52:00, 18.8kB/s]<multiple>:   5%|▌         | 6.78M/126M [06:07<1:09:10, 30.1kB/s]<multiple>:   7%|▋         | 8.44M/126M [06:08<38:05, 53.9kB/s]  <multiple>:   7%|▋         | 9.23M/126M [06:09<29:27, 69.2kB/s]<multiple>:   8%|▊         | 9.66M/126M [06:10<25:29, 79.7kB/s]<multiple>:   8%|▊         | 10.1M/126M [06:11<21:14, 95.2kB/s]<multiple>:   8%|▊         | 10.7M/126M [06:11<16:38, 121kB/s] <multiple>:   9%|▉         | 11.2M/126M [06:12<12:50, 156kB/s]<multiple>:  10%|▉         | 12.2M/126M [06:13<08:10, 243kB/s]<multiple>:  10%|█         | 13.1M/126M [06:13<05:48, 339kB/s]<multiple>:  11%|█         | 13.7M/126M [06:14<05:01, 391kB/s]<multiple>:  12%|█▏        | 14.7M/126M [06:15<03:42, 524kB/s]<multiple>:  13%|█▎        | 16.4M/126M [06:16<02:21, 812kB/s]<multiple>:  13%|█▎        | 16.8M/126M [06:17<02:30, 760kB/s]<multiple>:  14%|█▎        | 17.2M/126M [06:17<02:39, 714kB/s]<multiple>:  14%|█▍        | 17.6M/126M [06:18<02:40, 705kB/s]<multiple>:  14%|█▍        | 18.0M/126M [06:19<02:46, 678kB/s]<multiple>:  15%|█▍        | 18.6M/126M [06:20<02:33, 734kB/s]<multiple>:  16%|█▌        | 19.6M/126M [06:20<02:04, 893kB/s]<multiple>:  18%|█▊        | 22.5M/126M [06:21<01:07, 1.61MB/s]<multiple>:  19%|█▉        | 23.8M/126M [06:22<01:07, 1.60MB/s]<multiple>:  19%|█▉        | 24.3M/126M [06:23<01:18, 1.36MB/s]<multiple>:  20%|█▉        | 24.7M/126M [06:24<01:30, 1.17MB/s]<multiple>:  20%|█▉        | 25.1M/126M [06:24<01:45, 999kB/s] <multiple>:  20%|██        | 25.6M/126M [06:25<02:02, 861kB/s]<multiple>:  21%|██        | 26.0M/126M [06:26<02:14, 777kB/s]<multiple>:  21%|██        | 26.5M/126M [06:27<02:15, 771kB/s]<multiple>:  22%|██▏       | 27.1M/126M [06:27<02:13, 773kB/s]<multiple>:  22%|██▏       | 28.1M/126M [06:28<01:50, 926kB/s]<multiple>:  23%|██▎       | 29.2M/126M [06:29<01:34, 1.07MB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  23%|██▎       | 29.3M/126M [06:40<01:34, 1.07MB/s]<multiple>:  24%|██▍       | 30.3M/126M [08:30<1:04:15, 26.0kB/s]<multiple>:  25%|██▌       | 31.5M/126M [08:31<41:37, 39.6kB/s]  <multiple>:  26%|██▌       | 32.2M/126M [08:32<31:25, 52.1kB/s]<multiple>:  26%|██▋       | 33.2M/126M [08:33<21:36, 74.9kB/s]<multiple>:  27%|██▋       | 33.8M/126M [08:33<17:07, 93.8kB/s]<multiple>:  27%|██▋       | 34.4M/126M [08:34<13:43, 116kB/s] <multiple>:  28%|██▊       | 35.0M/126M [08:35<10:48, 147kB/s]<multiple>:  29%|██▊       | 36.0M/126M [08:36<07:14, 217kB/s]<multiple>:  30%|███       | 38.2M/126M [08:37<03:32, 433kB/s]<multiple>:  31%|███▏      | 39.6M/126M [08:38<02:39, 566kB/s]<multiple>:  32%|███▏      | 40.1M/126M [08:39<02:32, 590kB/s]<multiple>:  32%|███▏      | 40.5M/126M [08:39<02:34, 578kB/s]<multiple>:  33%|███▎      | 41.2M/126M [08:40<02:19, 636kB/s]<multiple>:  33%|███▎      | 41.7M/126M [08:41<02:20, 626kB/s]<multiple>:  34%|███▍      | 42.7M/126M [08:42<01:51, 782kB/s]<multiple>:  35%|███▍      | 44.0M/126M [08:43<01:27, 984kB/s]<multiple>:  37%|███▋      | 46.3M/126M [08:44<00:58, 1.43MB/s]<multiple>:  38%|███▊      | 47.5M/126M [08:45<00:56, 1.46MB/s]<multiple>:  39%|███▊      | 48.5M/126M [08:46<00:59, 1.36MB/s]<multiple>:  39%|███▉      | 48.9M/126M [08:46<01:07, 1.20MB/s]<multiple>:  39%|███▉      | 49.7M/126M [08:47<01:10, 1.13MB/s]<multiple>:  40%|███▉      | 50.2M/126M [08:48<01:17, 1.02MB/s]<multiple>:  40%|████      | 50.8M/126M [08:49<01:22, 951kB/s] <multiple>:  41%|████      | 51.8M/126M [08:49<01:16, 1.01MB/s]<multiple>:  42%|████▏     | 52.4M/126M [08:50<01:17, 993kB/s] <multiple>:  42%|████▏     | 53.0M/126M [08:51<01:19, 965kB/s]<multiple>:  43%|████▎     | 54.0M/126M [08:52<01:15, 992kB/s]<multiple>:  44%|████▎     | 54.9M/126M [08:53<01:11, 1.04MB/s]<multiple>:  44%|████▍     | 55.5M/126M [08:53<01:15, 973kB/s] <multiple>:  44%|████▍     | 55.9M/126M [08:54<01:25, 861kB/s]<multiple>:  45%|████▍     | 56.3M/126M [08:55<01:33, 776kB/s]<multiple>:  45%|████▌     | 56.7M/126M [08:56<01:42, 706kB/s]<multiple>:  45%|████▌     | 57.1M/126M [08:56<01:46, 676kB/s]<multiple>:  46%|████▌     | 57.5M/126M [08:57<01:49, 656kB/s]<multiple>:  46%|████▋     | 58.5M/126M [08:58<01:23, 843kB/s]<multiple>:  47%|████▋     | 59.2M/126M [08:59<01:21, 857kB/s]<multiple>:  48%|████▊     | 60.2M/126M [09:00<01:09, 985kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  48%|████▊     | 60.8M/126M [09:20<01:09, 985kB/s]<multiple>:  49%|████▉     | 61.8M/126M [11:01<38:37, 29.0kB/s]<multiple>:  50%|█████     | 63.3M/126M [11:01<23:18, 46.9kB/s]<multiple>:  51%|█████     | 63.7M/126M [11:02<20:36, 52.7kB/s]<multiple>:  51%|█████     | 64.1M/126M [11:02<17:13, 62.6kB/s]<multiple>:  51%|█████▏    | 64.5M/126M [11:03<14:27, 74.1kB/s]<multiple>:  52%|█████▏    | 65.3M/126M [11:04<09:38, 110kB/s] <multiple>:  53%|█████▎    | 66.3M/126M [11:05<06:13, 167kB/s]<multiple>:  54%|█████▎    | 67.4M/126M [11:06<04:08, 246kB/s]<multiple>:  55%|█████▍    | 68.7M/126M [11:07<02:44, 363kB/s]<multiple>:  56%|█████▌    | 69.9M/126M [11:08<02:02, 479kB/s]<multiple>:  56%|█████▋    | 71.0M/126M [11:08<01:36, 598kB/s]<multiple>:  57%|█████▋    | 71.6M/126M [11:09<01:31, 624kB/s]<multiple>:  57%|█████▋    | 71.9M/126M [11:10<01:32, 610kB/s]<multiple>:  57%|█████▋    | 72.4M/126M [11:11<01:31, 616kB/s]<multiple>:  58%|█████▊    | 72.7M/126M [11:11<01:32, 599kB/s]<multiple>:  58%|█████▊    | 73.1M/126M [11:12<01:34, 586kB/s]<multiple>:  59%|█████▉    | 74.1M/126M [11:13<01:11, 754kB/s]<multiple>:  60%|█████▉    | 75.2M/126M [11:14<00:57, 922kB/s]<multiple>:  62%|██████▏   | 77.7M/126M [11:15<00:34, 1.47MB/s]<multiple>:  63%|██████▎   | 78.9M/126M [11:15<00:25, 1.94MB/s]Recovering from connection error [('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  63%|██████▎   | 78.9M/126M [11:30<00:25, 1.94MB/s]<multiple>:  63%|██████▎   | 79.3M/126M [13:16<27:50, 29.2kB/s]<multiple>:  63%|██████▎   | 79.8M/126M [13:16<23:44, 33.9kB/s]<multiple>:  64%|██████▎   | 80.1M/126M [13:17<19:53, 40.1kB/s]<multiple>:  64%|██████▍   | 80.5M/126M [13:18<16:16, 48.6kB/s]Recovering from HTTP error [503 Service Unavailable], attempt 1 of 500
+Retrying in 120 seconds
+<multiple>:  64%|██████▍   | 80.5M/126M [13:30<16:16, 48.6kB/s]<multiple>:  64%|██████▍   | 81.0M/126M [15:19<1:00:56, 12.9kB/s]<multiple>:  65%|██████▌   | 82.0M/126M [15:20<33:57, 22.6kB/s]  <multiple>:  66%|██████▌   | 83.1M/126M [15:21<19:33, 38.2kB/s]<multiple>:  67%|██████▋   | 84.3M/126M [15:21<12:09, 59.8kB/s]<multiple>:  69%|██████▉   | 86.7M/126M [15:22<05:30, 124kB/s] <multiple>:  69%|██████▉   | 87.1M/126M [15:23<04:56, 137kB/s]<multiple>:  70%|██████▉   | 87.6M/126M [15:24<04:21, 154kB/s]<multiple>:  70%|██████▉   | 88.0M/126M [15:25<03:44, 177kB/s]<multiple>:  70%|███████   | 88.4M/126M [15:25<03:12, 204kB/s]<multiple>:  71%|███████   | 88.8M/126M [15:26<02:44, 236kB/s]<multiple>:  71%|███████▏  | 89.8M/126M [15:27<01:45, 358kB/s]<multiple>:  72%|███████▏  | 90.9M/126M [15:28<01:14, 491kB/s]<multiple>:  73%|███████▎  | 92.3M/126M [15:29<00:50, 702kB/s]<multiple>:  74%|███████▍  | 93.3M/126M [15:30<00:41, 813kB/s]<multiple>:  75%|███████▌  | 94.4M/126M [15:31<00:36, 913kB/s]<multiple>:  75%|███████▌  | 95.0M/126M [15:31<00:36, 889kB/s]<multiple>:  76%|███████▌  | 95.4M/126M [15:32<00:38, 837kB/s]<multiple>:  76%|███████▌  | 95.8M/126M [15:33<00:39, 798kB/s]<multiple>:  76%|███████▋  | 96.2M/126M [15:33<00:41, 749kB/s]<multiple>:  77%|███████▋  | 96.6M/126M [15:34<00:43, 706kB/s]<multiple>:  78%|███████▊  | 97.6M/126M [15:35<00:34, 864kB/s]<multiple>:  78%|███████▊  | 98.7M/126M [15:36<00:29, 973kB/s]<multiple>:  80%|████████  | 101M/126M [15:37<00:17, 1.46MB/s]<multiple>:  82%|████████▏ | 103M/126M [15:37<00:11, 2.06MB/s]<multiple>:  82%|████████▏ | 103M/126M [15:38<00:14, 1.62MB/s]<multiple>:  82%|████████▏ | 104M/126M [15:39<00:17, 1.35MB/s]<multiple>:  83%|████████▎ | 104M/126M [15:39<00:20, 1.10MB/s]<multiple>:  83%|████████▎ | 104M/126M [15:40<00:24, 909kB/s] <multiple>:  84%|████████▍ | 105M/126M [15:41<00:21, 1.01MB/s]<multiple>:  85%|████████▍ | 107M/126M [15:42<00:16, 1.20MB/s]<multiple>:  86%|████████▌ | 108M/126M [15:43<00:15, 1.25MB/s]<multiple>:  87%|████████▋ | 110M/126M [15:44<00:09, 1.71MB/s]<multiple>:  88%|████████▊ | 111M/126M [15:44<00:11, 1.38MB/s]<multiple>:  88%|████████▊ | 111M/126M [15:45<00:13, 1.16MB/s]<multiple>:  89%|████████▊ | 111M/126M [15:46<00:14, 1.04MB/s]<multiple>:  89%|████████▉ | 112M/126M [15:47<00:14, 993kB/s] <multiple>:  90%|████████▉ | 113M/126M [15:48<00:12, 1.03MB/s]<multiple>:  91%|█████████ | 114M/126M [15:49<00:11, 1.05MB/s]<multiple>:  92%|█████████▏| 115M/126M [15:50<00:09, 1.15MB/s]<multiple>:  93%|█████████▎| 117M/126M [15:50<00:05, 1.75MB/s]<multiple>:  94%|█████████▎| 118M/126M [15:51<00:05, 1.58MB/s]<multiple>:  94%|█████████▍| 119M/126M [15:52<00:05, 1.43MB/s]<multiple>:  95%|█████████▌| 120M/126M [15:52<00:04, 1.32MB/s]<multiple>:  95%|█████████▌| 120M/126M [15:53<00:05, 1.11MB/s]<multiple>:  96%|█████████▌| 121M/126M [15:54<00:04, 1.15MB/s]<multiple>:  98%|█████████▊| 123M/126M [15:55<00:01, 1.62MB/s]<multiple>:  99%|█████████▊| 124M/126M [15:56<00:01, 1.52MB/s]<multiple>:  99%|█████████▉| 125M/126M [15:56<00:00, 1.32MB/s]<multiple>: 100%|█████████▉| 126M/126M [15:57<00:00, 1.35MB/s]                                                              By downloading data from the ECMWF open data dataset, you agree to the terms: Attribution 4.0 International (CC BY 4.0). Please attribute ECMWF when downloading this data.
+<multiple>:   0%|          | 0.00/11.0M [00:00<?, ?B/s]<multiple>:   2%|▏         | 279k/11.0M [00:00<00:04, 2.58MB/s]<multiple>:   5%|▌         | 582k/11.0M [00:00<00:10, 1.01MB/s]<multiple>:   8%|▊         | 863k/11.0M [00:01<00:16, 643kB/s] <multiple>:  11%|█         | 1.21M/11.0M [00:01<00:09, 1.03MB/s]<multiple>:  14%|█▎        | 1.49M/11.0M [00:01<00:13, 716kB/s] <multiple>:  17%|█▋        | 1.82M/11.0M [00:02<00:09, 987kB/s]<multiple>:  19%|█▉        | 2.09M/11.0M [00:02<00:13, 709kB/s]<multiple>:  22%|██▏       | 2.45M/11.0M [00:02<00:09, 987kB/s]<multiple>:  25%|██▍       | 2.72M/11.0M [00:03<00:11, 728kB/s]<multiple>:  28%|██▊       | 3.11M/11.0M [00:03<00:08, 1.02MB/s]<multiple>:  31%|███       | 3.38M/11.0M [00:04<00:10, 748kB/s] <multiple>:  35%|███▍      | 3.79M/11.0M [00:04<00:07, 1.05MB/s]<multiple>:  37%|███▋      | 4.06M/11.0M [00:05<00:09, 770kB/s] <multiple>:  41%|████      | 4.49M/11.0M [00:05<00:06, 1.09MB/s]<multiple>:  43%|████▎     | 4.77M/11.0M [00:05<00:08, 792kB/s] <multiple>:  48%|████▊     | 5.21M/11.0M [00:05<00:05, 1.13MB/s]<multiple>:  50%|█████     | 5.49M/11.0M [00:06<00:07, 813kB/s] <multiple>:  54%|█████▍    | 5.95M/11.0M [00:06<00:04, 1.16MB/s]<multiple>:  57%|█████▋    | 6.23M/11.0M [00:07<00:05, 829kB/s] <multiple>:  61%|██████    | 6.71M/11.0M [00:07<00:03, 1.19MB/s]<multiple>:  64%|██████▎   | 6.98M/11.0M [00:08<00:04, 851kB/s] <multiple>:  68%|██████▊   | 7.48M/11.0M [00:08<00:02, 1.22MB/s]<multiple>:  71%|███████   | 7.75M/11.0M [00:08<00:03, 872kB/s] <multiple>:  75%|███████▌  | 8.26M/11.0M [00:09<00:02, 1.25MB/s]<multiple>:  78%|███████▊  | 8.54M/11.0M [00:09<00:02, 885kB/s] <multiple>:  83%|████████▎ | 9.05M/11.0M [00:09<00:01, 1.27MB/s]<multiple>:  85%|████████▌ | 9.33M/11.0M [00:10<00:01, 893kB/s] <multiple>:  90%|████████▉ | 9.86M/11.0M [00:10<00:00, 1.30MB/s]<multiple>:  97%|█████████▋| 10.7M/11.0M [00:11<00:00, 1.21MB/s]<multiple>: 100%|██████████| 11.0M/11.0M [00:12<00:00, 921kB/s]                                                                ECMWF 2026-11-29 ivt max 592 cape max 5520
+ECMWF 2026-11-30 ivt max 591 cape max 4944
+ECMWF 2026-12-01 ivt max 569 cape max 4936
+ECMWF 2026-12-02 ivt max 512 cape max 4152
+/home/runner/work/makkah-weather/makkah-weather/code/server/climate/icon_cmp.py:270: UserWarning: This figure includes Axes that are not compatible with tight_layout, so results might be incorrect.
+  fig.tight_layout(rect=(0, 0.03, 1, 0.975))
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_land.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_ocean.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_coastline.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/.local/lib/python3.12/site-packages/cartopy/io/__init__.py:263: DownloadWarning: Downloading: https://naturalearth.s3.amazonaws.com/50m_cultural/ne_50m_admin_0_boundary_lines_land.zip
+  warnings.warn(f'Downloading: {url}', DownloadWarning)
+/home/runner/work/makkah-weather/makkah-weather/code/server/climate/icon_cmp.py:270: UserWarning: This figure includes Axes that are not compatible with tight_layout, so results might be incorrect.
+  fig.tight_layout(rect=(0, 0.03, 1, 0.975))
+{
+ "ICON": {
+  "2026-11-29": {
+   "ivt_max_hijaz": 443,
+   "ivt_max_arabia": 443,
+   "area_250_arabia_pct": 16.9,
+   "cape_max_hijaz": 4163,
+   "rain_max_hijaz_mm": 34.4,
+   "rain2_area_arabia_pct": 7.0
+  },
+  "2026-11-30": {
+   "ivt_max_hijaz": 447,
+   "ivt_max_arabia": 447,
+   "area_250_arabia_pct": 18.5,
+   "cape_max_hijaz": 3471,
+   "rain_max_hijaz_mm": 75.5,
+   "rain2_area_arabia_pct": 9.6
+  },
+  "2026-12-01": {
+   "ivt_max_hijaz": 580,
+   "ivt_max_arabia": 580,
+   "area_250_arabia_pct": 20.7,
+   "cape_max_hijaz": 3170,
+   "rain_max_hijaz_mm": 35.1,
+   "rain2_area_arabia_pct": 13.0
+  },
+  "2026-12-02": {
+   "ivt_max_hijaz": 517,
+   "ivt_max_arabia": 517,
+   "area_250_arabia_pct": 19.4,
+   "cape_max_hijaz": 2439,
+   "rain_max_hijaz_mm": 4.2,
+   "rain2_area_arabia_pct": 7.1
+  }
+ },
+ "ECMWF": {
+  "2026-11-29": {
+   "ivt_max_hijaz": 380,
+   "ivt_max_arabia": 380,
+   "area_250_arabia_pct": 19.2,
+   "cape_max_hijaz": 5520,
+   "rain_max_hijaz_mm": 30.9,
+   "rain2_area_arabia_pct": 8.7
+  },
+  "2026-11-30": {
+   "ivt_max_hijaz": 453,
+   "ivt_max_arabia": 453,
+   "area_250_arabia_pct": 17.9,
+   "cape_max_hijaz": 4944,
+   "rain_max_hijaz_mm": 89.4,
+   "rain2_area_arabia_pct": 13.7
+  },
+  "2026-12-01": {
+   "ivt_max_hijaz": 524,
+   "ivt_max_arabia": 524,
+   "area_250_arabia_pct": 23.2,
+   "cape_max_hijaz": 4936,
+   "rain_max_hijaz_mm": 54.6,
+   "rain2_area_arabia_pct": 16.6
+  },
+  "2026-12-02": {
+   "ivt_max_hijaz": 460,
+   "ivt_max_arabia": 512,
+   "area_250_arabia_pct": 16.4,
+   "cape_max_hijaz": 3832,
+   "rain_max_hijaz_mm": 12.7,
+   "rain2_area_arabia_pct": 9.0
+  }
+ }
+}
