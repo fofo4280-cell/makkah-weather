@@ -16,9 +16,13 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SEED_BOX = (10.0, 36.0, 30.0, 60.0)       # south, north, west, east: where the core is looked for and followed: the
-                                          # branch over the Red Sea and Arabia (Fahad, 29 Nov 2026, Dr. Khalid's track
-                                          # map), not the Arabian Sea core («لا يهمنا», 28 Nov 2026)
+SEED_BOX = (3.0, 24.0, 38.0, 75.0)        # south, north, west, east: where the core is looked for and followed (the
+                                          # river toward Arabia, not the Bay of Bengal one); the storm panel's core
+# the dated line on the river maps follows the branch over the Red Sea and Arabia (Fahad, 29 Nov 2026, Dr. Khalid's
+# "Atmospheric River Tracking" map; the Arabian Sea core «لا يهمنا», 28 Nov 2026): its own box and a lower edge, as
+# that branch is weaker than the ocean core
+ARABIA_BOX = (14.0, 36.0, 33.0, 56.0)
+ARABIA_MIN = 180.0
 STORM_BOX = (0.0, 36.0, 30.0, 80.0)       # south, north, west, east: the chance is shown only here, around the area
                                           # the fit was made and tested on (2-33 N, 34-75 E)
 # the Kingdom's towns on the storm map, soft and small (the main cities are already in river.PLACES)
@@ -138,22 +142,23 @@ def _km(la0, lo0, la, lo):
     return 6371.0 * np.arccos(np.clip(np.sin(r(la0)) * np.sin(r(la)) + np.cos(r(la0)) * np.cos(r(la)) * np.cos(r(lo - lo0)), -1, 1))
 
 
-def track(mags, lat, lon):
+def track(mags, lat, lon, box=None, cmin=None):
     """[(lat, lon, ivt) or None] per day: the centre of the river over the Arabian Sea and its approaches to Arabia
     (SEED_BOX): the transport-weighted centre of the part >= CORE_MIN (smoothed over ~1 degree), so it moves with the
     body of the river instead of jumping between separate maxima; ivt = the largest value there"""
     from scipy.ndimage import gaussian_filter, label
     LA, LO = np.meshgrid(lat, lon, indexing="ij")
-    s, n, w, e = SEED_BOX
+    s, n, w, e = box or SEED_BOX
+    cmin = CORE_MIN if cmin is None else cmin
     prev = None
-    box = (LA >= s) & (LA <= n) & (LO >= w) & (LO <= e)
+    inbox = (LA >= s) & (LA <= n) & (LO >= w) & (LO <= e)
     out = []
     for m in mags:
         if m is None:
             out.append(None)
             continue
         sm = gaussian_filter(m, 3)
-        wt = np.where(box, np.clip(sm - CORE_MIN, 0, None), 0.0)
+        wt = np.where(inbox, np.clip(sm - cmin, 0, None), 0.0)
         lab, nl = label(wt > 0)
         new = prev is None
         if nl == 0:

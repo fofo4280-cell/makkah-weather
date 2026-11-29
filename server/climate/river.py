@@ -331,6 +331,8 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
         rows.append(r)
         mags.append(m)
     cores = RS.track(mags, *grid) if grid is not None else [None] * DAYS
+    # the dated line on the maps: the branch over the Red Sea and Arabia (Fahad, 29 Nov 2026)
+    path = RS.track(mags, *grid, box=RS.ARABIA_BOX, cmin=RS.ARABIA_MIN) if grid is not None else [None] * DAYS
     for r, c in zip(rows, cores):
         r["core"] = None if c is None else [round(c[0], 2), round(c[1], 2), round(c[2])]
     # thunderstorm chance per UTC day (00-24 UTC = steps fh-12 .. fh+12), where the run reaches the day's end
@@ -363,7 +365,7 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
         if m is None:
             continue
         try:
-            draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(cores, days, k))
+            draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k))
             if probs[k] is not None:
                 RS.draw(os.path.join(out_fig, f"rst_{k:02d}.png"), probs[k], *grid, land, dser,
                         _dt(days[k].year, days[k].month, days[k].day, 15), mag=m, gate=gate)
