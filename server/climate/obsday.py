@@ -5,7 +5,7 @@
 
 Source: PERSIANN PDIR-Now 3-hourly (satellite, 0.04 deg; obs_rain.pdir_3h), from 21 UTC of the day before (midnight
 Makkah) through the last file published. No gauge network is reachable, so the "stations" are the five wettest
-satellite points of the Kingdom at least 40 km apart, named by the nearest known place (sa_geo.locate).
+satellite places of the Kingdom (3 x 3 pixel means) at least 75 km apart, named by the nearest known place (sa_geo.locate).
 One picture: the map with the five places marked and their table drawn inside it (data in English, places in Arabic).
 
     run(day, out_dir) -> {"img", "window": [start, end], "frames", "top": [{name, region, mm, lat, lon}], "cover"} or None
@@ -63,13 +63,15 @@ def run(day, out_dir):
         if mm < 1 or len(top) >= 5:
             break
         y, x = LA.ravel()[k], LO.ravel()[k]
-        if any(111.2 * np.hypot(y - p["lat"], (x - p["lon"]) * np.cos(np.radians(y))) < 40 for p in top):
+        if any(111.2 * np.hypot(y - p["lat"], (x - p["lon"]) * np.cos(np.radians(y))) < 75 for p in top):
             continue
         reg = regs[ri.ravel()[k]]
         try:
             nm = sa_geo.locate(y, x).get("short") or sa_geo.nearest_place(y, x)[0]
         except Exception:  # noqa: BLE001
             nm = sa_geo.nearest_place(y, x)[0]
+        if any(p["name"] == nm for p in top):
+            continue
         top.append({"name": nm, "region": reg["name"].removeprefix("منطقة "), "mm": round(mm, 1), "lat": float(y),
                     "lon": float(x)})
     os.makedirs(os.path.join(out_dir, "fig"), exist_ok=True)
