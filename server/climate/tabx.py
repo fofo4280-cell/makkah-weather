@@ -546,6 +546,11 @@ def run(st, out, cycle, day0, log=print, ec=True):
     try:
         import verif
         vl = verif.load(out)
+        verif.merge_seed(vl)              # the zone log is written only when the report passes its self-check
+        try:
+            verif.fill_obs_zones(vl, day0, n=2)
+        except Exception as e:  # noqa: BLE001
+            log("tabx: observed zones not fetched", repr(e)[:200], flush=True)
         step("yesterday", lambda p: draw_yesterday(vl, day0, p))
     except Exception as e:  # noqa: BLE001
         log("tabx: verification log not read", repr(e)[:200], flush=True)
