@@ -185,7 +185,7 @@ JM_W = "جدة ومكة والجموم وخليص"
 
 
 def wave_today(C):
-    w = C.get("nw")
+    w = C.get("cw")
     d0 = C["day0"]
     if not w or not (w["start"] <= d0 <= w["end"]):
         return None
@@ -329,7 +329,7 @@ def day_rows(C, w, EW):
             wr = C.get("wr", {}).get(d.isoformat()) or {}
             import refwave
             regs = [refwave.label(r) for r in wr.get("regions") or []][:4]
-            out.append([ar_date(d), sysw, jl(regs) if regs else "لا مناطق مؤكدة", "خارج القراءة الساعية" if not by else "—",
+            out.append([ar_date(d), sysw, jl(regs) if regs else "تُحدد حين تدخل مدى القراءة الساعية", "خارج القراءة الساعية" if not by else "—",
                         "من قراءة الصورة الكبرى"])
         d += timedelta(days=1)
     return out
@@ -355,11 +355,25 @@ def s_wave(C):
     import report5 as R5
     import report4 as R4
     w = C.get("nw")
+    cw = C.get("cw")
     if not w:
+        if cw:     # the wave of today is running (section 1); nothing fertile after it
+            t = (f"الموجة الجارية ({ar_date(cw['start'])} إلى {ar_date(cw['end'])}) مكانها خلاصة اليوم. وبعد نهايتها لا "
+                 "تظهر في توقع الليلة موجة خصب حقيقية حتى نهاية مدى التوقع: لا يجتمع أخدود فعّال مع تغذية رطوبية كافية، "
+                 "فلا يُصنع توقع لموجة غير موجودة.")
+            sg = C.get("nsign")
+            if sg:
+                t += (f" وأقرب إشارة بعدها أخدود {sg['sign']} {ar_date(sg['start'])} على {jl(sg.get('regions') or [])}، "
+                      "لا ترقى إلى موجة.")
+            return sec(HEAD[1], "wave", [{"p": t}])
         return sec(HEAD[1], "wave", [{"p": "لا تظهر في توقع الليلة موجة خصب حقيقية على المملكة خلال الأيام الخمسة عشر "
                                           "القادمة: لا يجتمع أخدود فعّال مع تغذية رطوبية كافية في أي فترة، فلا يُصنع "
                                           "توقع لموجة غير موجودة."}])
     base = R5.s_wave(C)          # date, stages, class, drivers, the change sentence (report5 wording, tested)
+    if cw:     # the run-to-run change belongs to the running wave, not to the next one
+        base["blocks"] = [b for b in base["blocks"] if not (b.get("p") or "").startswith("التغير عن التشغيل السابق")]
+        base["blocks"].insert(0, {"note": f"الموجة الجارية ({ar_date(cw['start'])} إلى {ar_date(cw['end'])}) في خلاصة "
+                                          "اليوم؛ وهذه أقرب موجة خصب بعدها."})
     EW = E.wave(C["st"], w["start"], w["end"], C["day0"])
     C["ew"] = EW
     B = []
@@ -407,7 +421,9 @@ def s_wave(C):
         S, gr = w["top"], R2.grade(w["top"]) if hasattr(R2, "grade") else ""
         core_t = "خارج مدى القراءة الساعية (ستة أيام)، يُقدّر من الصورة الكبرى"
         spread = f"{R2.cover_pct(w.get('cover') or 0)} من مساحة المملكة في يوم الذروة"
-    tab = [["القوة العامة", f"{R2.n1(S)} من ٥ (المكونات الخمسة الموزونة)"], ["تصنيف الشدة", gr],
+    s_lab = ("(المكونات الخمسة الموزونة)" if EW else
+             "بمقياس الصورة الكبرى (التذبذب والموجات المدارية والرطوبة والأخدود)، وتُحسب المكونات الخمسة حين تدخل الموجة مدى القراءة الساعية")
+    tab = [["القوة العامة", f"{R2.n1(S)} من ٥ {s_lab}"], ["تصنيف الشدة", gr],
            ["قوة القلب المطري", core_t], ["الانتشار المكاني", spread], ["الأوفر حظًا", jl(fav) or "—"],
            ["الغزير المحتمل", jl(heavy[:4]) if heavy else "لا تظهر بيئة داعمة للغزارة"]]
     if cf:
@@ -760,9 +776,32 @@ def build(rep, st, out_dir=None):
     except Exception:  # noqa: BLE001
         C["dom"] = ""
     C["_drv_list"] = None
+    # the running wave (Fahad 29 Nov 2026, 07:38: «خلاص اليوم بدأت موجتنا تتحول للخلاصة وتقرير اليوم. أقرب موجة خصب
+    # قادمة تبحث عن غير هذه الموجة»): a wave that has started goes to section 1; section 2 looks for the next one
+    w0 = C.get("nw")
+    C["cw"] = w0 if w0 and w0["start"] <= C["day0"] <= w0["end"] else None
+    if C["cw"]:
+        after = [x for x in C.get("wl") or [] if x["start"] > C["cw"]["end"]]
+        C["nw"] = next((x for x in after if not x.get("sign")), None)
+        C["nsign"] = next((x for x in after if x.get("sign")), None)
     out = []
-    plan = (s_today, s_wave, lambda c: s_syn(c, full), s_ind, lambda c: s_maps(c, out_dir),
-            lambda c: s_change(c, full), None)
+    def _on_running(f):
+        """the maps and the decisive factors follow the running wave when there is one"""
+        def g(c):
+            if not c.get("cw"):
+                return f(c)
+            keep, kj = c.get("nw"), c.pop("jm", None)
+            c["nw"] = c["cw"]
+            try:
+                return f(c)
+            finally:
+                c["nw"] = keep
+                if kj is not None:
+                    c["jm"] = kj
+        return g
+
+    plan = (s_today, s_wave, lambda c: s_syn(c, full), s_ind, _on_running(lambda c: s_maps(c, out_dir)),
+            _on_running(lambda c: s_change(c, full)), None)
     for k, f in enumerate(plan):
         if f is None:
             break
