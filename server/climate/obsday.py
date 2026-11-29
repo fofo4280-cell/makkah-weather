@@ -54,6 +54,9 @@ def run(day, out_dir):
     ksa = ri >= 0
     v = np.where(ksa, a, 0.0)
     cover = float((v >= 1).sum() / max(1, ksa.sum()))
+    # a place reading = the mean of its 3 x 3 pixels (about 12 km): one hot pixel is not a station
+    from scipy.ndimage import uniform_filter
+    v = np.where(ksa, uniform_filter(np.nan_to_num(a), size=3, mode="nearest"), 0.0)
     top, order = [], np.argsort(v.ravel())[::-1]
     for k in order[:200000]:
         mm = float(v.ravel()[k])
@@ -67,7 +70,8 @@ def run(day, out_dir):
             nm = sa_geo.locate(y, x).get("short") or sa_geo.nearest_place(y, x)[0]
         except Exception:  # noqa: BLE001
             nm = sa_geo.nearest_place(y, x)[0]
-        top.append({"name": nm, "region": reg["name"], "mm": round(mm, 1), "lat": float(y), "lon": float(x)})
+        top.append({"name": nm, "region": reg["name"].removeprefix("منطقة "), "mm": round(mm, 1), "lat": float(y),
+                    "lon": float(x)})
     os.makedirs(os.path.join(out_dir, "fig"), exist_ok=True)
     img = "obsrain.png"
     draw(os.path.join(out_dir, "fig", img), a, lat, lon, regs, top, t0, t1, cover)
@@ -107,14 +111,14 @@ def draw(path, a, lat, lon, regs, top, t0, t1, cover):
     # the table of the five wettest places, inside the map (bottom left, over the Arabian Sea side)
     if top:
         rows = [[str(k), F.en(p["name"]), F.en(p["region"]), f"{p['mm']:.1f}"] for k, p in enumerate(top, 1)]
-        tb = ax.table(cellText=rows, colLabels=["#", "Place", "Region", "mm"], loc="lower left",
-                      colWidths=[.05, .2, .17, .07], bbox=[0.012, 0.015, 0.49, 0.06 * (len(rows) + 1)], zorder=10)
+        tb = ax.table(cellText=rows, colLabels=["#", "Place", "Region", "mm"], loc="lower right",
+                      colWidths=[.04, .2, .15, .06], bbox=[0.56, 0.012, 0.43, 0.042 * (len(rows) + 1)], zorder=10)
         tb.auto_set_font_size(False)
         for (r_, c_), cell in tb.get_celld().items():
             cell.set_edgecolor("#c9cfd6"); cell.set_linewidth(.5)
             cell.set_facecolor("#1b2733" if r_ == 0 else (1, 1, 1, .92))
             t = cell.get_text()
-            t.set_fontsize(9.5)
+            t.set_fontsize(8.5)
             t.set_color("white" if r_ == 0 else "#1b2733")
             if r_ == 0:
                 t.set_fontweight("bold")
@@ -122,15 +126,15 @@ def draw(path, a, lat, lon, regs, top, t0, t1, cover):
                 t.set_fontfamily(fam)
     mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     m0, m1 = t0 + timedelta(hours=3), t1 + timedelta(hours=3)
-    when = (f"{m0:%a} {mo[m0.month - 1]} {m0.day}, {m0:%H}:00 to {mo[m1.month - 1]} {m1.day}, {m1:%H}:00 Makkah time"
-            .replace(", 00:00 to", ", 12 AM to"))
+    hh = lambda h: "12 AM" if h == 0 else "12 PM" if h == 12 else f"{h % 12} {'AM' if h < 12 else 'PM'}"
+    when = (f"{m0:%a} {mo[m0.month - 1]} {m0.day}, 12 AM to " +
+            ("midnight" if m1.hour == 0 else hh(m1.hour)) + " Makkah time")
     fig.text(0.03, 0.955, "Observed rain over the Kingdom (mm)", fontsize=15, fontweight="bold", color="#1b2733")
     fig.text(0.03, 0.925, f"{when} · satellite estimate (PERSIANN PDIR-Now, 4 km) · rain ≥1 mm on "
                           f"{100 * cover:.1f}% of the Kingdom", fontsize=9.5, color="#4a5562")
     cax = fig.add_axes([0.25, 0.06, 0.5, 0.016])
     cb = fig.colorbar(im, cax=cax, orientation="horizontal", ticks=LV[:-1])
     cb.ax.tick_params(labelsize=8.5)
-    cb.set_label("mm", fontsize=9)
     fig.text(0.5, 0.02, "Satellite rain is an estimate: it can miss small mountain storms and misjudge light rain.",
              ha="center", fontsize=8, color="#6b7480")
     fig.savefig(path, dpi=150)
