@@ -20,7 +20,7 @@ jobs:
         with:
           ref: saudi-wrf
           path: code
-      - run: pip install -q numpy scipy shapely netCDF4 pygrib pillow h5py
+      - run: pip install -q numpy scipy pillow netCDF4 pyshtools pygrib matplotlib cartopy arabic-reshaper python-bidi shapely
       - run: |
           mkdir -p out
           python3 code/server/climate/${{ inputs.script }} "$PWD/out" ${{ inputs.args }} 2>&1 | tee out/log.txt
