@@ -50,7 +50,7 @@ def _mark(fig):
             ax.set_axis_off()
             ax.patch.set_alpha(0)
             ax.set_label("_mark")
-        fig.text(0.5, 0.5, MARK, ha="center", va="center", fontsize=fs * 3.2, color="#ffffff", alpha=.09,
+        fig.text(0.5, 0.5, MARK, ha="center", va="center", fontsize=fs * 3.0, color="#ffffff", alpha=.06,
                  family=fam, fontweight="normal", rotation=18, zorder=1000)
     except Exception:  # noqa: BLE001
         pass
@@ -1150,7 +1150,7 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=2000):
                 zorder=5)
     ax.plot([39.83], [21.42], marker="o", markersize=3.5, color="#ffffff", markeredgecolor="#111111",
             markeredgewidth=0.8, transform=pc, zorder=5)
-    ax.text(40.35, 21.42, "Makkah", transform=pc, ha="left", va="center", fontsize=7, fontfamily=fam, fontweight="normal",
+    ax.text(40.35, 21.42, _rtl("مكة"), transform=pc, ha="left", va="center", fontsize=7, fontfamily=fam, fontweight="normal",
             color="#1b1f24", path_effects=[pe.withStroke(linewidth=1.2, foreground=(1, 1, 1, 0.6))], zorder=5)
     # the centres
     for kind, y, x, val in marks:
@@ -1219,18 +1219,22 @@ EN = {
     # units and marker names
     "مليون م²/ث": "10⁶ m²/s", "٪": "%", "متر": "m", "ملم في اليوم": "mm/day", "متر جيوديناميكي": "gpm",
     "×١٠⁻⁵ /ث": "×1e-5 /s", "جول/كجم": "J/kg", "م/ث": "m/s", "°م": "°C",
-    "الشمال: ضباء والوجه وتبوك": "North: Duba, Al-Wajh, Tabuk", "الوسط: أملج وينبع ورابغ": "Middle: Umluj, Yanbu, Rabigh",
-    "الجنوب: جدة ومكة والليث": "South: Jeddah, Makkah, Al-Lith", "النهر يبلغ الحجاز": "River reaches the Hijaz",
+    "النهر يبلغ الحجاز": "River reaches the Hijaz",
     "مركز التذبذب": "MJO centre", "الحدث الدافئ": "Warm event", "الحدث البارد": "Cold event",
 }
 MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 WEEK_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 EN_MISSING = set()
+# Fahad, 29 Nov 2026 (later): «أسماء المدن والدول في الخرائط لا خلها بالعربي»: the names of places stay Arabic; only
+# the map's data (titles, keys, units, dates, marks) are English
+PLACE_AR = {k for k in list(EN)[:list(EN).index("الأمريكي")]}
 
 
 def en(text):
     """the English of a name or label drawn on a picture; one not in EN is kept (and noted) so nothing is lost"""
     t = str(text)
+    if t in PLACE_AR:
+        return _rtl(t)
     if t in EN:
         return EN[t]
     if any("\u0600" <= c <= "\u06ff" for c in t):
