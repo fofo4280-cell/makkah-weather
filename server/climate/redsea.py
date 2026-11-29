@@ -167,6 +167,7 @@ def draw_inland(path, lat, lon, u, v, cape, m, hgt, conn, width_px=1700, thr=INL
     from matplotlib import patheffects as pe
     from matplotlib.colors import LightSource, LinearSegmentedColormap, to_rgba
     from scipy.ndimage import zoom, gaussian_filter
+    import figures as F
     fam = _font()
     W, E, S, N = IN_EXTENT
     j = (lat >= S - .5) & (lat <= N + .5)
@@ -202,16 +203,16 @@ def draw_inland(path, lat, lon, u, v, cape, m, hgt, conn, width_px=1700, thr=INL
     halo = [pe.withStroke(linewidth=2.2, foreground="#f2efe6")]
     for nm, y, x in IN_PLACES:
         ax.plot(x, y, "o", ms=2.6, color="#ffffff", mec="#1b1f24", mew=.6, zorder=6)
-        ax.text(x + .15, y, nm, ha="left", va="center", fontsize=7, color="#1b1f24", family=fam, path_effects=halo, zorder=6)
+        ax.text(x + .15, y, F.en(nm), ha="left", va="center", fontsize=7, color="#1b1f24", family=fam, path_effects=halo, zorder=6)
     lx, ly = [W + .5, W + 5.5], S + .6
     ax.imshow(np.linspace(0, 1, 200)[None, :], extent=[lx[0], lx[1], ly, ly + .3], cmap=cm, vmin=0, vmax=1, zorder=7,
               aspect="auto")
     for t in (150, 600, 1050, 1650, 2250, 3000, 3600):
-        ax.text(lx[0] + (lx[1] - lx[0]) * t / DR_MAX, ly - .1, str(t).translate(AR), ha="center", va="top", fontsize=7,
+        ax.text(lx[0] + (lx[1] - lx[0]) * t / DR_MAX, ly - .1, f"{t:,}", ha="center", va="top", fontsize=7,
                 color="#1b1f24", family=fam, zorder=7, path_effects=halo)
-    ax.text(lx[1] + .2, ly + .15, "طاقة الحمل (جول/كجم)", ha="left", va="center", fontsize=6.6, color="#1b1f24",
+    ax.text(lx[1] + .2, ly + .15, "CAPE (J/kg)", ha="left", va="center", fontsize=6.6, color="#1b1f24",
             family=fam, zorder=7, path_effects=halo)
-    ax.text(W + .5, S + 1.5, "الخط المتقطع: الطاقة (" + str(thr).translate(AR) + " فأكثر) المتصلة بالبحر الأحمر  •  الأسهم: الرياح القريبة من السطح",
+    ax.text(W + .5, S + 1.5, f"Dashed: CAPE ≥ {thr:,} J/kg connected to the Red Sea  •  arrows: near-surface wind",
             ha="left", va="center", fontsize=6.4, color="#1b1f24", family=fam, zorder=7, path_effects=halo)
     ax.set_xlim(W, E)
     ax.set_ylim(S, N)
@@ -326,6 +327,7 @@ def draw(path, lat, lon, u, v, cape, m, hgt, z, width_px=1600, cmax=CAPE_MAX, ca
     from matplotlib import patheffects as pe
     from matplotlib.colors import LightSource, LinearSegmentedColormap, to_rgba
     from scipy.ndimage import zoom, gaussian_filter
+    import figures as F
     fam = _font()
     W, E, S, N = EXTENT
     j = (lat >= S - .5) & (lat <= N + .5)
@@ -366,21 +368,21 @@ def draw(path, lat, lon, u, v, cape, m, hgt, z, width_px=1600, cmax=CAPE_MAX, ca
         x0, x1 = xs.min() - .2, xs.max() + .2
         ax.plot([x0, x1], [z, z], color="#fff6d8", lw=1.6, ls=(0, (4, 3)), zorder=5,
                 path_effects=[pe.withStroke(linewidth=3, foreground="#3a1606")])
-        ax.text((x0 + x1) / 2, z + .12, "التقاء الجنوبية بالشمالية", ha="center", va="bottom", fontsize=7.5,
+        ax.text((x0 + x1) / 2, z + .12, "Southerly meets northerly", ha="center", va="bottom", fontsize=7.5,
                 color="#fff6d8", family=fam, path_effects=[pe.withStroke(linewidth=2.5, foreground=BG)], zorder=6)
     for nm, y, x in PLACES:
         ax.plot(x, y, "o", ms=2.6, color="#ffffff", mec=BG, mew=.6, zorder=6)
-        ax.text(x + .12, y, nm, ha="left", va="center", fontsize=7, color="#cfd6de", family=fam, path_effects=halo,
+        ax.text(x + .12, y, F.en(nm), ha="left", va="center", fontsize=7, color="#cfd6de", family=fam, path_effects=halo,
                 zorder=6)
     lx, ly = [W + .4, W + 4.4], S + .55
     ax.imshow(np.linspace(0, 1, 200)[None, :], extent=[lx[0], lx[1], ly, ly + .28], cmap=cm, vmin=0, vmax=1,
               zorder=7, aspect="auto")
     for t in range(0, cmax + 1, 1000):
-        ax.text(lx[0] + (lx[1] - lx[0]) * t / cmax, ly - .08, str(t).translate(AR), ha="center", va="top",
+        ax.text(lx[0] + (lx[1] - lx[0]) * t / cmax, ly - .08, f"{t:,}", ha="center", va="top",
                 fontsize=7, color="#dfe5ea", family=fam, zorder=7, path_effects=halo)
-    ax.text(lx[1] + .15, ly + .14, "طاقة عدم الاستقرار (جول/كجم)", ha="left", va="center", fontsize=6.5,
+    ax.text(lx[1] + .15, ly + .14, "Instability, CAPE (J/kg)", ha="left", va="center", fontsize=6.5,
             color="#b9c3cd", family=fam, zorder=7, path_effects=halo)
-    ax.text(W + .4, S + 1.3, "الأسهم: الرياح القريبة من السطح  •  ذهبي = جنوبية صاعدة مع البحر  •  أزرق = شمالية",
+    ax.text(W + .4, S + 1.3, "Arrows: near-surface wind  •  gold = southerly up the sea  •  blue = northerly",
             ha="left", va="center", fontsize=6.3, color="#b9c3cd", family=fam, zorder=7, path_effects=halo)
     ax.set_xlim(W, E)
     ax.set_ylim(S, N)

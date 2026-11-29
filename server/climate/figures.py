@@ -11,7 +11,20 @@ GEO = {}
 
 # the site's mark on every picture (Fahad, 28 Nov 2026: «أضف لجميع الخرائط علامة تحفظ الحقوق لموقعي، لأني وجدت خرائطي
 # منتشرة في بعض القروبات»): the credit in a corner and a faint name across the middle, so a crop keeps one of them
-MARK = "© Fahad AlEissa"
+MARK = "Fahad AlEissa"
+# softer (Fahad, 29 Nov 2026: «اجعل اسمي مكتوب بشكل انعم وحط شعاري بجانب اسمي»): the name in IBM Plex Sans (regular,
+# no hard outline, a faint shadow) with the round «fh» badge beside it
+_LOGO = []
+
+
+def _logo():
+    if not _LOGO:
+        try:
+            import matplotlib.image as mi
+            _LOGO.append(mi.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "logo.png")))
+        except Exception:  # noqa: BLE001
+            _LOGO.append(None)
+    return _LOGO[0]
 
 
 def _mark(fig):
@@ -20,14 +33,25 @@ def _mark(fig):
     fig._marked = True
     try:
         import matplotlib.patheffects as pe_
-        w_in = fig.get_size_inches()[0]
-        fs = max(6.0, w_in * 72 * 0.011)
-        fig.text(0.992, 0.008, MARK, ha="right", va="bottom", fontsize=fs, color="#ffffff", alpha=.85,
-                 family="DejaVu Sans", zorder=1000,
-                 path_effects=[pe_.withStroke(linewidth=1.6, foreground=(0, 0, 0, .55))])
-        fig.text(0.5, 0.5, "Fahad AlEissa", ha="center", va="center", fontsize=fs * 3.2, color="#ffffff", alpha=.10,
-                 family="DejaVu Sans", fontweight="bold", rotation=18, zorder=1000,
-                 path_effects=[pe_.withStroke(linewidth=1.0, foreground=(0, 0, 0, .10))])
+        fam = _ar_font()
+        w_in, h_in = fig.get_size_inches()
+        fs = max(6.0, w_in * 72 * 0.0105)
+        side = fs * 1.75 / 72                          # the badge, in inches
+        pad = 0.006 * w_in
+        logo = _logo()
+        x_txt = 1 - (pad + side + 0.55 * fs / 72) / w_in if logo is not None else 1 - pad / w_in
+        # a soft dark pill behind the name, so it reads the same on light and dark maps
+        fig.text(x_txt, (pad + side / 2) / h_in, MARK, ha="right", va="center", fontsize=fs, color="#ffffff",
+                 alpha=.95, family=fam, fontweight="normal", zorder=1000,
+                 bbox=dict(boxstyle="round,pad=0.32,rounding_size=0.8", fc=(0.06, 0.08, 0.11, 0.62), ec="none"))
+        if logo is not None:
+            ax = fig.add_axes([1 - (pad + side) / w_in, pad / h_in, side / w_in, side / h_in], zorder=1000)
+            ax.imshow(logo, interpolation="lanczos")
+            ax.set_axis_off()
+            ax.patch.set_alpha(0)
+            ax.set_label("_mark")
+        fig.text(0.5, 0.5, MARK, ha="center", va="center", fontsize=fs * 3.2, color="#ffffff", alpha=.09,
+                 family=fam, fontweight="normal", rotation=18, zorder=1000)
     except Exception:  # noqa: BLE001
         pass
 
@@ -81,13 +105,13 @@ _geo_hook()
 SCALES = {
     "wc": {"vmin": -12, "vmax": 12, "cols": [(0, "#0c1238"), (.13, "#1a3f99"), (.27, "#3f7fc2"), (.4, "#9cc1df"), (.5, "#eef0f1"),
                                              (.6, "#e8c1b4"), (.73, "#cf765e"), (.87, "#a3202a"), (1, "#3a0612")],
-           "label": "مؤشر الحدث الدافئ والبارد", "unit": "مليون م²/ث", "ticks": [-12, -8, -4, 0, 4, 8, 12]},
+           "label": "Warm / cold event index", "unit": "10⁶ m²/s", "ticks": [-12, -8, -4, 0, 4, 8, 12]},
     "wcd": {"vmin": -6, "vmax": 6, "cols": [(0, "#203f74"), (.2, "#5f8fca"), (.4, "#c9daec"), (.5, "#f6f2ea"), (.62, "#f7dca6"),
                                             (.76, "#ef9a48"), (.9, "#c2441d"), (1, "#5a0c10")],
-            "label": "تغير المؤشر خلال ٢٤ ساعة", "unit": "مليون م²/ث", "ticks": [-6, -4, -2, 0, 2, 4, 6]},
+            "label": "24-hour change of the index", "unit": "10⁶ m²/s", "ticks": [-6, -4, -2, 0, 2, 4, 6]},
     "pw": {"vmin": 0, "vmax": 300, "cols": [(0, "#8c5a2b"), (.17, "#d9b98a"), (.333, "#f4efe6"), (.42, "#bfe6b6"), (.5, "#5cc28a"),
                                             (.6, "#2a9fb5"), (.72, "#2a63d0"), (.85, "#5b2fa8"), (1, "#2b0f55")],
-           "label": "الماء القابل للهطول نسبة إلى المعدل", "unit": "٪", "ticks": [0, 50, 100, 150, 200, 250, 300]},
+           "label": "Precipitable water, % of normal", "unit": "%", "ticks": [0, 50, 100, 150, 200, 250, 300]},
 }
 
 
@@ -113,7 +137,7 @@ def draw_cities(ax, transform, fontsize=6.0, wide=False):
                 transform=transform, zorder=7)
         dx, dy, ha, va = {"n": (0, gap, "center", "bottom"), "s": (0, -gap, "center", "top"),
                           "e": (gap, 0, "left", "center"), "w": (-gap, 0, "right", "center")}[where]
-        ax.text(lo + dx, la + dy, _ar(name), transform=transform, ha=ha, va=va, fontsize=fontsize,
+        ax.text(lo + dx, la + dy, en(name), transform=transform, ha=ha, va=va, fontsize=fontsize,
                 color="#1b1b1b", path_effects=halo, zorder=7)
 
 
@@ -248,8 +272,8 @@ def draw(path, field, lat, lon, kind, extent, stream=None, width_px=1600):
     except Exception:
         fam_ = None
     kw_ = {"fontfamily": fam_} if fam_ else {}
-    ax.set_xticklabels([ar_lon(x) for x in xt], fontsize=7, color="#555555", **kw_)
-    ax.set_yticklabels([ar_lat(y) for y in yt], fontsize=7, color="#555555", **kw_)
+    ax.set_xticklabels([lon_label(x) for x in xt], fontsize=7, color="#555555", **kw_)
+    ax.set_yticklabels([lat_label(y) for y in yt], fontsize=7, color="#555555", **kw_)
     ax.tick_params(length=2.5, color="#999999")
     for y in yt:
         ax.plot([w, e], [y, y], color="#000000", alpha=0.08 if y else 0.25, linewidth=0.5, **tr)
@@ -267,7 +291,7 @@ def draw(path, field, lat, lon, kind, extent, stream=None, width_px=1600):
 
 SCALES["wave"] = {"vmin": -60, "vmax": 60, "cols": [(0, "#0f3f7a"), (.18, "#2f78c4"), (.36, "#9ec6e8"), (.5, "#f4f2ec"),
                                                    (.64, "#f2b9ab"), (.82, "#d9533b"), (1, "#7a0f12")],
-                  "label": "موجات الطبقة الوسطى (٥٠٠ هكتوباسكال)", "unit": "متر جيوديناميكي", "ticks": [-60, -40, -20, 0, 20, 40, 60]}
+                  "label": "Mid-level waves (500 hPa)", "unit": "gpm", "ticks": [-60, -40, -20, 0, 20, 40, 60]}
 
 
 def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1500):
@@ -340,8 +364,8 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1500):
     except Exception:
         fam_ = None
     kw_ = {"fontfamily": fam_} if fam_ else {}
-    ax.set_xticklabels([ar_lon(x) for x in xt], fontsize=7, color="#555555", **kw_)
-    ax.set_yticklabels([ar_lat(y) for y in yt], fontsize=7, color="#555555", **kw_)
+    ax.set_xticklabels([lon_label(x) for x in xt], fontsize=7, color="#555555", **kw_)
+    ax.set_yticklabels([lat_label(y) for y in yt], fontsize=7, color="#555555", **kw_)
     ax.tick_params(length=2.5, color="#999999")
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     fig.savefig(path, dpi=200, facecolor=fig.get_facecolor())
@@ -356,7 +380,7 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1500):
 
 SCALES["conv"] = {"vmin": 0, "vmax": 6, "cols": [(0, "#f6f3ec"), (.15, "#f6f3ec"), (.3, "#f9d77e"), (.5, "#f39a2b"), (.7, "#e04e1f"),
                                                 (.85, "#b4162a"), (1, "#5c0a2a")],
-                  "label": "التقاء الرياح عند ٩٢٥ هكتوباسكال", "unit": "×١٠⁻⁵ /ث", "ticks": [0, 1, 2, 3, 4, 5, 6]}
+                  "label": "Wind convergence at 925 hPa", "unit": "×1e-5 /s", "ticks": [0, 1, 2, 3, 4, 5, 6]}
 
 
 def draw_conv(path, conv, the, u, v, ground, lat, lon, extent, width_px=1300):
@@ -407,8 +431,8 @@ def draw_conv(path, conv, the, u, v, ground, lat, lon, extent, width_px=1300):
     except Exception:
         fam_ = None
     kw_ = {"fontfamily": fam_} if fam_ else {}
-    ax.set_xticklabels([ar_lon(x) for x in xt], fontsize=7, color="#555555", **kw_)
-    ax.set_yticklabels([ar_lat(y) for y in yt], fontsize=7, color="#555555", **kw_)
+    ax.set_xticklabels([lon_label(x) for x in xt], fontsize=7, color="#555555", **kw_)
+    ax.set_yticklabels([lat_label(y) for y in yt], fontsize=7, color="#555555", **kw_)
     ax.tick_params(length=2.5, color="#999999")
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     fig.savefig(path, dpi=200, facecolor=fig.get_facecolor())
@@ -568,11 +592,11 @@ def mjo_scales(zmax, rmax):
     r = nice(rmax, [1, 2, 3, 4, 5, 6, 8, 10, 15])
     SCALES["mjoz"] = {"vmin": -z, "vmax": z, "cols": [(0, "#000a5c"), (.15, "#0a1fd1"), (.35, "#7f8ff0"), (.5, "#f6f6f6"),
                                                       (.65, "#f58a8a"), (.85, "#e00f0f"), (1, "#5c0000")],
-                      "label": "مكوّن التذبذب عند ٨٠٠ هكتوباسكال (الأزرق داعم للحمل)", "unit": "متر",
+                      "label": "MJO component at 800 hPa (blue favours convection)", "unit": "m",
                       "ticks": [round(v, 1) for v in np.linspace(-z, z, 5)]}
     SCALES["mjop"] = {"vmin": -r, "vmax": r, "cols": [(0, "#3d2508"), (.2, "#8a5a1e"), (.4, "#d8b07a"), (.5, "#f4f2ea"),
                                                       (.6, "#9bd18a"), (.8, "#2e8b3c"), (1, "#08451a")],
-                      "label": "الأمطار المرتبطة بالتذبذب", "unit": "ملم في اليوم",
+                      "label": "MJO-related rain", "unit": "mm/day",
                       "ticks": [round(v, 1) for v in np.linspace(-r, r, 5)]}
 
 
@@ -584,10 +608,10 @@ MARKS = {"core": "#d9775a", "warm": "#a3202a", "cold": "#2b4a7f"}
 _RDBU = [(0, "#08306b"), (.12, "#1f5fa8"), (.27, "#5e9fd0"), (.42, "#c8dff0"), (.5, "#f7f7f7"), (.58, "#f6d2c0"),
          (.73, "#e0795a"), (.88, "#b3202a"), (1, "#5c0010")]
 SCALES["kel"] = {"vmin": -6, "vmax": 6, "cols": _RDBU, "step": 1.5,
-                 "label": "موجات كلفن (الأزرق داعم للحمل)", "unit": "مليون م²/ث",
+                 "label": "Kelvin waves (blue favours convection)", "unit": "10⁶ m²/s",
                  "ticks": [-6, -4, -2, 0, 2, 4, 6]}
 SCALES["ros"] = {"vmin": -4, "vmax": 4, "cols": _RDBU, "step": 1.0,
-                 "label": "عائلة روسبي (الأزرق داعم للحمل)", "unit": "مليون م²/ث",
+                 "label": "Rossby family (blue favours convection)", "unit": "10⁶ m²/s",
                  "ticks": [-4, -3, -2, -1, 0, 1, 2, 3, 4]}
 
 
@@ -732,7 +756,7 @@ def draw_belt_stack(path, panels, marks=None, title="", stamp="", width_px=3000)
     fig = plt.figure(figsize=(fig_w, fig_h), dpi=200)
     fig.patch.set_facecolor("#f7f5f0")
     if title:
-        fig.text(lm, 1 - 0.10 / fig_h, _ar(title), ha="left", va="top", fontsize=11, fontweight="bold", color="#111111")
+        fig.text(lm, 1 - 0.10 / fig_h, en(title), ha="left", va="top", fontsize=11, fontweight="bold", color="#111111")
     if stamp:
         fig.text(1 - rm, 1 - 0.12 / fig_h, stamp, ha="right", va="top", fontsize=7.5, color="#555555", style="italic")
     # the key of the marker lines
@@ -744,14 +768,14 @@ def draw_belt_stack(path, panels, marks=None, title="", stamp="", width_px=3000)
         y = 1 - 0.43 / fig_h
         fig.lines.append(matplotlib.lines.Line2D([x0, x0 + 0.018], [y, y], color=MARKS[name], linewidth=2.2,
                                                  transform=fig.transFigure))
-        t = fig.text(x0 + 0.024, y, f"{lon_label(float(x) % 360)}  " + _ar(MARK_NAMES[name]), ha="left", va="center",
+        t = fig.text(x0 + 0.024, y, f"{lon_label(float(x) % 360)}  " + en(MARK_NAMES[name]), ha="left", va="center",
                      fontsize=7.5, fontweight="bold", color="#222222")
         x0 += 0.20
     y_top = 1 - head / fig_h
     for k, pn in enumerate(panels):
         y_map = y_top - (gap_t + map_h) / fig_h
         ax = fig.add_axes([lm, y_map, 1 - lm - rm, map_h / fig_h], projection=ccrs.PlateCarree(central_longitude=180))
-        fig.text(lm, y_top - 0.04 / fig_h, _ar(pn.get("title", "")), ha="left", va="top", fontsize=9, fontweight="bold",
+        fig.text(lm, y_top - 0.04 / fig_h, en(pn.get("title", "")), ha="left", va="top", fontsize=9, fontweight="bold",
                  color="#111111")
         if pn.get("sub"):
             fig.text(1 - rm, y_top - 0.07 / fig_h, pn["sub"], ha="right", va="top", fontsize=6.5, color="#666666",
@@ -765,7 +789,7 @@ def draw_belt_stack(path, panels, marks=None, title="", stamp="", width_px=3000)
         cb.outline.set_edgecolor("#999999")
         cb.outline.set_linewidth(0.4)
         if sc.get("unit"):
-            cb.set_label(_ar(sc["unit"]), fontsize=6, color="#444444")
+            cb.set_label(en(sc["unit"]), fontsize=6, color="#444444")
         y_top = y_map - gap_b / fig_h
     _save_png(fig, path)
 
@@ -786,10 +810,10 @@ def _rdbu_stops(n=11):
 
 
 SCALES["twr"] = {"vmin": -3.5, "vmax": 3.5, "cols": _rdbu_stops(), "step": 0.5,
-                 "label": "عائلة روسبي (الأزرق داعم للحمل)", "unit": "مليون م²/ث",
+                 "label": "Rossby family (blue favours convection)", "unit": "10⁶ m²/s",
                  "ticks": [-3, -2, -1, 0, 1, 2, 3]}
 SCALES["twk"] = {"vmin": -6.5, "vmax": 6.5, "cols": _rdbu_stops(), "step": 1.0,
-                 "label": "موجات كلفن (الأزرق داعم للحمل)", "unit": "مليون م²/ث",
+                 "label": "Kelvin waves (blue favours convection)", "unit": "10⁶ m²/s",
                  "ticks": [-6, -4, -2, 0, 2, 4, 6]}
 WAVE_BOX = (0, 360, -35, 35)
 
@@ -865,7 +889,7 @@ def draw_wave(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400):
         except Exception:
             pass
         lab = ax.clabel(cs, levels=lv[1::2] if sign > 0 else lv[-2::-2], inline=True, inline_spacing=2, fontsize=6.2,
-                        fmt=lambda x: dig(x).replace(".", "٫").translate(AR_DIG))
+                        fmt=lambda x: dig(x).replace("-", "−"))
         for t in lab:
             t.set_fontfamily(fam); t.set_fontweight("bold"); t.set_color(col)
             t.set_path_effects([pe.withStroke(linewidth=2, foreground="#10161d")])
@@ -916,30 +940,29 @@ def draw_wave(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400):
                                         path_effects=[pe.withStroke(linewidth=2.0, foreground="#2c333b")]), zorder=4.2)
     for name, y, x in BELT_PLACES:
         # soft names (Fahad, 18 Nov 2026): regular weight, thin halo
-        ax.text(x, y, _rtl(name), transform=pc, ha="center", va="center", fontsize=6.5, fontfamily=fam,
+        ax.text(x, y, en(name), transform=pc, ha="center", va="center", fontsize=6.5, fontfamily=fam,
                 fontweight="normal", color="#d9dde2", alpha=0.75,
                 path_effects=[pe.withStroke(linewidth=1.0, foreground=(0.23, 0.25, 0.27, 0.6))], zorder=5)
     ax.plot([39.83], [21.42], marker="o", markersize=2.8, color="#ffffff", markeredgecolor="#111111",
             markeredgewidth=0.7, transform=pc, zorder=5)
     for kd, y, x, val in marks:
         col = "#7cc6f2" if kd == "lo" else "#ffb36b"
-        word = "تباعد" if kd == "lo" else "تقارب"
+        word = "Divergence" if kd == "lo" else "Convergence"
         ax.plot([x], [y], marker="o", markersize=4, color=col, markeredgecolor="#10161d", markeredgewidth=1.0,
                 transform=pc, zorder=6)
         ax.text(x, y + 0.9, word, transform=pc, ha="center", va="bottom", fontsize=8.5, fontfamily=fam,
                 fontweight="bold", color=col, path_effects=[pe.withStroke(linewidth=2.8, foreground="#10161d")],
                 zorder=6)
-        ax.text(x, y - 0.9, f"{val:+.1f}".replace(".", "٫").translate(AR_DIG), transform=pc, ha="center", va="top",
+        ax.text(x, y - 0.9, f"{val:+.1f}".replace("-", "−"), transform=pc, ha="center", va="top",
                 fontsize=7.5, fontfamily=fam, fontweight="bold", color="#ffffff",
                 path_effects=[pe.withStroke(linewidth=2.6, foreground="#10161d")], zorder=6)
     ax.plot([w, e], [0, 0], color="#ffffff", alpha=0.25, linewidth=0.6, transform=pc, zorder=2)
     for x in range(30, 360, 30):
-        lab_ = lon_label(x).replace("°E", "° ش").replace("°W", "° غ")
-        ax.text(x, s + 0.6, _rtl(lab_).translate(AR_DIG), transform=pc, ha="center", va="bottom", fontsize=5.8,
+        ax.text(x, s + 0.6, lon_label(x), transform=pc, ha="center", va="bottom", fontsize=5.8,
                 fontfamily=fam, color="#f1f3f5", alpha=0.8, path_effects=[pe.withStroke(linewidth=1.6, foreground="#2b2f34")],
                 zorder=5)
-    for y, t in ((30, "٣٠ ش"), (15, "١٥ ش"), (0, "الاستواء"), (-15, "١٥ ج"), (-30, "٣٠ ج")):
-        ax.text(1.0, y, _rtl(t), transform=pc, ha="left", va="center", fontsize=5.8, fontfamily=fam, color="#f1f3f5",
+    for y, t in ((30, "30°N"), (15, "15°N"), (0, "EQ"), (-15, "15°S"), (-30, "30°S")):
+        ax.text(1.0, y, t, transform=pc, ha="left", va="center", fontsize=5.8, fontfamily=fam, color="#f1f3f5",
                 alpha=0.8, path_effects=[pe.withStroke(linewidth=1.6, foreground="#2b2f34")], zorder=5)
     ax.spines["geo"].set_visible(False)
     _save_png(fig, path)
@@ -1092,7 +1115,7 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=2000):
             cs.set_path_effects(halo_l)
         except Exception:
             pass
-        lab = ax.clabel(cs, levels=lv[::1], fmt=lambda x: f"{int(round(x))}".translate(AR_DIG), fontsize=7.5,
+        lab = ax.clabel(cs, levels=lv[::1], fmt=lambda x: f"{int(round(x))}".replace("-", "−"), fontsize=7.5,
                         inline=True, inline_spacing=3)
         for t in lab:
             t.set_fontfamily(fam)
@@ -1120,27 +1143,27 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=2000):
     for name, y, x, kd in WAVE_PLACES:
         if not (w + 2 < x < e - 2 and s + 1 < y < n - 1):
             continue
-        ax.text(x, y, _rtl(name), transform=pc, ha="center", va="center", fontsize=7 if kd == "sea" else 7.5,
+        ax.text(x, y, en(name), transform=pc, ha="center", va="center", fontsize=7 if kd == "sea" else 7.5,
                 fontfamily=fam, fontweight="normal", color="#d9dde2" if kd == "sea" else "#2a3036", alpha=0.75,
                 path_effects=[pe.withStroke(linewidth=1.1, foreground=(0.23, 0.25, 0.27, 0.5) if kd == "sea"
                                             else (0.93, 0.94, 0.95, 0.5))],
                 zorder=5)
     ax.plot([39.83], [21.42], marker="o", markersize=3.5, color="#ffffff", markeredgecolor="#111111",
             markeredgewidth=0.8, transform=pc, zorder=5)
-    ax.text(40.35, 21.42, "مكة", transform=pc, ha="left", va="center", fontsize=7, fontfamily=fam, fontweight="normal",
+    ax.text(40.35, 21.42, "Makkah", transform=pc, ha="left", va="center", fontsize=7, fontfamily=fam, fontweight="normal",
             color="#1b1f24", path_effects=[pe.withStroke(linewidth=1.2, foreground=(1, 1, 1, 0.6))], zorder=5)
     # the centres
     for kind, y, x, val in marks:
         if not (w + 1 < x < e - 1 and s + 1 < y < n - 1):
             continue
         col = "#ff6b57" if kind == "H" else "#7cc6f2"
-        word = "مرتفع" if kind == "H" else "منخفض"
+        word = "High" if kind == "H" else "Low"
         ax.plot([x], [y], marker="o", markersize=5, color=col, markeredgecolor="#10161d", markeredgewidth=1.2,
                 transform=pc, zorder=6)
         ax.text(x, y + 0.45, word, transform=pc, ha="center", va="bottom", fontsize=11, fontfamily=fam,
                 fontweight="bold", color=col, path_effects=[pe.withStroke(linewidth=3.2, foreground="#10161d")],
                 zorder=6)
-        ax.text(x, y - 0.45, f"{val:+.0f}".replace("+", "+").translate(AR_DIG), transform=pc, ha="center", va="top",
+        ax.text(x, y - 0.45, f"{val:+.0f}".replace("-", "−"), transform=pc, ha="center", va="top",
                 fontsize=9.5, fontfamily=fam, fontweight="bold", color="#ffffff",
                 path_effects=[pe.withStroke(linewidth=3, foreground="#10161d")], zorder=6)
     ax.spines["geo"].set_visible(False)
@@ -1159,6 +1182,77 @@ WEEK_AR = ["الإثنين", "الثلاثاء", "الأربعاء", "الخمي
 MONTH_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
 HOUR_AR = {0: "منتصف الليل", 3: "الساعة ٣ فجرًا", 6: "الساعة ٦ صباحًا", 9: "الساعة ٩ صباحًا", 11: "الساعة ١١ صباحًا",
            12: "الساعة ١٢ ظهرًا", 13: "الساعة ١ ظهرًا", 15: "الساعة ٣ عصرًا", 18: "الساعة ٦ مساءً", 21: "الساعة ٩ ليلًا"}
+
+
+# ---- every word on the pictures in English (Fahad, 29 Nov 2026: «أريد بيانات الخرائط كلها باللغة الانجليزية»): the
+# names stay Arabic in the data (the page and report sentences use them) and are turned into English where drawn
+EN = {
+    "أبها": "Abha", "أبوظبي": "Abu Dhabi", "أديس أبابا": "Addis Ababa", "أستراليا": "Australia", "أسمرة": "Asmara",
+    "أسوان": "Aswan", "أفريقيا": "Africa", "أفغانستان": "Afghanistan", "أمريكا الجنوبية": "South America",
+    "أملج": "Umluj", "إثيوبيا": "Ethiopia", "إيران": "Iran", "الأحساء": "Al-Ahsa", "الاستواء": "Equator",
+    "خط الاستواء": "Equator", "الباحة": "Al-Baha", "البحر الأحمر": "Red Sea", "البحر الأسود": "Black Sea",
+    "البحر المتوسط": "Mediterranean", "البصرة": "Basra", "الجبيل": "Jubail", "الجزيرة العربية": "Arabia",
+    "الجعرانة": "Al-Ji'ranah", "الجموم": "Al-Jumum", "الجوف": "Al-Jouf", "الحديدة": "Hodeidah",
+    "الحناكية": "Al-Hanakiyah", "الحوية": "Al-Hawiyah", "الخرج": "Al-Kharj", "الخرطوم": "Khartoum",
+    "الخليج العربي": "Arabian Gulf", "الدمام": "Dammam", "الدوادمي": "Dawadmi", "الرياض": "Riyadh",
+    "الزيمة": "Az-Zaymah", "السودان": "Sudan", "السيل": "As-Sail", "السيل الصغير": "As-Sail As-Saghir",
+    "السيل الكبير": "As-Sail Al-Kabir", "الشرائع": "Ash-Sharai", "الشفا": "Ash-Shafa", "الشقيق": "Ash-Shuqaiq",
+    "الطائف": "Taif", "العراق": "Iraq", "العرفاء": "Al-Urafa", "العلا": "AlUla", "الغردقة": "Hurghada",
+    "القاهرة": "Cairo", "القرشيات": "Al-Qurashiyat", "القريات": "Al-Qurayyat", "القنفذة": "Al-Qunfudhah",
+    "الكامل": "Al-Kamil", "الكويت": "Kuwait", "الليث": "Al-Lith", "المحيط الأطلسي": "Atlantic Ocean",
+    "المحيط الهادي": "Pacific Ocean", "المحيط الهندي": "Indian Ocean", "المدينة": "Madinah", "المضيق": "Al-Madiq",
+    "المكلا": "Mukalla", "الهدا": "Al-Hada", "الهند": "India", "الوجه": "Al-Wajh", "الوهيط": "Al-Wuhait",
+    "اليمن": "Yemen", "باكستان": "Pakistan", "بحر العرب": "Arabian Sea", "بحر قزوين": "Caspian Sea",
+    "بحرة": "Bahrah", "بريدة": "Buraydah", "بغداد": "Baghdad", "بورتسودان": "Port Sudan", "بيشة": "Bisha",
+    "تبوك": "Tabuk", "تركيا": "Turkey", "تيماء": "Tayma", "جازان": "Jazan", "جدة": "Jeddah", "حائل": "Hail",
+    "حاذة": "Hadhah", "حرة رهاط": "Harrat Rahat", "حرة شمنصير": "Harrat Shamnasir", "حفر الباطن": "Hafr Al-Batin",
+    "حقل": "Haql", "خليج البنغال": "Bay of Bengal", "خليج عدن": "Gulf of Aden", "خيبر": "Khaybar",
+    "دار السلام": "Dar es Salaam", "دلهي": "Delhi", "رابغ": "Rabigh", "رفحاء": "Rafha", "رهاط": "Rahat",
+    "سقطرى": "Socotra", "سكاكا": "Sakaka", "سيئون": "Seiyun", "شرورة": "Sharurah",
+    "شمال البحر الأحمر": "Northern Red Sea", "صبيا": "Sabya", "صنعاء": "Sanaa", "ضباء": "Duba", "طريف": "Turaif",
+    "طهران": "Tehran", "عدن": "Aden", "عرعر": "Arar", "عرفة": "Arafat", "عشيرة": "Ushayrah", "عمّان": "Amman",
+    "عنيزة": "Unaizah", "قيا": "Qiya", "كابل": "Kabul", "كراتشي": "Karachi", "كولومبو": "Colombo", "ليبيا": "Libya",
+    "ماليه": "Male", "محايل": "Muhayil", "مدركة": "Mudrikah", "مسقط": "Muscat", "مصر": "Egypt", "مقديشو": "Mogadishu",
+    "مكة": "Makkah", "مومباي": "Mumbai", "ميسان": "Maysan", "نجران": "Najran", "نيروبي": "Nairobi",
+    "وادي الدواسر": "Wadi Al-Dawasir", "وادي ملكان": "Wadi Malkan", "ينبع": "Yanbu",
+    "الأمريكي": "GFS", "الأوروبي": "ECMWF",
+    # units and marker names
+    "مليون م²/ث": "10⁶ m²/s", "٪": "%", "متر": "m", "ملم في اليوم": "mm/day", "متر جيوديناميكي": "gpm",
+    "×١٠⁻⁵ /ث": "×1e-5 /s", "جول/كجم": "J/kg", "م/ث": "m/s", "°م": "°C",
+    "الشمال: ضباء والوجه وتبوك": "North: Duba, Al-Wajh, Tabuk", "الوسط: أملج وينبع ورابغ": "Middle: Umluj, Yanbu, Rabigh",
+    "الجنوب: جدة ومكة والليث": "South: Jeddah, Makkah, Al-Lith", "النهر يبلغ الحجاز": "River reaches the Hijaz",
+    "مركز التذبذب": "MJO centre", "الحدث الدافئ": "Warm event", "الحدث البارد": "Cold event",
+}
+MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+WEEK_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+EN_MISSING = set()
+
+
+def en(text):
+    """the English of a name or label drawn on a picture; one not in EN is kept (and noted) so nothing is lost"""
+    t = str(text)
+    if t in EN:
+        return EN[t]
+    if any("\u0600" <= c <= "\u06ff" for c in t):
+        EN_MISSING.add(t)
+        return _rtl(t)
+    return t
+
+
+def num_en(x, nd=0):
+    """«1,200», «-3.5» (a true minus) for the pictures"""
+    s = f"{x:,.{nd}f}" if nd else f"{int(round(x)):,}"
+    return s.replace("-", "−")
+
+
+def en_day(d):
+    """«Nov 29» for a date"""
+    return f"{MONTH_EN[d.month - 1]} {d.day}"
+
+
+def when_en(d, hour):
+    """«Thu Nov 19, 15:00 Makkah» for a date and a Makkah hour"""
+    return f"{WEEK_EN[d.weekday()]} {MONTH_EN[d.month - 1]} {d.day}, {int(hour):02d}:00 Makkah time"
 
 
 def ar_num(x, nd=0):
@@ -1194,7 +1288,7 @@ def card_cities(ax, transform=None, names=None, fontsize=None, skip=()):
                 markeredgewidth=0.5, zorder=8, **kw)
         dx, dy, ha, va = {"n": (0, gap, "center", "bottom"), "s": (0, -gap, "center", "top"),
                           "e": (gap, 0, "left", "center"), "w": (-gap, 0, "right", "center")}[where]
-        ax.text(lo + dx, la + dy, _rtl(name), ha=ha, va=va, fontsize=fs * 0.92, color="#cfd7de", family=fam,
+        ax.text(lo + dx, la + dy, en(name), ha=ha, va=va, fontsize=fs * 0.92, color="#cfd7de", family=fam,
                 fontweight="normal", path_effects=halo, zorder=8, **kw)
 
 
@@ -1241,7 +1335,7 @@ def card_frame(fig, title, when, lines=(), legend=None):
         lx, ly = m / W, m / H
         fig.patches.append(FancyBboxPatch((lx, ly), lw_, lh, boxstyle="round,pad=0,rounding_size=0.008",
                                           transform=fig.transFigure, fc=CARD_BG, ec=(1, 1, 1, 0.06), lw=0.6, zorder=19))
-        cap = fig.text(lx + lw_ / 2, ly + lh * 0.80, _rtl(legend["caption"]), ha="center", va="center",
+        cap = fig.text(lx + lw_ / 2, ly + lh * 0.80, en(legend["caption"]), ha="center", va="center",
                        fontsize=base * 0.78, color=CARD_MUTED, family=fam, zorder=21)
         cw = cap.get_window_extent(r).width
         if cw > lw_ * W * 0.94:          # a long caption shrinks to fit inside its box
@@ -1250,7 +1344,7 @@ def card_frame(fig, title, when, lines=(), legend=None):
         cm = LinearSegmentedColormap.from_list("lg", [(p, to_rgba(c)) for p, c in legend["cols"]], N=256)
         bx.imshow(np.linspace(0, 1, 256)[None, :], aspect="auto", cmap=cm, vmin=0, vmax=1, extent=[0, 1, 0, 1])
         bx.set_axis_off()
-        fmt = legend.get("fmt") or ar_num
+        fmt = legend.get("fmt") or num_en
         v0, v1 = legend["vmin"], legend["vmax"]
         for t in legend["ticks"]:
             px = lx + lw_ * 0.07 + lw_ * 0.86 * (t - v0) / (v1 - v0)

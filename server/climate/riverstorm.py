@@ -16,8 +16,9 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SEED_BOX = (3.0, 24.0, 38.0, 75.0)        # south, north, west, east: where the core is looked for and followed (the
-                                          # river toward Arabia, not the Bay of Bengal one)
+SEED_BOX = (10.0, 36.0, 30.0, 60.0)       # south, north, west, east: where the core is looked for and followed: the
+                                          # branch over the Red Sea and Arabia (Fahad, 29 Nov 2026, Dr. Khalid's track
+                                          # map), not the Arabian Sea core («لا يهمنا», 28 Nov 2026)
 STORM_BOX = (0.0, 36.0, 30.0, 80.0)       # south, north, west, east: the chance is shown only here, around the area
                                           # the fit was made and tested on (2-33 N, 34-75 E)
 # the Kingdom's towns on the storm map, soft and small (the main cities are already in river.PLACES)
@@ -208,30 +209,40 @@ def colour(p):
 
 
 def draw_track(ax, cores, days, k, fam, F, colour_="#1d2530"):
-    """the path of the core through the days, a label on every second day, a star on the shown day"""
+    """the path of the core up to the shown day (Fahad, 29 Nov 2026: the line grows day by day with its dates, like
+    Dr. Khalid's "Atmospheric River Tracking" map): a dark line with a dot and an English date at every day it has
+    passed, and a ringed dot where the core is on the shown day"""
     from matplotlib import patheffects as pe
-    pts = [(i, c) for i, c in enumerate(cores) if c is not None]
-    if len(pts) < 2:
+    pts = [(i, c) for i, c in enumerate(cores) if c is not None and i <= k]
+    if not pts:
         return
-    halo = [pe.withStroke(linewidth=2.2, foreground=(1, 1, 1, 0.85))]
+    halo = [pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, 0.85))]
     seg = []
     for i, c in pts:
         if seg and (i - seg[-1][0] > 1 or (len(c) > 3 and c[3])):
-            ax.plot([q[1][1] for q in seg], [q[1][0] for q in seg], color=colour_, lw=1.3, zorder=7, path_effects=halo)
+            if len(seg) > 1:
+                ax.plot([q[1][1] for q in seg], [q[1][0] for q in seg], color=colour_, lw=1.7, zorder=7,
+                        path_effects=halo, solid_capstyle="round", solid_joinstyle="round")
             seg = []
         seg.append((i, c))
-    ax.plot([q[1][1] for q in seg], [q[1][0] for q in seg], color=colour_, lw=1.3, zorder=7, path_effects=halo)
-    placed = [cores[k][:2]] if 0 <= k < len(cores) and cores[k] is not None else []
-    for i, c in pts:
-        ax.plot(c[1], c[0], "o", ms=2.6, color=colour_, mec="white", mew=0.5, zorder=8)
-        if i != k and all(abs(c[0] - p[0]) > 1.6 or abs(c[1] - p[1]) > 4.5 for p in placed):   # no piled-up dates
+    if len(seg) > 1:
+        ax.plot([q[1][1] for q in seg], [q[1][0] for q in seg], color=colour_, lw=1.7, zorder=7, path_effects=halo,
+                solid_capstyle="round", solid_joinstyle="round")
+    now = cores[k] if 0 <= k < len(cores) else None
+    placed = [now[:2]] if now is not None else []
+    lab = dict(fontsize=6.4, color="#1d2530", family=fam, path_effects=halo, zorder=8)
+    for i, c in reversed(pts):                    # the newest dates first, so they win the room
+        if i == k:
+            continue
+        ax.plot(c[1], c[0], "o", ms=3.0, color=colour_, mec="white", mew=0.6, zorder=8)
+        if all(abs(c[0] - p[0]) > 1.4 or abs(c[1] - p[1]) > 4.0 for p in placed):   # no piled-up dates
             placed.append(c[:2])
-            dd = days[i]
-            ax.text(c[1], c[0] + 0.9, F._rtl(f"{F.ar_num(dd.day)} {F.MONTH_AR[dd.month - 1]}"), ha="center",
-                    va="bottom", fontsize=6.2, color="#33414f", family=fam, path_effects=halo, zorder=8)
-    if 0 <= k < len(cores) and cores[k] is not None:
-        c = cores[k]
-        ax.plot(c[1], c[0], marker="*", ms=12, color="#ffd23a", mec="#1d2530", mew=0.8, zorder=9)
+            ax.text(c[1] + 0.6, c[0], F.en_day(days[i]), ha="left", va="center", **lab)
+    if now is not None:
+        ax.plot(now[1], now[0], "o", ms=9, color="none", mec=colour_, mew=1.3, zorder=9)
+        ax.plot(now[1], now[0], "o", ms=4.2, color="#e8423f", mec="white", mew=0.7, zorder=9)
+        ax.text(now[1] + 0.8, now[0] + 0.25, F.en_day(days[k]), ha="left", va="bottom", fontsize=7.2,
+                color="#1d2530", family=fam, fontweight="bold", path_effects=halo, zorder=9)
 
 
 def hijaz_panel(fig, rect, series, now, gate, fam, F):
@@ -262,10 +273,10 @@ def hijaz_panel(fig, rect, series, now, gate, fam, F):
     ax.set_xlim(0, xmax)
     ax.set_ylim(0, 100)
     ax.set_yticks([0, 25, 50, 75, 100])
-    ax.set_yticklabels([F.ar_num(v) for v in (0, 25, 50, 75, 100)], fontsize=6.5, color="#5b6673", family=fam)
+    ax.set_yticklabels([str(v) for v in (0, 25, 50, 75, 100)], fontsize=6.5, color="#5b6673", family=fam)
     days_ = [t0 + timedelta(days=k) for k in range(int(xmax))]
     ax.set_xticks([k + .5 for k in range(len(days_))])
-    ax.set_xticklabels([F.ar_num(d.day) for d in days_], fontsize=6.5, color="#5b6673", family=fam)
+    ax.set_xticklabels([str(d.day) for d in days_], fontsize=6.5, color="#5b6673", family=fam)
     ax.set_xticks(range(len(days_) + 1), minor=True)
     ax.tick_params(which="major", length=0)
     ax.tick_params(which="minor", length=3, color="#c5ccd3")
@@ -278,11 +289,11 @@ def hijaz_panel(fig, rect, series, now, gate, fam, F):
     items = [(nm_, c_) for nm_, _b, c_ in SECTORS] + [("النهر يبلغ الحجاز", "#5ba6e8")]
     xk = 1.0
     for nm_, c_ in items:
-        ax.text(xk, 1.08, F._rtl(nm_), transform=ax.transAxes, ha="right", va="bottom", fontsize=6.3, color="#33414f",
+        ax.text(xk, 1.08, F.en(nm_), transform=ax.transAxes, ha="right", va="bottom", fontsize=6.3, color="#33414f",
                 family=fam)
         ax.plot([xk + .006, xk + .026], [1.115, 1.115], transform=ax.transAxes, color=c_, lw=2.2 if c_ != "#5ba6e8" else 5,
                 alpha=1 if c_ != "#5ba6e8" else .35, clip_on=False)
-        xk -= .04 + .0105 * len(nm_)
+        xk -= .04 + .0098 * len(F.en(nm_))
 
 
 def draw_panel(fig, rect, days, peak, mean, k, fam, F):
@@ -301,9 +312,9 @@ def draw_panel(fig, rect, days, peak, mean, k, fam, F):
     ax.set_xlim(-0.3, len(days) - 0.7)
     ax.set_ylim(0, 100)
     ax.set_yticks([0, 25, 50, 75, 100])
-    ax.set_yticklabels([F.ar_num(v) for v in (0, 25, 50, 75, 100)], fontsize=6.5, color="#5b6673", family=fam)
+    ax.set_yticklabels([str(v) for v in (0, 25, 50, 75, 100)], fontsize=6.5, color="#5b6673", family=fam)
     ax.set_xticks(x)
-    ax.set_xticklabels([F.ar_num(d.day) for d in days], fontsize=6.5, color="#5b6673", family=fam)
+    ax.set_xticklabels([str(d.day) for d in days], fontsize=6.5, color="#5b6673", family=fam)
     ax.tick_params(length=2, color="#c5ccd3")
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
@@ -312,7 +323,7 @@ def draw_panel(fig, rect, days, peak, mean, k, fam, F):
     ax.grid(axis="y", color="#e6eaee", lw=0.6)
     ax.set_facecolor("#ffffff")
     fig.text(rect[0] + rect[2], rect[1] + rect[3] * 1.12,
-             F._rtl("على مسار قلب النهر (٥٠٠ كم حوله): الخط المتصل أعلى احتمال، والمتقطع متوسطه"),
+             "Along the river core (within 500 km): solid = highest chance, dashed = mean",
              ha="right", va="bottom", fontsize=7, color="#33414f", family=fam)
 
 
@@ -359,13 +370,13 @@ def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=140
     txt = [pe.withStroke(linewidth=1.4, foreground=(1, 1, 1, 0.75))]
     inside = lambda y, x: S + 1 < y < N - 1 and W + 1 < x < E - 1  # noqa: E731
     for nm, y, x in [q for q in RV.SEAS if inside(q[1], q[2])]:
-        ax.text(x, y, F._rtl(nm), ha="center", va="center", fontsize=8, color="#7a93ab", family=fam, zorder=5,
+        ax.text(x, y, F.en(nm), ha="center", va="center", fontsize=8, color="#7a93ab", family=fam, zorder=5,
                 path_effects=txt, fontweight="normal", alpha=0.9)
     for nm, y, x, side in [q for q in RV.PLACES if inside(q[1], q[2])]:
         # the main cities in the same soft hand as the Kingdom's towns (Fahad, 28 Nov 2026), a touch larger
         ax.plot(x, y, "o", ms=1.8, color="#7b8590", mec="none", zorder=6)
         dx = .45 if side == "e" else -.45
-        ax.text(x + dx, y + .05, F._rtl(nm), ha="left" if side == "e" else "right", va="center", fontsize=6.2,
+        ax.text(x + dx, y + .05, F.en(nm), ha="left" if side == "e" else "right", va="center", fontsize=6.2,
                 color="#69737e", family=fam, path_effects=[pe.withStroke(linewidth=1.2, foreground=(1, 1, 1, 0.7))],
                 zorder=6, fontweight="normal", alpha=.95)
     # the Kingdom's regions and its towns in a soft hand (Fahad, 28 Nov 2026: «حسن الخريطة بتقسيمها إلى مناطق مع ذكر
@@ -383,7 +394,7 @@ def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=140
     for nm, y, x, side in KSA_TOWNS:
         ax.plot(x, y, "o", ms=1.6, color="#7b8590", mec="none", zorder=6)
         dx, dy, ha = {"e": (.4, 0, "left"), "w": (-.4, 0, "right"), "s": (0, -.55, "center"), "n": (0, .55, "center")}[side]
-        ax.text(x + dx, y + dy, F._rtl(nm), ha=ha, va="center", fontsize=5.6, color="#69737e", family=fam,
+        ax.text(x + dx, y + dy, F.en(nm), ha=ha, va="center", fontsize=5.6, color="#69737e", family=fam,
                 path_effects=soft, zorder=6, fontweight="normal", alpha=.95)
     ax.set_xlim(W, E)
     ax.set_ylim(S, N)
@@ -398,14 +409,14 @@ def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=140
     bx.imshow(c, aspect="auto", extent=[2, 90, 0, 1])
     bx.set_yticks([])
     bx.set_xticks([10, 20, 30, 40, 50, 60, 70, 80])
-    bx.set_xticklabels([F.ar_num(v) for v in (10, 20, 30, 40, 50, 60, 70, 80)], fontsize=6.5, color="#5b6673",
+    bx.set_xticklabels([str(v) for v in (10, 20, 30, 40, 50, 60, 70, 80)], fontsize=6.5, color="#5b6673",
                        family=fam)
     bx.tick_params(length=2, color="#c5ccd3")
     for s in bx.spines.values():
         s.set_visible(False)
-    fig.text(0.5, (pan_h + 0.83 * key_h) / tot, F._rtl("احتمال العاصفة الرعدية الشديدة (٪)"), ha="center",
+    fig.text(0.5, (pan_h + 0.83 * key_h) / tot, "Chance of a severe thunderstorm (%)", ha="center",
              va="center", fontsize=7.5, color="#33414f", family=fam)
-    fig.text(0.5, (pan_h + 0.06 * key_h) / tot, F._rtl("الخطوط الزرقاء: حد النهر الجوي ٢٦٠ و٤٨٠"),
+    fig.text(0.5, (pan_h + 0.06 * key_h) / tot, "Blue lines: atmospheric river edge, 260 and 480",
              ha="center", va="center", fontsize=6.8, color="#5b6673", family=fam)
     hijaz_panel(fig, [0.07, 0.17 * pan_h / tot, 0.88, 0.6 * pan_h / tot], series, now, gate, fam, F)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)

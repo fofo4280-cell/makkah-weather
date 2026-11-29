@@ -111,45 +111,45 @@ def draw(olr, t1, jma, path, fc=False):
     ax.coastlines("50m", lw=.6, color="#bbb")
     ax.add_feature(cf.BORDERS.with_scale("50m"), lw=.3, edgecolor="#888")
     ax.plot([0, 200], [0, 0], color="#666", lw=.6, ls="--", transform=ccrs.PlateCarree())
-    for a, b, t in [(40, 60, "الطور ١"), (60, 100, "الطوران ٢ و٣: المحيط الهندي"),
-                    (100, 140, "الطوران ٤ و٥: إندونيسيا"), (140, 180, "الطوران ٦ و٧: غرب الهادئ"), (180, 214, "الطور ٨")]:
+    # English on the picture (Fahad, 29 Nov 2026: «أريد بيانات الخرائط كلها باللغة الانجليزية»)
+    for a, b, t in [(40, 60, "Phase 1"), (60, 100, "Phases 2-3: Indian Ocean"),
+                    (100, 140, "Phases 4-5: Maritime Continent"), (140, 180, "Phases 6-7: West Pacific"), (180, 214, "Phase 8")]:
         ax.plot([a, a], [-25, -18], color="#ddd", lw=.8, transform=ccrs.PlateCarree())
-        ax.text((a + b) / 2, -22, _ar(t), fontproperties=fp, fontsize=10.5, color="#eee", ha="center", va="center",
+        ax.text((a + b) / 2, -22, t, fontproperties=fp, fontsize=10.5, color="#eee", ha="center", va="center",
                 transform=ccrs.PlateCarree())
-    sub = "كلما اشتد اللون كانت السحب الركامية أعمق وأعلى"
+    sub = "The deeper the colour, the deeper and higher the convective clouds"
     if jma and jma.get("r1") is not None:
         import math
         ang = math.degrees(math.atan2(jma["r2"], jma["r1"])) % 360
         x = 40 + ((ang - 180) % 360) * 20 / 45
         d = datetime.strptime(jma["d"], "%Y-%m-%d")
         ax.plot([x, x], [-17, 37], color="#ffd34d", lw=2.2, transform=ccrs.PlateCarree(), zorder=6)
-        ax.text(x, 34.5, _ar(f"مركز التذبذب{' المتوقع' if jma.get('proj') else ''}: الطور {ar(jma['phase'])}"), fontproperties=fb, fontsize=12, color="#ffd34d",
-                ha="right", va="center", transform=ccrs.PlateCarree(), zorder=7,
+        ax.text(x, 34.5, f"{'Projected ' if jma.get('proj') else ''}MJO centre: phase {jma['phase']}", fontproperties=fb,
+                fontsize=12, color="#ffd34d", ha="right", va="center", transform=ccrs.PlateCarree(), zorder=7,
                 bbox=dict(boxstyle="round,pad=0.25", fc="#111", ec="none", alpha=.75))
         if jma.get("proj"):
-            sub = (f"الخط الأصفر: مركز التذبذب متوقعًا بسرعته المعتادة من آخر رصد للوكالة اليابانية ({ar(d.day)} "
-                   f"{MONTHS[d.month - 1]})، الطور {ar(jma['phase'])}؛ " + sub)
+            sub = (f"Yellow line: MJO centre carried at its usual speed from JMA's last index ({d:%b} {d.day}), "
+                   f"phase {jma['phase']}. " + sub)
         else:
-            sub = (f"الخط الأصفر: مركز التذبذب المداري حسب مؤشر الوكالة اليابانية للأرصاد الجوية في {ar(d.day)} "
-                   f"{MONTHS[d.month - 1]}، الطور {ar(jma['phase'])} وقوته {ar(round(float(jma['amp']), 1)).replace('.', '٫')}؛ " + sub)
+            sub = (f"Yellow line: MJO centre from the JMA index on {d:%b} {d.day}, phase {jma['phase']}, "
+                   f"amplitude {round(float(jma['amp']), 1)}. " + sub)
     mk = t1 + timedelta(hours=3)
-    hr = mk.hour % 12 or 12
-    when = "صباح" if mk.hour < 12 else ("عصر" if mk.hour < 18 else "مساء")
+    stamp = f"{mk:%H}:00 Makkah time, {mk:%a %b} {mk.day}"
     if fc:
-        title = f"الحمل الحراري المداري المتوقع: ٢٤ ساعة حتى {ar(hr)} {when} {DAYS[mk.weekday()]} {ar(mk.day)} {MONTHS[mk.month - 1]}"
+        title = f"Forecast tropical convection: 24 hours to {stamp}"
     else:
-        title = f"الحمل الحراري المداري في آخر ٢٤ ساعة حتى {ar(hr)} {when} {DAYS[mk.weekday()]} {ar(mk.day)} {MONTHS[mk.month - 1]}"
-    fig.text(.5, .93, _ar(title), fontproperties=fb, fontsize=17, color="#fff", ha="center")
-    fig.text(.5, .875, _ar(sub), fontproperties=fp, fontsize=11.5, color="#bbb", ha="center")
+        title = f"Tropical convection, last 24 hours to {stamp}"
+    fig.text(.5, .93, title, fontproperties=fb, fontsize=17, color="#fff", ha="center")
+    fig.text(.5, .875, sub, fontproperties=fp, fontsize=11.5, color="#bbb", ha="center")
     cax = fig.add_axes([.3, .075, .4, .022])
     cb = plt.colorbar(cm, cax=cax, orientation="horizontal")
     cb.set_ticks(lev)
-    cb.set_ticklabels([ar(x) for x in lev])
+    cb.set_ticklabels([str(x) for x in lev])
     cb.outline.set_edgecolor("#555")
     for t in cb.ax.get_xticklabels():
         t.set_fontproperties(fp); t.set_color("#ddd")
-    foot = ("الأشعة الطويلة الصادرة من قمم السحب (واط/م²)، من " + ("توقع" if fc else "تحليلات")
-            + " جي إف إس؛ أقل من ٢٤٠ حمل حراري، وأقل من ١٨٠ حمل عميق")
-    fig.text(.5, -.005, _ar(foot), fontproperties=fp, fontsize=10.5, color="#aaa", ha="center")
+    foot = ("Outgoing longwave radiation at the cloud tops (W/m²), GFS " + ("forecast" if fc else "analyses")
+            + "; below 240 convection, below 180 deep convection")
+    fig.text(.5, -.005, foot, fontproperties=fp, fontsize=10.5, color="#aaa", ha="center")
     fig.savefig(path, facecolor="#111", bbox_inches="tight")
     plt.close(fig)

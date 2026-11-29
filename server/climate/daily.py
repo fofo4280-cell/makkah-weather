@@ -611,10 +611,10 @@ def main():
                 i = tw["days"].index(dt.date().isoformat())
                 stamp = f"GFS  •  35°S–35°N  •  {dt:%Y-%m-%d} 12:00 UTC" + ("" if dt <= t0 else "  •  forecast")
                 pans = [{"field": mjoz_by_d[dt.date()], "lat": mjofilt.LAT, "lon": mjofilt.LON, "kind": "mjoz",
-                         "title": "١. مكوّن التذبذب عند ٨٠٠ (الأزرق داعم)",
+                         "title": "1. MJO component at 800 hPa (blue favours convection)",
                          "sub": "MJO component  •  z800, eastward k 1–3, 20–100 d"}]
-                for fam, t_ in (("kel", "٢. عائلة كلفن، شرقًا (الأزرق داعم)"),
-                                ("ros", "٣. عائلة روسبي، غربًا (الأزرق داعم)")):
+                for fam, t_ in (("kel", "2. Kelvin family, eastward (blue favours convection)"),
+                                ("ros", "3. Rossby family, westward (blue favours convection)")):
                     p_ = wkfilt.FAMILIES[fam]
                     a = wk[fam][i]
                     pans.append({"field": a / 1e6, "lat": wla, "lon": LON1, "kind": fam, "contours": True,
@@ -623,7 +623,7 @@ def main():
                                         f"{p_['pmin']:g}–{p_['pmax']:g} d, {p_['cmin']:g}–{p_['cmax']:g} m/s, k {p_['kmin']}–{p_['kmax']}"
                                         "  •  divergent wind vectors"})
                 figures.draw_belt_stack(os.path.join(out, "fig", f"belt_{k:02d}.png"), pans, marks=mk,
-                                        title="اللوحة الاستوائية الشاملة", stamp=stamp)
+                                        title="Tropical belt overview", stamp=stamp)
         except Exception as e:  # noqa: BLE001
             import traceback
             traceback.print_exc()

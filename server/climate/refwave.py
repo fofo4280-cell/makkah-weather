@@ -374,13 +374,13 @@ def draw(path, panels, title, sub):
     kx = fig.add_axes([0.30, 0.45 * foot / H, 0.40, 0.22 * foot / H])
     kx.imshow(np.arange(len(DARK))[None, :], cmap=ListedColormap(DARK), aspect="auto", extent=[0, len(DARK), 0, 1])
     kx.set_xticks(np.arange(len(DARK)) + 0.5)
-    kx.set_xticklabels([str(v).translate(F.AR_DIG) for v in LEVELS],
+    kx.set_xticklabels([str(v) for v in LEVELS],
                        fontsize=7, color="#e8edf2", fontfamily=fam)
     kx.set_yticks([])
     kx.tick_params(length=0, pad=1.5)
     for sp_ in kx.spines.values():
         sp_.set_visible(False)
-    fig.text(0.71, 0.56 * foot / H, A("قوة مكونات الهطول من ١٠٠"), ha="left", va="center", fontsize=7.5,
+    fig.text(0.71, 0.56 * foot / H, "Strength of the rain ingredients (of 100)", ha="left", va="center", fontsize=7.5,
              color="#e8edf2", fontfamily=fam)
     fig.savefig(path, facecolor=fig.get_facecolor())
     plt.close(fig)
@@ -436,9 +436,13 @@ def draw_wave(out_dir, st):
     grid = np.max([GRIDS[d] for d in days], axis=0)
     m = wave_metrics(st.get("wave_rain") or [], a, b)
     ref = st.get("ref_wave") or current(None)
-    panels = [(grid, m, c["head"], sea_plume(st, a, b))]
+    # English on the picture (Fahad, 29 Nov 2026)
+    span = f"{a:%b} {a.day}" if a == b else f"{a:%b} {a.day} to {b:%b} {b.day}"
+    panels = [(grid, m, f"Wave, {span}", sea_plume(st, a, b))]
     if ref:
-        panels.append((ref.get("grid"), ref, "الموجة المرجعية " + sa_geo.ar_date(date.fromisoformat(ref["d"]), weekday=False)))
+        rd = date.fromisoformat(ref["d"])
+        panels.append((ref.get("grid"), ref, f"Reference wave, {rd:%b} {rd.day}, {rd.year}"))
     os.makedirs(os.path.join(out_dir, "fig"), exist_ok=True)
-    draw(os.path.join(out_dir, "fig", "refwave.png"), panels, c["title"], c["sub"])
+    draw(os.path.join(out_dir, "fig", "refwave.png"), panels, "This wave against the reference wave",
+         f"{span} (Makkah time), strength of the rain ingredients from our reading")
     return "refwave.png"
