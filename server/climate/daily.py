@@ -1252,7 +1252,8 @@ def main():
         status["prev_snap"] = None
     try:   # the verification log (verif.py; the central charter part 14, 27 Nov 2026)
         import verif
-        status["verif"] = verif.load(out)
+        # the slim log in mjo.json (the zone log stays in verif.json only: it is large and the page does not read it)
+        status["verif"] = {k: v for k, v in verif.load(out).items() if k not in ("zf", "obsz")}
     except Exception as e:  # noqa: BLE001
         print("verification log not read:", repr(e), flush=True)
     try:
@@ -1307,9 +1308,15 @@ def main():
         try:   # record tonight's judgement and fetch the observed rain of past days (verif.py)
             import verif
             import report4
-            vl = status.get("verif") or verif.load(out)
+            vl = verif.load(out)
             verif.record(vl, day0, cycle, getattr(report4, "LAST_ROWS", []))
             verif.fill_obs(vl, day0)
+            try:   # every zone every 3 hours, leads 0-2 (verif.py zone log, Fahad 29 Nov 2026)
+                verif.merge_seed(vl)
+                verif.record_zones(vl, day0, cycle, status)
+                verif.fill_obs_zones(vl, day0)
+            except Exception as e:  # noqa: BLE001
+                print("zone verification failed:", repr(e), flush=True)
             verif.save(out, vl)
         except Exception as e:  # noqa: BLE001
             print("verification log failed:", repr(e), flush=True)

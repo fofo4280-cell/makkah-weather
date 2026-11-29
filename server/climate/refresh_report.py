@@ -114,8 +114,11 @@ def main():
         vl = verif.load(out)
         if day.isoformat() not in vl["fc"]:
             verif.record(vl, day, st.get("cycle"), getattr(report4, "LAST_ROWS", []))
-            verif.save(out, vl)
             print("verification log: recorded", day, flush=True)
+        if "0" not in (vl.get("zf") or {}).get(day.isoformat(), {}):
+            verif.merge_seed(vl)
+            verif.record_zones(vl, day, st.get("cycle"), st)
+        verif.save(out, vl)
     except Exception as e:  # noqa: BLE001
         print("verification log failed:", repr(e), flush=True)
     json.dump(st, open(p, "w"), ensure_ascii=False, separators=(",", ":"))

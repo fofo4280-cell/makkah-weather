@@ -690,6 +690,10 @@ def s_verif(C, out_dir):
                           "شبكيًا يقارن بحقل التوقع، وسيُضاف حين يُحفظ حقل الرصد اليومي."})
     else:
         B.append({"note": "مقياس المهارة الجزئية لا يُحسب بعد: يحتاج حقل رصد شبكيًا مع عينة كافية."})
+    try:
+        B += zone_verif(verif, out_dir)
+    except Exception as e:  # noqa: BLE001
+        print("zone verification not written:", repr(e), flush=True)
     q = C["st"].get("qpf_cmp") or {}
     if q.get("d") == C["day0"].isoformat() and q.get("models"):
         parts = []
@@ -702,6 +706,54 @@ def s_verif(C, out_dir):
             B.append({"p": "سجل الاستقلالية: بعد تثبيت توقع اليوم من المكونات قورنت مناطقه الثلاثون بمطر النموذجين، ولم "
                            "يُعدَّل التوقع بها؛ " + "؛ و".join(parts) + ". ويُحفظ السجل لتقييم استقلالية التحليل بعد الرصد."})
     return sec(HEAD[6], "verif", B)
+
+
+LEAD_W = {0: "اليوم نفسه", 1: "قبل يوم", 2: "قبل يومين"}
+
+
+def zone_verif(verif, out_dir):
+    """the blocks of the 3-hourly zone log (verif.zone_scores; Fahad 29 Nov 2026): one paragraph while the sample is
+    small, then the scores by lead, what each call word turned into, the timing and the night share"""
+    vl = verif.merge_seed(verif.load(out_dir) if out_dir else {"fc": {}, "obs": {}})
+    sc = verif.zone_scores(vl)
+    s0 = sc[0]
+    n0 = s0["a"] + s0["b"] + s0["c"]
+    t = ("وسجل المناطق بالساعات: يُحفظ حكم المحرك على كل منطقة من مناطق التحليل الثلاثين، برًا وساحلًا وبحرًا، لليوم "
+         "وما بعده بيوم ويومين، بقراءاته الثماني كل ثلاث ساعات، ويقابله مطر الأقمار الصناعية في الساعات الثلاث نفسها. "
+         "والحدث هنا: حكم «مرجح» أو «متوقع»، ورصد ملم فأكثر على ٢٪ من مساحة المنطقة في يومها.")
+    if s0["hind"]:
+        t += (f" ومن أيام العينة {ar(s0['hind'])} يومًا أعيد بناؤها من تشغيلات الأمريكي المحفوظة، كما كانت ليلتها، "
+              "لتبدأ العينة كبيرة.")
+    out = [{"p": t}]
+    if n0 < verif.MIN_EVENTS:
+        out.append({"note": f"اكتمل في سجل المناطق {ar(s0['days'])} يومًا فيها {ar(n0)} حالة مطر، والمقاييس تنتظر "
+                            f"{ar(verif.MIN_EVENTS)} حالة."})
+        return out
+    rows = []
+    for k, s in sc.items():
+        n = s["a"] + s["b"] + s["c"]
+        if n < verif.MIN_EVENTS:
+            continue
+        rows.append([LEAD_W[k], f"{ar(verif.pct(s['a'], s['a'] + s['c']))}٪", f"{ar(verif.pct(s['b'], s['a'] + s['b']))}٪",
+                     f"{ar(verif.pct(s['a'], n))}٪", R2.n1((s["a"] + s["b"]) / max(s["a"] + s["c"], 1)), ar(s["days"])])
+    out.append({"table": {"head": ["التوقع", "نسبة الاكتشاف", "الإنذار الكاذب", "النجاح الحرج", "الانحياز", "الأيام"],
+                          "rows": rows}})
+    rel = []
+    for c in (3, 2, 1, 0):
+        x = s0["rel"][c]
+        if x[0]:
+            rel.append([verif.CALL_NAME[c], ar(x[0]), f"{ar(verif.pct(x[1], x[0]))}٪"])
+    out.append({"table": {"head": ["حكم اليوم نفسه", "مناطق وأيام", "أمطرت فعلًا"], "rows": rel}})
+    tm, nt = s0["time"], s0["night"]
+    words = []
+    if tm[0]:
+        words.append(f"وقعت ذروة المطر المرصود في حدود ثلاث ساعات من الذروة المتوقعة في {ar(verif.pct(tm[1], tm[0]))}٪ "
+                     f"من الإصابات ({ar(tm[0])})")
+    if nt[0]:
+        words.append(f"وهطل {ar(verif.pct(nt[1], nt[0]))}٪ من قراءات المطر المرصودة ليلًا بين التاسعة مساءً والسادسة صباحًا")
+    if words:
+        out.append({"note": "، ".join(words) + ". ومطر الأقمار بالأشعة تحت الحمراء يقلل من خلايا الجبال الصغيرة."})
+    return out
 
 
 def qpf_log(C, out_dir):
