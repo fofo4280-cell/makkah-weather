@@ -1,0 +1,72 @@
+forecast 2026-11-01 {'0': 1}
+forecast 2026-11-02 {'1': 0, '0': 3}
+forecast 2026-11-03 {'2': 0, '1': 1, '0': 1}
+forecast 2026-11-04 {'2': 2, '1': 2, '0': 1}
+forecast 2026-11-05 {'2': 2, '1': 2, '0': 3}
+forecast 2026-11-06 {'2': 3, '1': 3, '0': 3}
+forecast 2026-11-07 {'2': 6, '1': 8, '0': 11}
+forecast 2026-11-08 {'2': 4, '1': 6, '0': 5}
+forecast 2026-11-09 {'2': 1, '1': 5, '0': 3}
+forecast 2026-11-10 {'2': 8, '1': 14, '0': 14}
+forecast 2026-11-11 {'2': 13, '1': 13, '0': 15}
+forecast 2026-11-12 {'2': 5, '1': 5, '0': 5}
+forecast 2026-11-13 {'2': 8, '1': 4, '0': 5}
+forecast 2026-11-14 {'2': 6, '1': 5, '0': 5}
+forecast 2026-11-15 {'2': 5, '1': 5, '0': 3}
+forecast 2026-11-16 {'2': 3, '1': 3, '0': 3}
+forecast 2026-11-17 {'2': 2, '1': 3, '0': 2}
+forecast 2026-11-18 {'2': 4, '1': 3, '0': 1}
+retry https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261119/12/atmos/gfs.t12z.pgrb2.0p25.f024.idx: <urlopen error [Errno 104] Connection reset by peer>
+forecast 2026-11-19 {'2': 6, '1': 4, '0': 5}
+forecast 2026-11-20 {'2': 2, '1': 3, '0': 4}
+forecast 2026-11-21 {'2': 1, '1': 0, '0': 0}
+forecast 2026-11-22 {'2': 0, '1': 0, '0': 0}
+forecast 2026-11-23 {'2': 0, '1': 0, '0': 0}
+forecast 2026-11-24 {'2': 0, '1': 0, '0': 0}
+forecast 2026-11-25 {'2': 0, '1': 0, '0': 1}
+forecast 2026-11-26 {'2': 1, '1': 1, '0': 0}
+forecast 2026-11-27 {'2': 0, '1': 1, '0': 1}
+forecast 2026-11-28 {'2': 1, '1': 0, '0': 0}
+observed 2026-11-01 ['duba', 'hafr', 'hail', 'jouf', 'nb', 'tabuk']
+observed 2026-11-02 ['duba', 'eastern', 'gulf', 'hafr', 'jouf', 'nb']
+observed 2026-11-03 ['eastern', 'hafr', 'nb']
+observed 2026-11-04 ['hafr', 'hail', 'jouf', 'madinah', 'nb']
+observed 2026-11-05 ['duba', 'jouf', 'madinah', 'nb']
+observed 2026-11-06 ['c_madinah', 'duba', 'hail', 'jeddah_makkah', 'jouf', 'madinah', 'nb', 'sea_m', 'sea_s', 'taif']
+observed 2026-11-07 ['ahsa', 'c_madinah', 'eastern', 'gulf', 'hafr', 'hail', 'jeddah_makkah', 'kharj', 'madinah', 'majmaah', 'nb', 'qassim', 'riyadh', 'sea_m', 'sea_s', 'taif']
+observed 2026-11-08 ['asir', 'bisha', 'eastern', 'hafr', 'majmaah', 'qassim', 'qunf', 'riyadh']
+observed 2026-11-09 ['asir', 'eastern', 'najran']
+observed 2026-11-10 ['asir', 'bisha', 'c_madinah', 'c_tabuk', 'eastern', 'gulf', 'hafr', 'hail', 'jazan', 'kharj', 'khaybar', 'madinah', 'majmaah', 'najran', 'nb', 'qassim', 'qunf', 'riyadh', 'sea_m']
+observed 2026-11-11 ['ahsa', 'asir', 'bisha', 'dawasir', 'eastern', 'gulf', 'hafr', 'jazan', 'kharj', 'majmaah', 'najran', 'qassim', 'qunf', 'riyadh', 'sharurah', 'taif']
+observed 2026-11-12 ['asir', 'dawasir', 'jazan', 'kharj', 'najran', 'sharurah', 'taif']
+observed 2026-11-13 ['asir', 'bisha', 'jazan', 'kharj', 'najran', 'qunf', 'sharurah', 'taif']
+observed 2026-11-14 ['asir', 'jazan', 'jeddah_makkah', 'najran', 'qunf', 'taif']
+observed 2026-11-15 ['asir', 'bisha', 'jazan', 'najran']
+observed 2026-11-16 ['asir', 'sea_s', 'taif']
+observed 2026-11-17 ['taif']
+observed 2026-11-18 ['asir', 'hail', 'jazan', 'jeddah_makkah', 'khaybar', 'madinah', 'najran', 'qunf', 'sea_s', 'taif']
+observed 2026-11-19 ['asir', 'bisha', 'madinah', 'nb', 'qassim', 'qunf', 'sea_s', 'taif']
+observed 2026-11-20 ['asir']
+observed 2026-11-21 []
+observed 2026-11-22 ['jouf']
+observed 2026-11-23 []
+observed 2026-11-24 ['c_madinah', 'madinah']
+observed 2026-11-25 []
+observed 2026-11-26 ['duba', 'jouf']
+observed 2026-11-27 ['hafr', 'jouf', 'nb', 'qassim', 'tayma']
+observed 2026-11-28 ['duba', 'hafr', 'hail', 'jouf', 'majmaah', 'nb', 'qassim', 'sea_n', 'tabuk', 'taif']
+LEAD 0: days 28 a 65 b 30 c 99 d 646  POD 40 FAR 32 CSI 34 bias 0.58
+  reliability {'بلا حكم': (678, 11), 'محتمل': (67, 37), 'مرجح': (66, 58), 'متوقع': (29, 93)}
+  timing hits on time [65, 35] obs rain frames at night [454, 122]
+  mechanisms {'تقارب سطحي': (55, 42), 'حمل حراري تضاريسي': (57, 56), 'تفاعل عدة آليات': (18, 94), 'رفع أخدودي': (7, 43), 'خلايا بحرية': (7, 57), 'هطول طبقي': (14, 79), 'نشاط مداري ورطوبي': (4, 0)}
+  best strength threshold (1.1, 0.3893805309734513)
+LEAD 1: days 27 a 62 b 29 c 96 d 623  POD 39 FAR 32 CSI 33 bias 0.58
+  reliability {'بلا حكم': (655, 11), 'محتمل': (64, 33), 'مرجح': (65, 58), 'متوقع': (26, 92)}
+  timing hits on time [62, 41] obs rain frames at night [442, 117]
+  mechanisms {'تقارب سطحي': (45, 38), 'حمل حراري تضاريسي': (62, 55), 'تفاعل عدة آليات': (11, 91), 'رفع أخدودي': (11, 64), 'خلايا بحرية': (7, 57), 'هطول طبقي': (16, 69), 'نشاط مداري ورطوبي': (3, 0)}
+  best strength threshold (0.8, 0.3705179282868526)
+LEAD 2: days 26 a 56 b 27 c 96 d 601  POD 37 FAR 33 CSI 31 bias 0.55
+  reliability {'بلا حكم': (625, 11), 'محتمل': (72, 36), 'مرجح': (67, 61), 'متوقع': (16, 94)}
+  timing hits on time [56, 37] obs rain frames at night [428, 114]
+  mechanisms {'حمل حراري تضاريسي': (73, 60), 'تقارب سطحي': (41, 24), 'تفاعل عدة آليات': (9, 89), 'هطول طبقي': (16, 81), 'رفع أخدودي': (9, 56), 'خلايا بحرية': (4, 50), 'نشاط مداري ورطوبي': (3, 0)}
+  best strength threshold (0.9, 0.3648068669527897)
