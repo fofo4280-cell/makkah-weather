@@ -98,6 +98,21 @@ jobs:
       ec_lag: ${{ inputs.lag || '6' }}
 
 
+  # Kingdom-wide 9 km (2 Dec 2026, Fahad: «والي خارج حدود السعودية خلها تكتمل ايضا»): the model page lays the 3 km
+  # grids over it, so the seas, the neighbours and any 3 km grid still running are filled. ~2.8 h on one runner (the GFS
+  # copy), well inside the 3 km grids' time, so the finish time does not change.
+  kingdom:
+    needs: gate
+    if: needs.gate.outputs.go == 'yes'
+    uses: ./.github/workflows/wrf-job.yml
+    with:
+      name: kingdom
+      domains: domains_sa.json
+      branch: model-data-ec-sa
+      cycle: ${{ needs.gate.outputs.cycle }}
+      ic: ecmwf
+      ec_lag: ${{ inputs.lag || '6' }}
+
   r_se:
     needs: gate
     if: needs.gate.outputs.go == 'yes'
