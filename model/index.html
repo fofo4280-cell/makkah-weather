@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261202cl1">
+<link rel="stylesheet" href="style.css?v=20261202tc1">
 </head>
 <body>
 <div class="app">
@@ -80,6 +80,7 @@
           <button type="button" data-s="ksa">الرياح</button>
           <button type="button" data-s="pw">الرطوبة</button>
           <button type="button" data-s="river">النهر الجوي</button>
+          <button type="button" data-s="trop" hidden>الحالات المدارية</button>
           <button type="button" data-s="conv">الحمل الحراري</button>
           <button type="button" data-s="waves">كلفن وروسبي</button>
           <button type="button" data-s="warm">الحدث الدافئ السطحي</button>
@@ -286,6 +287,14 @@
           </div>
           <p class="hint" id="ksaHint"></p>
         </div>
+        <div data-sec="trop" class="card" id="tropCard" hidden>
+          <h3>الحالات المدارية في بحر العرب</h3>
+          <div id="tropChip" class="osc-chip off"></div>
+          <div class="figwrap" dir="ltr"><img loading="lazy" id="tropFig" alt="الحالات المدارية في بحر العرب" style="width:100%;display:block;border-radius:12px"></div>
+          <div id="tropNow" class="ksa-low"></div>
+          <div class="tbl-wrap" id="tropTblWrap" hidden><table class="trop-tbl" id="tropTbl"></table></div>
+          <p class="hint">يُقرأ كل نموذج وحده مع كل دورة تشغيل، كل ست ساعات إلى ١٥ يومًا، فوق بحر العرب وخليج عدن وما حولهما. تُعد الحالة منخفضًا مداريًا حين يجتمع ثلاثة: ضغط مغلق عند سطح البحر، ودوران قوي عند ٨٥٠ هكتوباسكال، وقلب أدفأ مما حوله في الأعلى، وهذا يميزها عن المنخفضات الباردة والأخاديد. الخط الأزرق مسار النموذج الأمريكي والبرتقالي مسار الأوروبي، ولون النقاط قوة الحالة بدرجات الأرصاد الهندية من المنخفض إلى الإعصار، والتواريخ ظهر كل يوم، والخطوط الرمادية الضغط عند ذروة الحالة. والنماذج العالمية قد تضعّف رياح القلب الصغير أو تضخّمها في المدى البعيد، فالقوة والمسار بعد الأسبوع الأول ضعيفا الثقة، ويرتفع الاعتماد حين يتفق النموذجان. وعمود الأمطار في السعودية يذكر المناطق التي تجتمع فوقها رطوبة الحالة (ارتفاع ٦ ملم فأكثر في الماء القابل للهطول) مع رطوبة ٧٠٠ هكتوباسكال ٦٠٪ فأكثر وصعود عند ٥٠٠ هكتوباسكال، ١٢ ساعة متصلة على الأقل، وتوصف بالغزيرة حين يبلغ الماء القابل للهطول ٤٠ ملم مع صعود قوي، فهي قراءة مكونات لا أمطار النموذج. ويُذكر في التقرير متى اقتربت حالة إلى ٥٠٠ كم من عُمان أو اليمن أو جازان أو وصلت رطوبتها إلى المملكة.</p>
+        </div>
         <div data-sec="river" class="card" id="rivCard" hidden>
           <h3>النهر الجوي من بحر العرب</h3>
           <div class="figwrap" dir="ltr"><img loading="lazy" id="rivFig" alt="النهر الجوي" style="width:100%;display:block;border-radius:12px"></div>
@@ -388,7 +397,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261202rv1"></script>
+<script src="app.js?v=20261202tc1"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>
