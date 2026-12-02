@@ -1643,6 +1643,7 @@
   function satSync(f) {
     if (!(LX.on && S.prod === "sat") || !f) return;
     if (map.getMinZoom() > 1) map.setMinZoom(1);   // the whole globe can be seen in this layer
+    $("satVidBtn").hidden = false;
     const l = satTileLayer(f.t);
     SAT.want = l;
     if (!map.hasLayer(l)) l.addTo(map);
@@ -1660,6 +1661,7 @@
   }
   function satOff() {
     for (const l of SAT.tiles.values()) if (map.hasLayer(l)) map.removeLayer(l);
+    if ($("satVidBtn")) $("satVidBtn").hidden = true;
     if (map.getMinZoom() < 4) { map.setMinZoom(4); if (map.getZoom() < 4) map.setZoom(4); }
     SAT.shown = SAT.pre = SAT.want = null;
     if (SAT.rings) { map.removeLayer(SAT.rings); SAT.rings = null; }
@@ -1689,6 +1691,130 @@
       satLoad().then(() => { S.frames = SAT.times.map((t) => ({ t })); S.idx = S.frames.length - 1; liShow(); });
     }));
     satNote();
+  }
+
+  // ------------------------------------------------------------------ satellite loop as a video
+  // (Fahad 2 Dec 2026: «ابي احفظها فيديو وعليها شعاري»): a camera button in the time bar of the satellite layer makes an
+  // MP4 of the chosen range (last 3 hours or last 2 days) over the map as it is on screen (the satellite picture, the
+  // borders and the names), under the strip with his name and logo (model/mapvideo.js, SWRF_VIDEO).
+  const SATV = { busy: false };
+  (function () {
+    const b = document.createElement("button");
+    b.className = "icon-btn"; b.id = "satVidBtn"; b.hidden = true; b.title = "صنع فيديو"; b.setAttribute("aria-label", "صنع فيديو");
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3z"/></svg>';
+    b.style.cssText = "display:inline-flex;align-items:center;justify-content:center";
+    $("btnNext").after(b);
+    b.onclick = () => satVideo();
+    const css = document.createElement("style");
+    css.textContent = `#satVidBtn[hidden]{display:none!important}
+.satv-box{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.satv-card{background:var(--surface,#161616);color:var(--ink,#fff);border:1px solid var(--line,#333);border-radius:14px;padding:14px;width:min(560px,100%);max-height:92vh;overflow:auto;direction:rtl}
+.satv-card h4{margin:0 0 8px;font-size:.95rem}.satv-card video{width:100%;border-radius:10px;background:#000;display:block;margin-top:8px}
+.satv-card .vid-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}`;
+    document.head.appendChild(css);
+  })();
+  const fmtEN = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+  // the picture's layers on screen, bottom to top: the satellite tiles of the frame shown, then the borders and names
+  function satvLayers() {
+    const mr = map.getContainer().getBoundingClientRect(), out = [];
+    const vis = (e) => { for (let x = e; x && x !== map.getContainer(); x = x.parentElement) { const st = getComputedStyle(x); if (st.display === "none" || st.visibility === "hidden" || +st.opacity < 0.05) return false; } return true; };
+    const panes = ["sat", "regions", "lightning", "labels"];
+    for (const pn of panes) {
+      const pane = pn === "sat" ? SAT.shown && SAT.shown.getContainer() : map.getPane(pn);   // only the frame shown
+      if (!pane) continue;
+      for (const e of pane.querySelectorAll("canvas, svg")) {
+        if (e.tagName.toLowerCase() === "svg" && e.closest("canvas")) continue;
+        if (!vis(e)) continue;
+        const r = e.getBoundingClientRect();
+        if (!r.width || !r.height || r.right < mr.left || r.left > mr.right || r.bottom < mr.top || r.top > mr.bottom) continue;
+        out.push({ e, r });
+      }
+    }
+    return { mr, out };
+  }
+  async function satvSvg(e) {
+    const c = e.cloneNode(true);
+    c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    c.setAttribute("width", e.getBoundingClientRect().width); c.setAttribute("height", e.getBoundingClientRect().height);
+    c.style.transform = "";
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], { type: "image/svg+xml" }));
+    try { const im = new Image(); im.src = url; await im.decode(); return im; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  }
+  async function satvFrame(size, sub) {
+    const { mr, out } = satvLayers();
+    if (!size.W) {
+      const s = Math.min(2, 1280 / Math.max(mr.width, mr.height * 1.08));
+      const r16 = (v) => Math.max(16, Math.ceil(v / 16) * 16);
+      size.s = s; size.W = r16(mr.width * s); size.H0 = Math.round(Math.max(70, size.W * 0.075) / 2) * 2;
+      size.H = r16(size.H0 + mr.height * s);
+      size.cv = document.createElement("canvas"); size.cv.width = size.W; size.cv.height = size.H;
+    }
+    const ctx = size.cv.getContext("2d"), sc = size.s;
+    ctx.fillStyle = "#111"; ctx.fillRect(0, 0, size.W, size.H);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, size.H0, size.W, size.H - size.H0); ctx.clip();
+    for (const { e, r } of out) {
+      const src = e.tagName.toLowerCase() === "svg" ? await satvSvg(e).catch(() => null) : e;
+      if (src) ctx.drawImage(src, (r.left - mr.left) * sc, size.H0 + (r.top - mr.top) * sc, r.width * sc, r.height * sc);
+    }
+    // the Arabic place names (page labels, not pictures): drawn as text where they stand, with the same font and colour
+    for (const sp of map.getPane("labels").querySelectorAll(".map-name span")) {
+      const r = sp.getBoundingClientRect(), st = getComputedStyle(sp);
+      if (!r.width || st.visibility === "hidden" || st.display === "none" || +st.opacity < 0.05 || getComputedStyle(sp.parentElement).display === "none") continue;
+      if (r.right < mr.left || r.left > mr.right || r.bottom < mr.top || r.top > mr.bottom) continue;
+      const px = parseFloat(st.fontSize) * sc;
+      ctx.font = `${st.fontWeight} ${px}px ${st.fontFamily}`; ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const x = (r.left + r.width / 2 - mr.left) * sc, y = size.H0 + (r.top + r.height / 2 - mr.top) * sc;
+      ctx.lineWidth = Math.max(2, px * 0.22); ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.lineJoin = "round"; ctx.strokeText(sp.textContent, x, y);
+      ctx.fillStyle = st.color; ctx.globalAlpha = Math.min(1, +st.opacity || 1); ctx.fillText(sp.textContent, x, y); ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    SWRF_VIDEO.strip(ctx, size.W, size.H0, "Satellite GeoColour (EUMETSAT, NOAA/NASA)", sub);
+    return size.cv;
+  }
+  async function satvReady(t0) {   // the frame's satellite tiles are in (or 25 s passed)
+    while (Date.now() - t0 < 25e3) {
+      if (SAT.want && SAT.want._ready && SAT.shown === SAT.want) return true;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    return false;
+  }
+  async function satVideo() {
+    if (SATV.busy || !window.SWRF_VIDEO || !(LX.on && S.prod === "sat") || !S.frames.length) return;
+    SATV.busy = true; stop();
+    const box = document.createElement("div");
+    box.className = "satv-box";
+    box.innerHTML = `<div class="satv-card"><h4>فيديو صور الأقمار الصناعية</h4><p class="vid-msg">جارٍ التجهيز…</p><div class="vid-out"></div><div class="vid-row"><button type="button" class="vid-act alt satv-close">إغلاق</button></div></div>`;
+    document.body.appendChild(box);
+    const msg = (t) => { box.querySelector(".vid-msg").textContent = t; };
+    let closed = false;
+    box.querySelector(".satv-close").onclick = () => { closed = true; box.remove(); };
+    const idx0 = S.idx, frames = S.frames.slice(), n = frames.length, size = { per: SAT.range === "d2" ? 3 : 4 };
+    await SWRF_VIDEO.logoReady;
+    let skipped = 0, blob = null;
+    try {
+      blob = await SWRF_VIDEO.encode(size, n, async (i) => {
+        if (closed) throw new Error("closed");
+        msg(`جارٍ تجهيز الصورة ${num(i + 1)} من ${num(n)}…`);
+        S.idx = i; liShow();
+        if (!(await satvReady(Date.now()))) { skipped++; if (size.W) return null; }
+        return satvFrame(size, `${fmtEN.format(frames[i].t)} Makkah time`);
+      }, msg);
+    } catch (e) { if (!closed) console.error("[satvideo]", e); }
+    S.idx = Math.min(idx0, S.frames.length - 1); liShow();
+    SATV.busy = false;
+    if (closed) return;
+    if (!blob) { msg("تعذّر صنع الفيديو، حاول مرة أخرى."); return; }
+    const a = frames[0].t, z = frames[n - 1].t, d = (t) => new Date(t + 3 * 3600e3).toISOString().slice(0, 16).replace("T", " ").replace(":", "");
+    const name = `قمر صناعي ${d(a)} - ${d(z)}.mp4`;
+    const url = URL.createObjectURL(blob);
+    const file = (() => { try { return new File([blob], name, { type: "video/mp4" }); } catch (e) { return null; } })();
+    const canShare = file && navigator.canShare && navigator.canShare({ files: [file] });
+    box.querySelector(".vid-out").innerHTML = `<video controls playsinline muted loop autoplay src="${url}"></video>
+      <div class="vid-row">${canShare ? '<button type="button" class="vid-act satv-share">مشاركة أو حفظ</button>' : ""}
+      <a class="vid-act ${canShare ? "alt" : ""}" href="${url}" download="${name}">تنزيل الفيديو</a></div>`;
+    if (canShare) box.querySelector(".satv-share").onclick = () => navigator.share({ files: [file], title: name.replace(/\.mp4$/, "") }).catch(() => {});
+    const mb = blob.size / 1048576;
+    msg(`جاهز: ${num(n - skipped)} صورة، الحجم ${num(mb, mb < 10 ? 1 : 0)} ميغابايت. يظهر اسمك وشعارك في أعلى الفيديو.`);
   }
 
   // ------------------------------------------------------------------ live rain radar

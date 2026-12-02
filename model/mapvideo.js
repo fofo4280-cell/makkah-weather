@@ -8,8 +8,7 @@
 // MediaRecorder MP4 as fallback). Nothing is fetched before the person asks for a video. One day = one second.
 (function () {
   "use strict";
-  const P = document.getElementById("p-mjo");
-  if (!P) return;
+  const P = document.getElementById("p-mjo") || document.createElement("div");
   const AR = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
   // WhatsApp-friendly (25 Nov 2026, Fahad: the video was sharp on the phone but poor once sent on WhatsApp): long side at
   // most 1280 px (WhatsApp's own HD size, so it is not scaled down again), sides multiples of 16, H.264 High 4.0 4:2:0,
@@ -341,7 +340,7 @@
     for (; i < frames; i++) {
       if (!cv) cv = await onFrame(i);
       if (!cv) continue;
-      const reps = (i === frames - 1 ? 2 : 1) * SEC_PER_DAY * FPS;   // the last day stays a little longer
+      const reps = (i === frames - 1 ? 2 : 1) * (size.per || SEC_PER_DAY * FPS);   // the last day stays a little longer
       let yuv = null;
       try { yuv = i420(cv); } catch (e) {}
       for (let k = 0; k < reps; k++) {
@@ -382,7 +381,7 @@
     const done = new Promise((r) => { rec.onstop = r; });
     rec.start(250);
     for (let i = 0; i < pics.length; i++) {
-      const t0 = performance.now(), dur = (i === pics.length - 1 ? 2 : 1) * SEC_PER_DAY * 1000;
+      const t0 = performance.now(), dur = (i === pics.length - 1 ? 2 : 1) * (size.per ? size.per * 1000 / FPS : SEC_PER_DAY * 1000);
       while (performance.now() - t0 < dur) { ctx.drawImage(pics[i], 0, 0); await wait(1000 / FPS); }
     }
     rec.stop(); await done;
@@ -444,6 +443,17 @@
     const mb = blob.size / 1048576;
     msg(`جاهز: ${AR(frames - skipped)} ${frames - skipped > 10 ? "يومًا" : "أيام"} في ${AR(Math.round((frames - skipped + 1) * SEC_PER_DAY))} ${Math.round((frames - skipped + 1) * SEC_PER_DAY) > 10 ? "ثانية" : "ثوانٍ"}، الحجم ${AR(mb < 10 ? mb.toFixed(1).replace(".", "٫") : Math.round(mb))} ميغابايت.${skipped ? ` تعذّر تحميل ${AR(skipped)} من الأيام فتُركت.` : ""}`);
   }
+
+  // for the live map of the model page (the satellite loop, Fahad 2 Dec 2026: «ابي احفظها فيديو وعليها شعاري»):
+  // the same encoder, strip with the name and logo, and player
+  window.SWRF_VIDEO = {
+    CAM, logoReady, strip,
+    async encode(size, frames, onFrame, msg) {
+      let blob = await webcodecs(size, frames, onFrame);
+      if (!blob) blob = await recorder(size, frames, onFrame, msg);
+      return blob;
+    },
+  };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup); else setup();
   setTimeout(setup, 1500);
