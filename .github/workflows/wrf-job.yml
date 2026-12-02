@@ -179,6 +179,7 @@ jobs:
           path: /home/runner/swrf/handoff
           retention-days: 1
           compression-level: 1
+          overwrite: true
 
       - name: Speed report
         if: always()
@@ -198,4 +199,5 @@ jobs:
           path: /home/runner/web/data
           retention-days: 3
           include-hidden-files: true
+          overwrite: true
           if-no-files-found: ignore
