@@ -2633,23 +2633,34 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       return out;
     }
-    function rivSVG(info, sel) {
+    function rivSVG(info, sel, cur) {
       const t = info.t, n = t.length, rows = info.c, W = 360, nameW = 58, L = 6, top = 34, rh = 24, H = top + rows.length * rh + 8;
       const step = (W - nameW - L) / n, X = (j) => W - nameW - (j + .5) * step;   // time runs right to left
-      let g = `<svg viewBox="0 0 ${W} ${H}" ${FONT} style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
+      // the time shown on the river map above (Fahad, 2 Dec 2026: «تفاعلي ويتغير بتحرك النهر»): a line, and the cells
+      // under it light up; jc = the 6-hour step nearest that time, or -1 outside the table
+      let jc = -1, kf = 0;
+      if (cur) { kf = (Date.parse(cur + ":00Z") - Date.parse(t[0] + ":00Z")) / 216e5; const k = Math.floor(kf + 1e-6); if (k >= 0 && k < n) jc = k; }
+      let g = `<svg viewBox="0 0 ${W} ${H}" ${FONT} data-w="${W}" data-step="${step}" data-name="${nameW}" data-top="${top}" data-rh="${rh}" style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
       t.forEach((iso, j) => {
         if (iso.slice(11, 13) === "00" && j) g += `<line x1="${X(j) + step / 2}" x2="${X(j) + step / 2}" y1="${top - 22}" y2="${H - 6}" stroke="rgba(255,255,255,.09)"/>`;
         if (iso.slice(11, 13) === "12") g += `<text x="${X(j)}" y="${top - 18}" font-size="10" fill="${C.muted}" text-anchor="middle">${wdS.format(dOf_(iso)).replace("ال", "")} ${dayN(iso)}</text>`;
       });
+      if (jc >= 0) g += `<rect x="${X(jc) - step / 2}" y="${top - 12}" width="${step}" height="${H - top + 6}" rx="4" fill="rgba(255,255,255,.07)"/>`;
       rows.forEach((c, r) => {
-        const y = top + r * rh + rh / 2, on = r === sel;
+        const y = top + r * rh + rh / 2, on = r === sel, lit = jc >= 0 && lvOf(c.v[jc]);
         if (on) g += `<rect x="2" y="${y - rh / 2 + 1}" width="${W - 4}" height="${rh - 2}" rx="7" fill="rgba(255,255,255,.06)"/>`;
         g += `<line x1="${L}" x2="${W - nameW}" y1="${y}" y2="${y}" stroke="#222a33" stroke-width="7" stroke-linecap="round"/>`;
-        c.v.forEach((v, j) => { const l = lvOf(v); if (l) g += `<rect x="${X(j) - step * .46}" y="${y - 7}" width="${step * .92}" height="14" rx="3.5" fill="${l[1]}"/>`; });
+        c.v.forEach((v, j) => { const l = lvOf(v); if (l) g += `<rect x="${X(j) - step * .46}" y="${y - 7}" width="${step * .92}" height="14" rx="3.5" fill="${l[1]}" opacity="${jc < 0 || j === jc ? 1 : .55}"/>`; });
         for (const s of spells(c.v)) if (s.b - s.a >= 1) g += `<text x="${X(s.pk)}" y="${y + .5}" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="middle">${num(c.v[s.pk])}</text>`;
-        g += `<text x="${W - 6}" y="${y}" font-size="12" font-weight="${on ? 700 : 600}" fill="${on ? C.ink : "#dfe5ec"}" text-anchor="end" dominant-baseline="middle">${c.n}</text>`;
-        g += `<rect class="tx-hit" data-i="${r}" x="0" y="${y - rh / 2}" width="${W}" height="${rh}" fill="transparent"/>`;
+        if (lit) g += `<circle cx="${W - nameW + 7}" cy="${y}" r="3.5" fill="${lit[1]}"/>`;
+        g += `<text x="${W - 6}" y="${y}" font-size="12" font-weight="${on || lit ? 700 : 600}" fill="${on || lit ? C.ink : jc >= 0 ? "#7c848d" : "#dfe5ec"}" text-anchor="end" dominant-baseline="middle">${c.n}</text>`;
       });
+      if (jc >= 0) {
+        const xl = X(kf);
+        g += `<line x1="${xl}" x2="${xl}" y1="${top - 12}" y2="${H - 4}" stroke="#fff" stroke-width="1.4" stroke-dasharray="3 3" opacity=".8"/>`;
+        g += `<text x="${xl}" y="${top - 2}" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">${hrAr(cur).replace("منتصف الليل", "١٢ ليلًا")}</text>`;
+      }
+      g += `<rect class="tx-tap" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
       return g + "</svg>";
     }
     function rivDetail(info, r) {
@@ -2657,14 +2668,15 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       if (!sp.length) return `<div class="tx-day"><b>${c.n}</b></div><p class="muted">لا يصل النهر الجوي إلى ${c.n} في الأيام الخمسة القادمة.</p>`;
       return `<div class="tx-day"><b>${c.n}</b></div>` + sp.map((s) => {
         const l = lvOf(c.v[s.pk]), hrs = (s.b - s.a + 1) * 6;
-        const start = s.a === 0 ? "فوقها الآن" : `يصل ${fmtDayD.format(dOf_(t[s.a]))} ${hrAr(t[s.a])}`;
+        const nowMk = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 16), endT = new Date(Date.parse(t[s.b] + ":00Z") + 6 * 3600e3).toISOString().slice(0, 16);
+        const start = s.a === 0 ? (endT <= nowMk ? `مرّ بها اليوم حتى ${hrAr(endT)}` : "فوقها الآن") : `يصل ${fmtDayD.format(dOf_(t[s.a]))} ${hrAr(t[s.a])}`;
         const pkW = s.pk === s.a ? "" : t[s.pk].slice(0, 10) === t[s.a].slice(0, 10) ? ` ${hrAr(t[s.pk])}` : ` ${fmtDayD.format(dOf_(t[s.pk]))} ${hrAr(t[s.pk])}`;
         return `<div class="tx-spell"><i style="background:${l[1]}"></i>${start}، ${s.pk === s.a ? "بشدة" : "ذروته"} <b>${num(c.v[s.pk])}</b> (${l[2]})${pkW}، ويبقى نحو ${num(hrs)} ساعة.</div>`;
       }).join("");
     }
     const KEY = LV.map(([v, col, lab]) => `<span><i style="background:${col}"></i>${lab} من ${num(v)}</span>`).join("");
     const FKEY = DRV.map(([, lab, col]) => `<span><i style="background:${col}"></i>${lab}</span>`).join("") + `<span><i class="ln"></i>اجتماع المكونات</span>`;
-    return { fertSVG, fertDetail, rivSVG, rivDetail, spells, KEY, FKEY };
+    return { fertSVG, fertDetail, rivSVG, rivDetail, spells, hrAr, KEY, FKEY };
   })();
   function txFert() {
     const T = M.st.tabx || {}, rows = T.fertility_rows, box = $("txFert");
@@ -2688,13 +2700,32 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (first && !(sel >= 0 && TX.spells(info.c[sel].v).length)) sel = first[1];   // Jeddah when the river reaches it
     if (sel < 0) sel = 0;
     const draw = () => {
-      box.innerHTML = TX.rivSVG(info, sel);
+      box.innerHTML = TX.rivSVG(info, sel, txRiv.cur);
       $("txRivCity").innerHTML = TX.rivDetail(info, sel);
-      box.querySelectorAll(".tx-hit").forEach((h) => h.onclick = () => { sel = +h.dataset.i; draw(); });
+      const svg = box.querySelector("svg");
+      box.querySelector(".tx-tap").onclick = (e) => {
+        // a tap picks the city of its row and moves the river map to the day of its column
+        const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+        const p = pt.matrixTransform(svg.getScreenCTM().inverse()), d = svg.dataset;
+        const r = Math.floor((p.y - +d.top) / +d.rh);
+        if (r >= 0 && r < info.c.length) sel = r;
+        const j = Math.floor((+d.w - +d.name - p.x) / +d.step);
+        if (j >= 0 && j < info.t.length && p.x < +d.w - +d.name) {
+          const R = M.st.river || {}, k = (R.days || []).indexOf(info.t[j].slice(0, 10)), sl = $("rivDay");
+          if (k >= 0 && sl) { sl.value = k; sl.dispatchEvent(new Event("input")); return; }   // the map redraws this
+        }
+        draw();
+      };
     };
+    txRiv.draw = draw;
     $("txRivKey").innerHTML = TX.KEY;
     draw();
     return true;
+  }
+  // the river map's day (its pictures are at 3 PM Makkah) moves the timetable's line
+  function txRivAt(day) {
+    txRiv.cur = day ? day + "T15:00" : null;
+    if (txRiv.draw) txRiv.draw();
   }
   function tabxCards() {
     const T = M.st.tabx || {};
@@ -3646,6 +3677,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("rivFig").src = url(k);
       if (rows[k + 1]) { const n = new Image(); n.src = url(k + 1); }
       $("rivDayLabel").textContent = r.d ? dayLab(r.d) : "";
+      txRivAt(r.d);
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
       $("rivNow").innerHTML = (r.text ? `<div><b>${r.text}${fut}.</b></div>` : "<div>لا تتوفر بيانات لهذا اليوم.</div>")
         + (R.first_text ? `<div>${R.first_text}.</div>` : "");
