@@ -1696,6 +1696,17 @@
     satNote();
   }
 
+  // the sources line sits just above the time bar (its height changes with the legend): --mbh on the map
+  (function () {
+    const mb = document.querySelector(".map-bottom"), mp = map.getContainer();
+    if (!mb) return;
+    const set = () => mp.style.setProperty("--mbh", mb.offsetHeight + "px");
+    set();
+    if (window.ResizeObserver) new ResizeObserver(set).observe(mb); else window.addEventListener("resize", set);
+    const at = mp.querySelector(".leaflet-control-attribution");
+    if (at) at.addEventListener("click", (e) => { if (e.target.tagName !== "A") at.classList.toggle("open"); });
+  })();
+
   // ------------------------------------------------------------------ satellite loop as a video
   // (Fahad 2 Dec 2026: «ابي احفظها فيديو وعليها شعاري»): a camera button in the time bar of the satellite layer makes an
   // MP4 of the chosen range (last 3 hours or last 2 days) over the map as it is on screen (the satellite picture, the
