@@ -444,10 +444,17 @@ a { color: var(--sea); }
 .sat-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
 .sat-chips .chip { height: 28px; padding: 0 10px; font-size: .78rem; }
 
-/* the 45-day window line (tbCard) */
-.tb-win { font-weight: 600; padding: 8px 12px; border-radius: 10px; margin: 4px 0 8px; }
-.tb-win.on { background: rgba(80, 170, 110, .18); border-inline-start: 3px solid #4caf72; }
-.tb-win.off { background: rgba(160, 160, 160, .12); }
+/* the two oscillation charts (mjoPhase, tbCard): status chip and one-line key */
+.osc-chip { display: inline-block; font-weight: 600; font-size: 14px; padding: 7px 12px; border-radius: 10px; margin: 2px 0 10px; }
+.osc-chip.on { background: rgba(74, 134, 245, .16); color: #9cbcf9; }
+.osc-chip.off { background: rgba(255, 255, 255, .06); color: #c9c9c9; }
+#mjoPhase svg, #tbSvg svg { display: block; width: 100%; }
+.osc-key { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
+.osc-key i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-inline-end: 6px; }
+.osc-key i.dash { background: repeating-linear-gradient(90deg, #e3ad55 0 5px, transparent 5px 9px); }
+.osc-key i.sup { background: rgba(74, 134, 245, .55); height: 10px; }
+.osc-key i.sup2 { background: rgba(74, 134, 245, .25); height: 10px; }
+.osc-key i.ring { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #52cf8c; }
 /* the sources line (Fahad 2 Dec 2026: «أصلح ترتيب المصادر تحت»): one small line on the left, just above the time bar,
    never over the buttons; the full text shows when tapped */
 .leaflet-bottom.leaflet-right { right: auto; left: 8px; bottom: calc(var(--mbh, 92px) + 18px); max-width: calc(100% - 150px); }

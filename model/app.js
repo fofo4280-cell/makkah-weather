@@ -2669,63 +2669,100 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   }
 
   // RMM phase diagram drawn like the Bureau of Meteorology chart (English labels, white panel)
-  function mjoPhase() {
-    const st = M.st, R = 4, S = 44, PL = 46, PT = 50, PR = 14, PB = 44;
-    const W = PL + 2 * R * S + PR, H = PT + 2 * R * S + PB;
-    const X = (x) => PL + (x + R) * S, Y = (y) => PT + (R - y) * S;
-    const clip = (v) => Math.max(-R, Math.min(R, v));
-    const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const dm = (d) => `${+d.slice(8)}${MON[+d.slice(5, 7) - 1]}`;
-    const init = st.cycle ? `${+st.cycle.slice(6, 8)} ${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][+st.cycle.slice(4, 6) - 1]} ${st.cycle.slice(0, 4)}` : "";
-    let g = `<svg viewBox="0 0 ${W} ${H + 26}" direction="ltr" font-family="Helvetica, Arial, sans-serif" style="background:#fff;border-radius:8px">`;
-    g += `<text x="${W / 2}" y="20" text-anchor="middle" font-size="15" fill="#111">MJO Index Forecast initialised: ${init}</text>`;
-    g += `<text x="${W / 2}" y="37" text-anchor="middle" font-size="11" fill="#333">Model: GFS (projection, calibrated on BoM RMM)</text>`;
-    g += `<rect x="${X(-R)}" y="${Y(R)}" width="${2 * R * S}" height="${2 * R * S}" fill="#fff" stroke="#111" stroke-width="1"/>`;
-    // axes through the centre and the diagonals, dotted
-    const dot = `stroke="#444" stroke-width="0.8" stroke-dasharray="1.5 3"`;
-    g += `<line x1="${X(-R)}" y1="${Y(0)}" x2="${X(R)}" y2="${Y(0)}" ${dot}/><line x1="${X(0)}" y1="${Y(-R)}" x2="${X(0)}" y2="${Y(R)}" ${dot}/>`;
-    g += `<line x1="${X(-R)}" y1="${Y(-R)}" x2="${X(R)}" y2="${Y(R)}" ${dot}/><line x1="${X(-R)}" y1="${Y(R)}" x2="${X(R)}" y2="${Y(-R)}" ${dot}/>`;
-    g += `<circle cx="${X(0)}" cy="${Y(0)}" r="${S}" fill="none" stroke="#111" stroke-width="0.7"/>`;
-    for (let t = -R; t <= R; t++) {
-      g += `<line x1="${X(t)}" y1="${Y(-R)}" x2="${X(t)}" y2="${Y(-R) + 4}" stroke="#111"/><text x="${X(t)}" y="${Y(-R) + 16}" text-anchor="middle" font-size="10" fill="#111">${t < 0 ? "−" + -t : t}</text>`;
-      g += `<line x1="${X(-R) - 4}" y1="${Y(t)}" x2="${X(-R)}" y2="${Y(t)}" stroke="#111"/><text x="${X(-R) - 7}" y="${Y(t) + 3.5}" text-anchor="end" font-size="10" fill="#111">${t < 0 ? "−" + -t : t}</text>`;
-    }
-    g += `<text x="${X(0)}" y="${Y(-R) + 33}" text-anchor="middle" font-size="13" fill="#111">RMM1</text>`;
-    g += `<text x="14" y="${Y(0)}" text-anchor="middle" font-size="13" fill="#111" transform="rotate(-90 14 ${Y(0)})">RMM2</text>`;
-    // phase numbers and regions
-    const ph = { 1: [-3.4, -2.4], 2: [-2.4, -3.4], 3: [2.4, -3.4], 4: [3.4, -2.4], 5: [3.4, 2.6], 6: [2.6, 3.4], 7: [-2.6, 3.4], 8: [-3.4, 2.6] };
-    for (const [k, [x, y]] of Object.entries(ph)) g += `<text x="${X(x)}" y="${Y(y) + 6}" text-anchor="middle" font-size="16" fill="#111">${k}</text>`;
-    g += `<text x="${X(0)}" y="${Y(3.55)}" text-anchor="middle" font-size="13" fill="#111"><tspan x="${X(0)}">Western</tspan><tspan x="${X(0)}" dy="15">Pacific</tspan></text>`;
-    g += `<text x="${X(0)}" y="${Y(-3.15)}" text-anchor="middle" font-size="13" fill="#111"><tspan x="${X(0)}">Indian</tspan><tspan x="${X(0)}" dy="15">Ocean</tspan></text>`;
-    g += `<text x="${X(-3.45)}" y="${Y(0)}" text-anchor="middle" font-size="13" fill="#111" transform="rotate(-90 ${X(-3.45)} ${Y(0)})"><tspan x="${X(-3.45)}" dy="-7">West. Hem.</tspan><tspan x="${X(-3.45)}" dy="15">and Africa</tspan></text>`;
-    g += `<text x="${X(3.45)}" y="${Y(0)}" text-anchor="middle" font-size="13" fill="#111" transform="rotate(90 ${X(3.45)} ${Y(0)})"><tspan x="${X(3.45)}" dy="-7">Maritime</tspan><tspan x="${X(3.45)}" dy="15">Continent</tspan></text>`;
-    const obs = (st.rmm_obs || []).slice(-40), fc = st.rmm_fc || [];
-    const label = (o, dx, dy, w) => `<text x="${X(clip(o.r1)) + dx}" y="${Y(clip(o.r2)) + dy}" font-size="10" ${w ? 'font-weight="700"' : ""} fill="#111" stroke="#fff" stroke-width="2.5" paint-order="stroke">${dm(o.d)}</text>`;
-    if (obs.length) {
-      g += `<polyline fill="none" stroke="#9a9a9a" stroke-width="3.2" stroke-linejoin="round" points="${obs.map((o) => `${X(clip(o.r1))},${Y(clip(o.r2))}`).join(" ")}"/>`;
-      obs.forEach((o, i) => {
-        if ((obs.length - 1 - i) % 7 === 0) {
-          const x = X(clip(o.r1)), y = Y(clip(o.r2));
-          g += `<path d="M${x},${y - 5} L${x + 3.5},${y} L${x},${y + 5} L${x - 3.5},${y} Z" fill="#111"/>`;
-          if (i !== obs.length - 1) g += label(o, 6, -5);
-        }
-      });
-      const o1 = obs[obs.length - 1];
-      g += `<circle cx="${X(clip(o1.r1))}" cy="${Y(clip(o1.r2))}" r="4" fill="#111"/>` + label({ ...o1, d: o1.d }, -8, 14, true).replace(">" + dm(o1.d) + "<", ">INITIAL<");
-      if (fc.length) {
-        g += `<polyline fill="none" stroke="#111" stroke-width="2.6" stroke-linejoin="round" points="${[o1, ...fc].map((o) => `${X(clip(o.r1))},${Y(clip(o.r2))}`).join(" ")}"/>`;
-        const n = fc.length, marks = [...new Set([Math.round(n / 3) - 1, Math.round(2 * n / 3) - 1, n - 1])].filter((i) => i >= 0);
-        for (const i of marks) {
-          const f = fc[i];
-          g += `<circle cx="${X(clip(f.r1))}" cy="${Y(clip(f.r2))}" r="4" fill="#111"/>` + label(f, 6, 14, true);
-        }
+  // the two oscillation charts in one minimal identity (Fahad, 2 Dec 2026: «تصميم أجمل يحملان نفس الهوية البصرية»):
+  // drawn here as SVG; supportive phases 7, 8, 1 shaded blue and 2 lighter (weak support; Almazroui 2023 counts 1, 2, 7, 8
+  // as the wet phases; our 25 seasons: phase 2 about 120 % of usual, 3-5 about 40 %), forecast amber
+  const OSC = (() => {
+    // shared minimal identity for the two oscillation charts
+    const C = { bg:"#171717", grid:"rgba(255,255,255,.07)", ring:"rgba(255,255,255,.16)", ink:"#f4f4f4", muted:"#8a8a8a",
+                sea:"#4a86f5", amber:"#e3ad55", red:"#ff6f61", fert:"rgba(74,134,245,.16)", fert2:"rgba(74,134,245,.07)", fertInk:"#7da8f7", fc:"#e3ad55", dwell:"#52cf8c" };
+    const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    const dm = (d) => `${+d.slice(8)} ${MON[+d.slice(5,7)-1]}`;
+    function frame(R, size, sectors, labels) {
+      // sectors: list of [a0,a1] degrees to tint (supportive), labels: [{a,r,t}]
+      const P = 22, S = (size - 2*P) / (2*R), X = (x)=>P+(x+R)*S, Y = (y)=>P+(R-y)*S;
+      let g = `<svg viewBox="0 0 ${size} ${size}" direction="ltr" font-family="Inter, -apple-system, Segoe UI, sans-serif" style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
+      const rr = R*S, cx = X(0), cy = Y(0);
+      for (const [a0,a1,fill] of sectors) {                 // supportive wedge, inside the outer ring only
+        const p = (a)=>[cx+rr*Math.cos(a*Math.PI/180), cy-rr*Math.sin(a*Math.PI/180)];
+        const [x0,y0]=p(a0),[x1,y1]=p(a1), big = (a1-a0) > 180 ? 1 : 0;
+        g += `<path d="M${cx},${cy} L${x0},${y0} A${rr},${rr} 0 ${big} 0 ${x1},${y1} Z" fill="${fill||C.fert}"/>`;
       }
+      g += `<circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="${C.grid}"/>`;
+      for (let k = 1; k <= Math.floor(R); k++) g += `<circle cx="${cx}" cy="${cy}" r="${k*S}" fill="none" stroke="${k===1?C.ring:C.grid}" stroke-width="1" ${k===1?'stroke-dasharray="3 4"':''}/>`;
+      g += `<line x1="${X(-R)}" y1="${cy}" x2="${X(R)}" y2="${cy}" stroke="${C.grid}"/><line x1="${cx}" y1="${Y(-R)}" x2="${cx}" y2="${Y(R)}" stroke="${C.grid}"/>`;
+      for (const l of labels) {
+        const x = cx + l.r*S*Math.cos(l.a*Math.PI/180), y = cy - l.r*S*Math.sin(l.a*Math.PI/180);
+        g += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="${l.fs||13}" font-weight="${l.w||500}" fill="${l.c||C.muted}" letter-spacing=".04em">${l.t}</text>`;
+      }
+      return { g, X, Y, S };
     }
-    // legend
-    const ly = H + 8;
-    g += `<line x1="${PL}" y1="${ly}" x2="${PL + 26}" y2="${ly}" stroke="#9a9a9a" stroke-width="3.2"/><text x="${PL + 32}" y="${ly + 4}" font-size="11" fill="#111">Observed (BoM)</text>`;
-    g += `<line x1="${PL + 150}" y1="${ly}" x2="${PL + 176}" y2="${ly}" stroke="#111" stroke-width="2.6"/><text x="${PL + 182}" y="${ly + 4}" font-size="11" fill="#111">Forecast (GFS)</text>`;
-    $("mjoPhase").innerHTML = g + "</svg>";
+    function path(X, Y, pts, color, w, dash) {
+      return `<polyline fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${dash?`stroke-dasharray="${dash}"`:''} points="${pts.map(p=>`${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}"/>`;
+    }
+    function fadePath(X, Y, pts, color, w) {           // older = fainter
+      let g = ""; const n = pts.length;
+      for (let i = 1; i < n; i++) g += `<line x1="${X(pts[i-1][0])}" y1="${Y(pts[i-1][1])}" x2="${X(pts[i][0])}" y2="${Y(pts[i][1])}" stroke="${color}" stroke-opacity="${(0.18+0.82*i/n).toFixed(2)}" stroke-width="${w}" stroke-linecap="round"/>`;
+      return g;
+    }
+    const dot = (x,y,r,c,halo) => (halo?`<circle cx="${x}" cy="${y}" r="${r+6}" fill="${c}" fill-opacity=".18"/>`:"") + `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+    const tag = (x,y,t,c,anchor="start",w=500,fs=11) => `<text x="${x}" y="${y}" font-size="${fs}" font-weight="${w}" fill="${c}" text-anchor="${anchor}" stroke="${C.bg}" stroke-width="3" paint-order="stroke">${t}</text>`;
+
+    function phaseChart(st, size=560) {
+      const R = 3, ang = (p)=>[[180,225],[225,270],[270,315],[315,360],[0,45],[45,90],[90,135],[135,180]][p-1];
+      const L = [];
+      for (let p = 1; p <= 8; p++) { const [a0,a1]=ang(p); L.push({a:(a0+a1)/2, r:2.75, t:String(p), fs:15, w:600, c:[7,8,1].includes(p)?C.fertInk:p===2?"#5f7fb8":"#5c5c5c"}); }
+      L.push({a:90,r:2.25,t:"W. PACIFIC",fs:10},{a:270,r:2.25,t:"INDIAN OCEAN",fs:10},{a:0,r:2.2,t:"MARITIME",fs:10},{a:180,r:2.2,t:"AFRICA",fs:10});
+      const f = frame(R, size, [[90,225],[225,270,C.fert2]], L), {X,Y} = f; let g = f.g;
+      const cl = (v)=>Math.max(-R+.05,Math.min(R-.05,v));
+      const obs = (st.rmm_obs||[]).slice(-40).map(o=>[cl(o.r1),cl(o.r2),o.d]), fc=(st.rmm_fc||[]).map(o=>[cl(o.r1),cl(o.r2),o.d]);
+      g += fadePath(X,Y,obs,C.ink,2.6);
+      for (let i = obs.length-1-7; i >= 0; i -= 7) g += `<circle cx="${X(obs[i][0])}" cy="${Y(obs[i][1])}" r="2.6" fill="${C.muted}"/>` + tag(X(obs[i][0])+7,Y(obs[i][1])+4,dm(obs[i][2]),C.muted);
+      const o = obs[obs.length-1];
+      if (fc.length) {
+        g += path(X,Y,[o,...fc],C.fc,2.4,"5 5");
+        const e = fc[fc.length-1]; g += dot(X(e[0]),Y(e[1]),3.5,C.fc) + tag(X(e[0])+8,Y(e[1])+4,dm(e[2]),C.fc,"start",600);
+        const m = fc[Math.floor(fc.length/2)]; g += dot(X(m[0]),Y(m[1]),2.6,C.fc) + tag(X(m[0])+8,Y(m[1])+4,dm(m[2]),C.fc);
+      }
+      g += dot(X(o[0]),Y(o[1]),5,C.ink,true) + tag(X(o[0])+10,Y(o[1])-8,dm(o[2]),C.ink,"start",700,12);
+      g += tag(X(0),Y(-0.15)+4,"weak",C.muted,"middle",400,10);
+      return g + "</svg>";
+    }
+
+    function tbChart(tb, size=560) {
+      const R = 1.5;
+      const L = [{a:45,r:1.3,t:"EAST 2",fs:11,w:600},{a:135,r:1.3,t:"WEST 1",fs:11,w:600,c:C.fertInk},{a:225,r:1.3,t:"WEST 2",fs:11,w:600,c:C.fertInk},{a:315,r:1.3,t:"EAST 1",fs:11,w:600},
+                 {a:45,r:1.12,t:"5 · 6",fs:10,c:"#5c5c5c"},{a:135,r:1.12,t:"7 · 8",fs:10,c:"#5c5c5c"},{a:225,r:1.12,t:"1 · 2",fs:10,c:"#5c5c5c"},{a:315,r:1.12,t:"3 · 4",fs:10,c:"#5c5c5c"}];
+      const f = frame(R, size, [[90,270]], L), {X,Y} = f; let g = f.g;
+      const P = tb.path, d0 = new Date(P.d0+"T00:00Z"), n = P.x.length;
+      const dt = (k)=> new Date(d0.getTime()+k*864e5).toISOString().slice(0,10);
+      const pts = P.x.map((x,i)=>[x,P.y[i]]);
+      // eastward white (fading), westward red
+      for (let i = 1; i < n; i++) {
+        const retro = P.sp[i] != null && P.sp[i] < -1;
+        g += `<line x1="${X(pts[i-1][0])}" y1="${Y(pts[i-1][1])}" x2="${X(pts[i][0])}" y2="${Y(pts[i][1])}" stroke="${retro?C.red:C.ink}" stroke-opacity="${retro?0.9:(0.18+0.82*i/n).toFixed(2)}" stroke-width="2.6" stroke-linecap="round"/>`;
+      }
+      for (const w of tb.dwell) g += `<circle cx="${X(w.x)}" cy="${Y(w.y)}" r="15" fill="none" stroke="${C.dwell}" stroke-width="1.6" stroke-opacity=".9"/>` + tag(X(w.x)+19,Y(w.y)+4,`${w.n} d`,C.dwell,"start",600);
+      for (let k = n-1-30; k >= 0; k -= 30) g += `<circle cx="${X(pts[k][0])}" cy="${Y(pts[k][1])}" r="2.6" fill="${C.muted}"/>` + tag(X(pts[k][0])-7,Y(pts[k][1])-7,dm(dt(k)),C.muted,"end");
+      // carried at 8 deg/day for 21 days
+      const g0 = Math.atan2(P.y[n-1],P.x[n-1]), r = Math.hypot(P.x[n-1],P.y[n-1]), last = dt(n-1);
+      const arc = []; for (let k = 0; k <= 21; k++) arc.push([r*Math.cos(g0+k*8*Math.PI/180), r*Math.sin(g0+k*8*Math.PI/180)]);
+      g += path(X,Y,arc,C.fc,2.2,"5 5");
+      for (const k of [7,14,21]) { const t = new Date(Date.parse(last+"T00:00Z")+k*864e5).toISOString().slice(0,10); g += dot(X(arc[k][0]),Y(arc[k][1]),3,C.fc) + tag(X(arc[k][0]),Y(arc[k][1])+17,dm(t),C.fc,"middle",600); }
+      g += dot(X(pts[n-1][0]),Y(pts[n-1][1]),5,C.ink,true) + tag(X(pts[n-1][0])+10,Y(pts[n-1][1])-8,dm(last),C.ink,"start",700,12);
+      return g + "</svg>";
+    }
+    return { phaseChart, tbChart };
+  })();
+
+  function mjoPhase() {
+    const st = M.st, obs = st.rmm_obs || [];
+    $("mjoPhase").innerHTML = obs.length ? OSC.phaseChart(st) : "";
+    const o = obs[obs.length - 1], c = $("mjoPhaseChip");
+    if (c) {
+      c.hidden = !o;
+      if (o) { c.textContent = `الطور ${num(o.phase)} · السعة ${num(o.amp, 2)} · ${o.amp < 1 ? "ضعيف" : "نشط"}`; c.className = "osc-chip " + (o.amp >= 1 && [7, 8, 1, 2].includes(o.phase) ? "on" : "off"); }
+    }
   }
 
   // Arabia's precipitable water, moved from the warm-event card to «الرطوبة» under the table (Fahad, 20 Nov 2026)
@@ -3685,7 +3722,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("tbCard").hidden = !t;
     if (!t) return;
     const url = `${CL}fig/tb_00.png?v=${encodeURIComponent(st.updated)}`;
-    $("tbFig").src = url; $("tbLink").href = url;
+    const svg = !!(t.path && t.path.x);
+    $("tbSvg").hidden = !svg; $("tbFigWrap").hidden = svg; $("tbKey").hidden = !svg;
+    if (svg) $("tbSvg").innerHTML = OSC.tbChart(t);
+    else { $("tbFig").src = url; $("tbLink").href = url; }
     const SEC = ["القطاع الشرقي الثاني (الطوران ٥ و٦)", "القطاع الغربي الأول (الطوران ٧ و٨)", "القطاع الغربي الثاني (الطوران ١ و٢)", "القطاع الشرقي الأول (الطوران ٣ و٤)"];
     
     let move;
@@ -3702,7 +3742,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (w && w.open) wl = `النافذة مفتوحة${w.since ? " منذ " + dd(w.since) : ""}، ويُتوقع أن تبقى حتى قرابة ${dd(w.to)}. أي أخدود يمر خلالها فرصته أعلى من المعتاد.`;
     else if (w) wl = `النافذة مغلقة الآن، ويُتوقع أن تُفتح قرابة ${dd(w.from)} وتبقى حتى قرابة ${dd(w.to)}.`;
     $("tbWin").textContent = wl; $("tbWin").hidden = !wl;
-    if (w) $("tbWin").className = "tb-win " + (w.open ? "on" : "off");
+    if (w) $("tbWin").className = "osc-chip " + (w.open ? "on" : "off");
     $("tbNow").textContent = `آخر رصد (${dd(t.d)}): ${SEC[t.sec]}، بسعة ${num(t.amp, 2)}، ${move}.` + (nx ? ` وبسرعته المعتادة يدخل ${nx}.` : "");
   }
 
