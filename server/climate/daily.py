@@ -161,7 +161,7 @@ def maps_cycle():
 
 # the keys of mjo.json that the maps refresh replaces (the page's maps and their tables); the report and everything
 # it reads stay as the night run wrote them (Fahad: the report once a day at midnight)
-MAP_KEYS = ("rmm_now", "rmm_obs", "rmm_fc", "fit", "rmm_today", "waves", "rmm_jma", "tb", "olr", "lowwarm", "pw", "pw_ec",
+MAP_KEYS = ("rmm_now", "rmm_obs", "rmm_fc", "fit", "rmm_today", "waves", "rmm_jma", "tb", "tc", "olr", "lowwarm", "pw", "pw_ec",
             "pw_model", "pw_reg", "days", "legends", "bounds", "geo", "figs", "marks", "tw", "twf", "ksa", "taifc",
             "rsflow", "river", "belt_stack", "mjof", "fig_count")
 
@@ -369,6 +369,22 @@ def main():
             ecmwf.ALIAS[cycle] = (ec_cycle, int((t0 - datetime.strptime(ec_cycle, "%Y%m%d%H").replace(
                 tzinfo=timezone.utc)).total_seconds() // 3600))
         print("ECMWF cycle", ec_cycle, ecmwf.ALIAS.get(cycle), flush=True)
+
+    # Arabian Sea tropical systems (tropic.py; Fahad, 2 Dec 2026: «هذا احد اهم المؤثرات ع طقس الجزيرة.. مثله مثل
+    # الاخاديد.. المفترض ما نغفل عنه»): GFS and ECMWF each alone, 15 days, read beside the rest of the run
+    tc_box = {}
+
+    def _tropic():
+        try:
+            import tropic
+            tc_box["tc"] = tropic.run(cycle, os.path.join(out, "fig"), log=lambda *a: print(*a, flush=True),
+                                      ec_cycle=ec_cycle if maps_only else None)
+        except Exception as e:  # noqa: BLE001
+            print("tropic failed:", repr(e), flush=True)
+    import threading as _th
+    tc_thread = _th.Thread(target=_tropic, daemon=True)
+    if os.environ.get("TROPIC", "1") == "1":
+        tc_thread.start()
 
     # 1. analyses of the last HIST_DAYS days (cached)
     hist = {}
@@ -1075,6 +1091,8 @@ def main():
                              log=lambda *a: print(*a, flush=True))
     except Exception as e:  # noqa: BLE001
         print("lowwarm failed:", repr(e), flush=True)
+    if tc_thread.is_alive() or tc_thread.ident:
+        tc_thread.join(timeout=1800)
     surge = []
     for row in pw_rows[1:11]:
         for key, (name, *_b) in BOXES.items():
@@ -1087,7 +1105,7 @@ def main():
         # the official index lags by two days; today's value is the calibrated GFS estimate
         "rmm_today": next((x for x in fc_rmm if x["d"] == t0.strftime("%Y-%m-%d")), None),
         "waves": wave_rows, "conv": conv_rows, "collide": collide_out, "plains": plains_out, "strat": strat_out, "pattern": pattern_out, "ar": ar_data,
-        "wet_season": wet_season, "enso": enso, "rmm_jma": rmm_jma, "tb": tb_out, "olr": olr_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
+        "wet_season": wet_season, "enso": enso, "rmm_jma": rmm_jma, "tb": tb_out, "tc": tc_box.get("tc"), "olr": olr_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
         "days": [dt.strftime("%Y-%m-%d") for dt in days],
         "legends": {"pw": legend(PWA, "الماء القابل للهطول نسبة إلى المعدل", "٪", -100, 300)},
         "bounds": {"pw": [[6, 25], [39, 65]]},
