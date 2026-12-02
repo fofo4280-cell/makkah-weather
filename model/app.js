@@ -2542,6 +2542,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   const AR_AREA = { 1: "أفريقيا ونصف الكرة الغربي", 2: "غرب المحيط الهندي", 3: "شرق المحيط الهندي", 4: "القارة البحرية (إندونيسيا)",
                     5: "القارة البحرية (إندونيسيا)", 6: "غرب المحيط الهادئ", 7: "غرب المحيط الهادئ", 8: "نصف الكرة الغربي وأفريقيا" };
   const fmtDayD = new Intl.DateTimeFormat(LOC, { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+  const fmtDMo = new Intl.DateTimeFormat(LOC, { timeZone: "UTC", day: "numeric", month: "long" });
   const fmtDM = new Intl.DateTimeFormat(LOC, { timeZone: "UTC", day: "numeric" });
   const dOf = (s) => new Date(s + "T00:00:00Z");
   const strength = (a) => (a < 1 ? "ضعيف" : a < 1.5 ? "متوسط" : a < 2.5 ? "قوي" : "قوي جدًا");
@@ -2626,8 +2627,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const blocksHTML = (bs) => bs.map((b) => b.h ? `<h4 class="rsub">${b.h}</h4>` : b.p ? `<p>${b.p}</p>`
       : b.img ? `<figure class="rfig"><img src="${CL}fig/${b.img}?v=${encodeURIComponent(b.v || "")}" alt="${b.alt || ""}" loading="lazy" onerror="this.closest('figure').remove()"></figure>`
       : b.note ? `<p class="src">${b.note}</p>` : b.ul ? `<ul class="rlist">${b.ul.map((x) => `<li>${x}</li>`).join("")}</ul>`
-      : b.table ? `<div class="rtab-wrap"><table class="rgen"><thead><tr>${b.table.head.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${
-          b.table.rows.map((r) => `<tr>${r.map((x, i) => i ? `<td>${x}</td>` : `<th scope="row">${x}</th>`).join("")}</tr>`).join("")}</tbody></table></div>` : "").join("");
+      // three columns or more: each row becomes a small card on a phone (labels from the head, 2 Dec 2026)
+      : b.table ? `<div class="rtab-wrap"><table class="rgen${b.table.head.length >= 3 ? " rcard" : ""}"><thead><tr>${b.table.head.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${
+          b.table.rows.map((r) => `<tr>${r.map((x, i) => i ? `<td data-l="${String(b.table.head[i] || "").replace(/"/g, "&quot;")}">${x}</td>` : `<th scope="row">${x}</th>`).join("")}</tr>`).join("")}</tbody></table></div>` : "").join("");
     const secHTML = (s, k) => {
       if (s.blocks) return blocksHTML(s.blocks);
       if (!s.table || !s.table.length) return s.lines.map((l, i) => para(l, i, k)).join("");
@@ -2647,18 +2649,18 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (now) {
       // phase 2 is "weakly supportive" as in the report: the 25-season study found it near normal (16 Nov 2026)
       const wet = [1, 7, 8].includes(now.phase), weak = now.phase === 2, season = st.wet_season;
-      html += `<div class="mjo-big"><span>التذبذب الآن في <b>الطور ${num(now.phase)}</b></span><span>بشدة ${num(now.amp, 1)} (${strength(now.amp)})</span></div>
+      html += `<div class="mjo-big"><span>التذبذب الآن في <b>الطور ${num(now.phase)}</b></span><span>بشدة ${num(now.amp, 2)} (${strength(now.amp)})</span></div>
         <div class="mjo-row"><span>الحمل العميق المصاحب</span><span>${AR_AREA[now.phase]}</span></div>
         <div class="mjo-row"><span>أثره على المملكة</span><span class="${season ? (wet || weak ? "wet" : "dry") : ""}">${
           now.amp < 1 ? "ضعيف التأثير لأن التذبذب ضعيف" : !season ? "خارج موسم الأمطار، تأثيره محدود" : wet ? "طور رطب: يدعم الأمطار"
           : weak ? "داعم ضعيف: أثر الطور ٢ قريب من المعتاد، والأقوى الطوران ٨ و١" : "طور جاف: يكبت الأمطار"}</span></div>
         <div class="mjo-row"><span>${now === st.rmm_now ? "آخر رصد" : now.d === todayISO() ? "اليوم (تقدير من جي إف إس)" : "تقدير جي إف إس"}</span><span>${fmtDayD.format(dOf(now.d))}</span></div>` +
-        (st.rmm_today && obsNow ? `<div class="mjo-row"><span>آخر رصد رسمي</span><span>${fmtDayD.format(dOf(obsNow.d))}: الطور ${num(obsNow.phase)} بشدة ${num(obsNow.amp, 1)}</span></div>` : "");
+        (st.rmm_today && obsNow ? `<div class="mjo-row"><span>آخر رصد رسمي</span><span>${fmtDayD.format(dOf(obsNow.d))}: الطور ${num(obsNow.phase)} بشدة ${num(obsNow.amp, 2)}</span></div>` : "");
     }
     if (st.rmm_fc && st.rmm_fc.length) {
       const i0 = Math.max(0, st.rmm_fc.findIndex((x) => x.d === now.d));
       const f = st.rmm_fc[Math.min(i0 + 10, st.rmm_fc.length - 1)];
-      html += `<div class="mjo-row"><span>بعد عشرة أيام تقريبًا</span><span>الطور ${num(f.phase)} بشدة ${num(f.amp, 1)}</span></div>`;
+      html += `<div class="mjo-row"><span>بعد عشرة أيام تقريبًا</span><span>الطور ${num(f.phase)} بشدة ${num(f.amp, 2)}</span></div>`;
     }
     $("mjoNow").innerHTML = `<h3>التذبذب المداري (مادن-جوليان)</h3>` + html;
     // the maps refresh after every run (maps.yml, 28 Nov 2026): maps_cycle / ec_cycle name the runs behind the maps
@@ -3709,8 +3711,17 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (!waveCard.done) { $("waveDay").value = todayIdx(rows.map((r) => r.d)); waveCard.done = true; }
     $("waveDay").oninput = (e) => show(+e.target.value);
     show(+$("waveDay").value || 0);
-    const items = rows.filter((r) => r.d >= todayISO()).slice(0, 8).filter((r) => r.trough).map((r) =>
-      `<div class="wave-row"><span>${fmtDayD.format(dOf(r.d))}</span><span>أخدود فوق ${r.trough.area} بعمق <b>${num(Math.abs(r.trough.v))}</b> م</span></div>`);
+    // consecutive days over the same area are one trough: one row with its days and its deepest day (2 Dec 2026)
+    const spells = [];
+    rows.filter((r) => r.d >= todayISO()).slice(0, 8).forEach((r) => {
+      const last = spells[spells.length - 1];
+      if (!r.trough) { if (last) last.open = false; return; }
+      if (last && last.open && last.area === r.trough.area) { last.b = r.d; if (Math.abs(r.trough.v) > last.v) { last.v = Math.abs(r.trough.v); last.dv = r.d; } }
+      else spells.push({ area: r.trough.area, a: r.d, b: r.d, v: Math.abs(r.trough.v), dv: r.d, open: true });
+    });
+    const items = spells.map((t) => t.a === t.b
+      ? `<div class="wave-row"><span>${fmtDayD.format(dOf(t.a))}</span><span>أخدود فوق ${t.area} بعمق <b>${num(t.v)}</b> م</span></div>`
+      : `<div class="wave-row"><span>${(t.a.slice(0, 7) === t.b.slice(0, 7) ? fmtDM : fmtDMo).format(dOf(t.a))} إلى ${fmtDMo.format(dOf(t.b))}</span><span>أخدود فوق ${t.area}، أعمقه <b>${num(t.v)}</b> م ${fmtDayD.format(dOf(t.dv))}</span></div>`);
     $("waveList").innerHTML = items.length ? `<h4 class="sub">الأخاديد القريبة من المملكة</h4>` + items.join("")
       : `<p class="muted">لا أخاديد واضحة قرب المملكة في الأيام السبعة القادمة.</p>`;
   }
