@@ -2963,6 +2963,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("pwDay").max = Math.max(0, days.length - 1);
     if (!pwMapCard.done) { $("pwDay").value = todayIdx(days); pwMapCard.done = true; }
     $("pwDay").oninput = (e) => show(+e.target.value);
+    $("pwDay")._tOf = (i) => days[i] && days[i] + "T15";
     show(+$("pwDay").value || 0);
   }
 
@@ -3285,6 +3286,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (!ksaCard.done) { place(todayIdx(K.days)); ksaCard.done = true; }
     else $("ksaDay").max = hm() ? KF.length - 1 : Math.max(0, K.days.length - 1);
     $("ksaDay").oninput = show;
+    $("ksaDay")._tOf = (i) => { if (hm()) { const f = KF[i]; return f && K.days[f.k] + "T" + String(f.h).padStart(2, "0"); } return K.days[i] && K.days[i] + "T15"; };
     show();
   }
 
@@ -3393,6 +3395,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     kwSetup();
     if (!CARDED(K)) kmapNames($("kwInner"), K.extent || [33, 57.5, 14, 33.5]);
     $("kwDay").max = Math.max(0, K.days.length - 1);
+    $("kwDay")._tOf = (i) => K.days[i] && K.days[i] + "T15";
     if (!kwCard.done) { $("kwDay").value = todayIdx(K.days); kwCard.done = true; }
     if (!KW.data || KW.v !== st.updated) {
       try {
@@ -3581,6 +3584,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (!tcCard.done) { placeSlider(todayIdx(T.days)); tcCard.done = true; if (lay === "sea") setSlider(); }
     else $("tcDay").max = hmode() ? TF.length - 1 : Math.max(0, T.rows.length - 1);
     $("tcDay").oninput = show;
+    $("tcDay")._tOf = (i) => { if (lay === "sea") return null; if (hmode()) { const f = TF[i]; return f && T.days[f.k] + "T" + String(f.h).padStart(2, "0"); } return T.days[i] && T.days[i] + "T11"; };
     document.querySelectorAll("#tcLayer button").forEach((x) => x.classList.toggle("on", x.dataset.l === lay));
     show();
   }
@@ -3600,6 +3604,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     rows.forEach((r, k) => (r.hours || []).forEach((o) => frames.push({ k, h: o.h, o })));
     const S = convTimeline[pre] || (convTimeline[pre] = { mode: frames.length ? "h" : "d" });
     if (!frames.length) S.mode = "d";
+    sl._tOf = (i) => { const f = S.mode === "h" ? frames[i] : null, r = rows[f ? f.k : i]; return r && r.d && r.d + "T" + (f ? p2(f.h) : "15"); };
     const hurl = (f) => `${CL}fig/${base}_${p2(f.k)}_${p2(f.h)}.webp?v=${ver}`;
     const durl = (k) => `${CL}fig/${base}_${p2(k)}.png?v=${ver}`;
     const nowH = () => new Date(Date.now() + 3 * 3600e3).getUTCHours();
@@ -3703,6 +3708,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       rivCard.done = true;
       $("rivDay").max = Math.max(0, rows.length - 1); $("rivDay").value = todayIdx(R.days);
       $("rivDay").oninput = show;
+      $("rivDay")._tOf = (i) => rows[i] && rows[i].d && rows[i].d + "T15";
     }
     show();
   }
@@ -3750,6 +3756,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
           .replace("مطر ٢٠ ملم فأكثر خلال ٢٥ كم في اليوم", "مطر ٢٠ ملم فأكثر خلال ٢٥ كم في ٢٤ ساعة");
       } else { $("rstDay").max = n - 1; $("rstDay").value = k0; }
       $("rstDay").oninput = show;
+      $("rstDay")._tOf = (i) => { const f = hm ? SF[i] : null, r = rows[f ? f.k : i]; return r && r.d && r.d + "T" + (f ? hp(f.h) : "15"); };
     }
     show();
   }
@@ -3892,6 +3899,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("waveDay").max = rows.length - 1;
     if (!waveCard.done) { $("waveDay").value = todayIdx(rows.map((r) => r.d)); waveCard.done = true; }
     $("waveDay").oninput = (e) => show(+e.target.value);
+    $("waveDay")._tOf = (i) => rows[i] && rows[i].d && rows[i].d + "T12";
     show(+$("waveDay").value || 0);
     // consecutive days over the same area are one trough: one row with its days and its deepest day (2 Dec 2026)
     const spells = [];
@@ -4028,6 +4036,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("olrTime").hidden = days.length < 2;
     $("olrDay").max = days.length - 1;
     $("olrDay").oninput = show;
+    $("olrDay")._tOf = (i) => days[i] && mk(days[i]) + "T12";
     show();
   }
 
@@ -4052,6 +4061,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("mjofDay").max = Math.max(0, days.length - 1);
     if (!mjofCard.done) { $("mjofDay").value = todayIdx(days); mjofCard.done = true; }
     $("mjofDay").oninput = show;
+    $("mjofDay")._tOf = (i) => days[i] && days[i] + "T12";
     show();
     // the line: last 60 days and the forecast; bars: share of the Kingdom with 5 mm or more (GFS first day)
     const n = m.days.length, from = Math.max(0, n - 76);
@@ -4102,6 +4112,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("twDay").max = n - 1;
     if (!twCard.done) { const ti = t.days.indexOf(todayISO()); $("twDay").value = ti >= 0 ? ti : t.t0; twCard.done = true; }
     $("twDay").oninput = show;
+    $("twDay")._tOf = (i) => t.days[i] && t.days[i] + "T12";
     show();
   }
   function beltCard() {
@@ -4141,6 +4152,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     };
     $("beltDay").max = Math.max(0, days.length - 1);
     $("beltDay").oninput = show;
+    $("beltDay")._tOf = (i) => days[i] && days[i] + "T12";
     show();
     twChart();
   }
@@ -4212,6 +4224,36 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const n = +r.max + 1; if (n < 2) return;
     r.value = (+r.value + d + n) % n; r.dispatchEvent(new Event("input"));
   }
+  // one time for each tab (Fahad, 2 Dec 2026: «وقت واحد لكل تبويب»): moving any map's slider (or ▶) moves every other
+  // map of the same tab to the nearest frame of the same moment, the same day first; each slider tells its frame times
+  // through _tOf(i) -> "YYYY-MM-DDTHH" (Makkah time)
+  const TBUS = { busy: false };
+  function tbusNearest(o, t) {
+    const n = +o.max + 1, tm = Date.parse(t + ":00:00Z"), day = t.slice(0, 10);
+    let best = -1, bd = Infinity, bestSame = -1, bdSame = Infinity;
+    for (let i = 0; i < n; i++) {
+      const u = o._tOf(i); if (!u) continue;
+      const d = Math.abs(Date.parse(u + ":00:00Z") - tm);
+      if (d < bd) { bd = d; best = i; }
+      if (u.slice(0, 10) === day && d < bdSame) { bdSame = d; bestSame = i; }
+    }
+    return bestSame >= 0 ? bestSame : bd <= 36 * 3600e3 ? best : -1;
+  }
+  $("p-mjo").addEventListener("input", (e) => {
+    const r = e.target;
+    if (TBUS.busy || !r || r.type !== "range" || !r._tOf) return;
+    const sec = r.closest("[data-sec]"), t = r._tOf(+r.value);
+    if (!sec || !t) return;
+    TBUS.busy = true;
+    try {
+      document.querySelectorAll(`#p-mjo [data-sec="${sec.dataset.sec}"] input[type=range]`).forEach((o) => {
+        if (o === r || !o._tOf || o.closest("[hidden]")) return;
+        const i = tbusNearest(o, t);
+        if (i < 0 || i === +o.value) return;
+        o.value = i; o.dispatchEvent(new Event("input"));
+      });
+    } finally { TBUS.busy = false; }
+  }, true);   // capture: the ▶ buttons send events that do not bubble
   function addPlayers() {
     document.querySelectorAll(".mjo-time").forEach((row) => {
       if (row.querySelector(".pl-btns")) return;
