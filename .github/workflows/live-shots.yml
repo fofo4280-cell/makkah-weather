@@ -8,14 +8,12 @@ permissions:
 jobs:
   shots:
     runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.55.0-noble
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
       - run: |
           npm i --no-save playwright@1.55.0
-          npx playwright install --with-deps chromium webkit
-          sudo apt-get install -y fonts-noto-core fonts-kacst >/dev/null
+          apt-get update -qq >/dev/null && apt-get install -y -qq fonts-noto-core fonts-kacst git >/dev/null || true
           cat > shot.mjs <<'JS'
           import { chromium, webkit, devices } from 'playwright';
           import fs from 'fs';
@@ -54,5 +52,5 @@ jobs:
           JS
           mkdir -p shots && node shot.mjs
       - run: |
-          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"; git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
           git add shots && git commit -m "live shots" && git push
