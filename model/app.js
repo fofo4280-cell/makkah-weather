@@ -2567,13 +2567,146 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
 
   // five summary charts, one per tab (Fahad, 29 Nov 2026: «اهنئك أبدعت ،، أضفها»; server tabx.py): a card shows only
   // when tonight's run drew its picture (mjo.json "tabx" {name: version})
+  // the fertility index and the river timetable drawn by the page itself (Fahad, 2 Dec 2026: «الخصب والنهر أولًا»,
+  // after the oscillation charts): big Arabic labels on a phone, time running right to left, a tap opens the day/city
+  const TX = (() => {
+    const C = { bg: "#171717", grid: "rgba(255,255,255,.07)", ink: "#f4f4f4", muted: "#8a8a8a", sea: "#4a86f5" };
+    const FONT = 'direction="ltr" font-family="IBM Plex Sans Arabic, Inter, -apple-system, Segoe UI, sans-serif"';
+    const DRV = [["trough", "أخدود علوي", "#6f9fd8"], ["pw", "الرطوبة", "#3fb8a6"], ["ros", "روسبي", "#b48ad8"],
+                 ["mjof", "مكوّن التذبذب", "#e0b14a"], ["mjo", "طور التذبذب", "#e0895a"], ["warm", "الحدث الدافئ", "#d86a6a"]];
+    const CLS = (v) => v >= 75 ? "خصب جدًا" : v >= 50 ? "خصب" : v >= 25 ? "ضعيف" : "عقيم";
+    const dOf_ = (iso) => new Date(iso.slice(0, 10) + "T12:00:00Z");
+    const wdS = new Intl.DateTimeFormat("ar-SA-u-nu-arab-ca-gregory", { timeZone: "UTC", weekday: "short" });
+    const dayN = (iso) => num(+iso.slice(8, 10));
+    function fertSVG(rows, waves, sel) {
+      const W = 360, H = 236, top = 30, bot = 40, L = 10, R = 30, n = rows.length, slot = (W - L - R) / n, bw = slot * .62;
+      const X = (i) => W - R - (i + .5) * slot;               // day 1 at the right
+      const Y = (v) => top + (H - top - bot) * (1 - v / 100);
+      let g = `<svg viewBox="0 0 ${W} ${H}" ${FONT} style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
+      for (const v of [25, 50, 75, 100]) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${C.grid}"/>`;
+      for (const [v, t] of [[12.5, "عقيم"], [37.5, "ضعيف"], [62.5, "خصب"], [87.5, "خصب جدًا"]])
+        g += `<text x="${W - 4}" y="${Y(v)}" font-size="8.5" fill="#5d6773" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${W - 12} ${Y(v)})">${t}</text>`;
+      for (const w of waves || []) {
+        const i = rows.findIndex((r) => r.d === w.start), j = rows.findIndex((r) => r.d === w.end);
+        if (i < 0 && j < 0) continue;
+        const a = i < 0 ? 0 : i, b = j < 0 ? n - 1 : j;
+        g += `<rect x="${X(b) - slot / 2}" y="${top - 16}" width="${(b - a + 1) * slot}" height="${H - top - bot + 16}" rx="6" fill="rgba(74,134,245,.10)"/>`;
+        g += `<text x="${(X(a) + X(b)) / 2}" y="${top - 6}" font-size="10" fill="#7da8f7" text-anchor="middle">موجة ${dayN(w.peak || w.start)}</text>`;
+      }
+      rows.forEach((r, i) => {
+        let y0 = 0;
+        const on = i === sel;
+        for (const [k, , col] of DRV) {
+          const v = r.drv[k] || 0; if (v <= 0) continue;
+          g += `<rect x="${X(i) - bw / 2}" y="${Y(y0 + v)}" width="${bw}" height="${Y(y0) - Y(y0 + v)}" fill="${col}" opacity="${sel == null || on ? .92 : .45}"/>`;
+          y0 += v;
+        }
+        g += `<text x="${X(i)}" y="${Y(r.total) - 5}" font-size="${on ? 12 : 10.5}" font-weight="700" fill="${on ? C.ink : "#c9d1db"}" text-anchor="middle">${num(r.total)}</text>`;
+        g += `<text x="${X(i)}" y="${H - bot + 14}" font-size="10" font-weight="${on ? 700 : 500}" fill="${on ? C.ink : C.muted}" text-anchor="middle">${dayN(r.d)}</text>`;
+        g += `<text x="${X(i)}" y="${H - bot + 27}" font-size="8" fill="${C.muted}" text-anchor="middle">${wdS.format(dOf_(r.d)).replace("ال", "")}</text>`;
+        if (on) g += `<rect x="${X(i) - slot / 2 + 1}" y="${top - 18}" width="${slot - 2}" height="${H - top - bot + 48}" rx="7" fill="none" stroke="rgba(255,255,255,.35)"/>`;
+        g += `<rect class="tx-hit" data-i="${i}" x="${X(i) - slot / 2}" y="0" width="${slot}" height="${H}" fill="transparent"/>`;
+      });
+      const ex = rows.map((r, i) => [r.eng, i]).filter(([e]) => e != null);
+      if (ex.length > 1) {
+        g += `<polyline points="${ex.map(([e, i]) => `${X(i)},${Y(e)}`).join(" ")}" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" pointer-events="none"/>`;
+        for (const [e, i] of ex) g += `<circle cx="${X(i)}" cy="${Y(e)}" r="3.2" fill="#fff" pointer-events="none"/>`;
+      }
+      return g + "</svg>";
+    }
+    function fertDetail(r) {
+      const parts = DRV.map(([k, lab, col]) => [lab, col, r.drv[k] || 0]).filter((x) => x[2] > 0).sort((a, b) => b[2] - a[2]);
+      return `<div class="tx-day"><b>${fmtDayD.format(dOf_(r.d))}</b><span class="tx-score">${num(r.total)} <small>من ١٠٠ · ${CLS(r.total)}</small></span></div>` +
+        (parts.length ? `<div class="tx-parts">${parts.map(([lab, col, v]) => `<span><i style="background:${col}"></i>${lab} <b>${num(v)}</b><small>/٢٠</small></span>`).join("")}</div>` : `<p class="muted">لا عامل داعم في هذا اليوم.</p>`) +
+        (r.eng != null ? `<div class="tx-eng">اجتماع المكونات فعلًا (قراءة كل ٣ ساعات): <b>${num(r.eng)}</b></div>` : "");
+    }
+    // ---- river timetable
+    const LV = [[150, "#2f6f8f", "ضعيف"], [250, "#3fb8a6", "نهر"], [400, "#e0b14a", "قوي"], [600, "#e0675a", "شديد"]];
+    const lvOf = (v) => { let c = null; for (const l of LV) if (v != null && v >= l[0]) c = l; return c; };
+    const hrAr = (iso) => { const h = +iso.slice(11, 13); return h === 0 ? "منتصف الليل" : h === 12 ? "الظهر" : `${num(h % 12)} ${h < 12 ? (h < 5 ? "فجرًا" : "صباحًا") : (h < 17 ? "عصرًا" : h < 19 ? "مساءً" : "ليلًا")}`; };
+    function spells(v) {
+      const out = []; let j = 0;
+      while (j < v.length) {
+        if (v[j] != null && v[j] >= LV[0][0]) { const a = j; while (j + 1 < v.length && v[j + 1] != null && v[j + 1] >= LV[0][0]) j++;
+          let pk = a; for (let m = a; m <= j; m++) if (v[m] > v[pk]) pk = m; out.push({ a, b: j, pk }); }
+        j++;
+      }
+      return out;
+    }
+    function rivSVG(info, sel) {
+      const t = info.t, n = t.length, rows = info.c, W = 360, nameW = 58, L = 6, top = 34, rh = 24, H = top + rows.length * rh + 8;
+      const step = (W - nameW - L) / n, X = (j) => W - nameW - (j + .5) * step;   // time runs right to left
+      let g = `<svg viewBox="0 0 ${W} ${H}" ${FONT} style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
+      t.forEach((iso, j) => {
+        if (iso.slice(11, 13) === "00" && j) g += `<line x1="${X(j) + step / 2}" x2="${X(j) + step / 2}" y1="${top - 22}" y2="${H - 6}" stroke="rgba(255,255,255,.09)"/>`;
+        if (iso.slice(11, 13) === "12") g += `<text x="${X(j)}" y="${top - 18}" font-size="10" fill="${C.muted}" text-anchor="middle">${wdS.format(dOf_(iso)).replace("ال", "")} ${dayN(iso)}</text>`;
+      });
+      rows.forEach((c, r) => {
+        const y = top + r * rh + rh / 2, on = r === sel;
+        if (on) g += `<rect x="2" y="${y - rh / 2 + 1}" width="${W - 4}" height="${rh - 2}" rx="7" fill="rgba(255,255,255,.06)"/>`;
+        g += `<line x1="${L}" x2="${W - nameW}" y1="${y}" y2="${y}" stroke="#222a33" stroke-width="7" stroke-linecap="round"/>`;
+        c.v.forEach((v, j) => { const l = lvOf(v); if (l) g += `<rect x="${X(j) - step * .46}" y="${y - 7}" width="${step * .92}" height="14" rx="3.5" fill="${l[1]}"/>`; });
+        for (const s of spells(c.v)) if (s.b - s.a >= 1) g += `<text x="${X(s.pk)}" y="${y + .5}" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="middle">${num(c.v[s.pk])}</text>`;
+        g += `<text x="${W - 6}" y="${y}" font-size="12" font-weight="${on ? 700 : 600}" fill="${on ? C.ink : "#dfe5ec"}" text-anchor="end" dominant-baseline="middle">${c.n}</text>`;
+        g += `<rect class="tx-hit" data-i="${r}" x="0" y="${y - rh / 2}" width="${W}" height="${rh}" fill="transparent"/>`;
+      });
+      return g + "</svg>";
+    }
+    function rivDetail(info, r) {
+      const c = info.c[r], sp = spells(c.v), t = info.t;
+      if (!sp.length) return `<div class="tx-day"><b>${c.n}</b></div><p class="muted">لا يصل النهر الجوي إلى ${c.n} في الأيام الخمسة القادمة.</p>`;
+      return `<div class="tx-day"><b>${c.n}</b></div>` + sp.map((s) => {
+        const l = lvOf(c.v[s.pk]), hrs = (s.b - s.a + 1) * 6;
+        const start = s.a === 0 ? "فوقها الآن" : `يصل ${fmtDayD.format(dOf_(t[s.a]))} ${hrAr(t[s.a])}`;
+        const pkW = s.pk === s.a ? "" : t[s.pk].slice(0, 10) === t[s.a].slice(0, 10) ? ` ${hrAr(t[s.pk])}` : ` ${fmtDayD.format(dOf_(t[s.pk]))} ${hrAr(t[s.pk])}`;
+        return `<div class="tx-spell"><i style="background:${l[1]}"></i>${start}، ${s.pk === s.a ? "بشدة" : "ذروته"} <b>${num(c.v[s.pk])}</b> (${l[2]})${pkW}، ويبقى نحو ${num(hrs)} ساعة.</div>`;
+      }).join("");
+    }
+    const KEY = LV.map(([v, col, lab]) => `<span><i style="background:${col}"></i>${lab} من ${num(v)}</span>`).join("");
+    const FKEY = DRV.map(([, lab, col]) => `<span><i style="background:${col}"></i>${lab}</span>`).join("") + `<span><i class="ln"></i>اجتماع المكونات</span>`;
+    return { fertSVG, fertDetail, rivSVG, rivDetail, spells, KEY, FKEY };
+  })();
+  function txFert() {
+    const T = M.st.tabx || {}, rows = T.fertility_rows, box = $("txFert");
+    if (!box || !rows || !rows.length) return false;
+    const waves = (M.st.wave_watch || {}).waves || [];
+    let sel = rows.findIndex((r) => r.d === todayISO()); if (sel < 0) sel = 0;
+    const draw = () => {
+      box.innerHTML = TX.fertSVG(rows, waves, sel);
+      $("txFertDay").innerHTML = TX.fertDetail(rows[sel]);
+      box.querySelectorAll(".tx-hit").forEach((h) => h.onclick = () => { sel = +h.dataset.i; draw(); });
+    };
+    $("txFertKey").innerHTML = TX.FKEY;
+    draw();
+    return true;
+  }
+  function txRiv() {
+    const T = M.st.tabx || {}, info = T.rivtt_info, box = $("txRiv");
+    if (!box || !info || !info.c) return false;
+    let sel = info.c.findIndex((c) => c.k === "jeddah");
+    const first = info.c.map((c, i) => [TX.spells(c.v)[0], i]).filter(([s]) => s).sort((a, b) => a[0].a - b[0].a)[0];
+    if (first && !(sel >= 0 && TX.spells(info.c[sel].v).length)) sel = first[1];   // Jeddah when the river reaches it
+    if (sel < 0) sel = 0;
+    const draw = () => {
+      box.innerHTML = TX.rivSVG(info, sel);
+      $("txRivCity").innerHTML = TX.rivDetail(info, sel);
+      box.querySelectorAll(".tx-hit").forEach((h) => h.onclick = () => { sel = +h.dataset.i; draw(); });
+    };
+    $("txRivKey").innerHTML = TX.KEY;
+    draw();
+    return true;
+  }
   function tabxCards() {
     const T = M.st.tabx || {};
     for (const k of ["yesterday", "fertility", "humcol", "rivtt", "convclock"]) {
       const c = $("tx_" + k); if (!c) continue;
       c.hidden = !T[k]; if (!T[k]) continue;
       const u = `${CL}fig/${k}.png?v=${encodeURIComponent(T[k])}`;
-      $("tx_" + k + "_img").src = u; $("tx_" + k + "_a").href = u;
+      // drawn by the page when the numbers are there, the picture otherwise
+      const svg = k === "fertility" ? txFert() : k === "rivtt" ? txRiv() : false;
+      const fw = $("tx_" + k + "_a").closest(".figwrap"), sv = $("tx_" + k + "_svg");
+      if (fw) fw.hidden = svg; if (sv) sv.hidden = !svg;
+      if (!svg) { $("tx_" + k + "_img").src = u; $("tx_" + k + "_a").href = u; }
     }
   }
   async function mjoOpen() {
