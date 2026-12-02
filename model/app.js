@@ -500,7 +500,15 @@
     // the outer fade is long and soft (29 Nov 2026, Fahad: «لم تصلح القص»): a ramp of ~50 km still read as a cut line where a
     // grid ends (north of Kuwait, or beside a grid that has not finished yet); now it dissolves over ~130 km with a smoothstep
     const FADE_KM = 130;
-    for (let p = 0; p < W * H; p++) { const t = Math.max(0, Math.min(1, (dist[p] * cell * 3 - 6) / FADE_KM)); fade[p] = t * t * (3 - 2 * t); }
+    // 2 Dec 2026 (Fahad: «البحر الأحمر والخليج العربي مطموس»): the long ramp is only for MIXING into the 9 km run; the
+    // see-through fade at the outer edge (used where no 9 km picture lies under) is short, so the seas near the grids'
+    // edges keep their real colours instead of being washed out over 130 km
+    const fadeA = new Float32Array(W * H), FADE_A_KM = 35;
+    for (let p = 0; p < W * H; p++) {
+      const km = dist[p] * cell * 3 - 6;
+      let t = Math.max(0, Math.min(1, km / FADE_KM)); fade[p] = t * t * (3 - 2 * t);
+      t = Math.max(0, Math.min(1, km / FADE_A_KM)); fadeA[p] = t * t * (3 - 2 * t);
+    }
     // Seams (29 Nov 2026, Fahad: «مقصوص غير مندمج»): where one grid ends INSIDE another (not at the outer edge of all
     // of them). The grids overlap by only ~15 km, and next to its own boundary a grid has not spun its rain up yet, so two
     // grids can disagree completely across that line (west grid wet, centre grid dry): the 15 km blend still showed a
@@ -553,7 +561,7 @@
       }
       bg = { fx0, fy0, fw: fx1 - fx0, fh: fy1 - fy0, x0, y0, rw, rh, wt };
     }
-    const geo = { key, W, H, bounds: [[s, w], [n, e]], doms, fade, gaps: Int32Array.from(gaps), seam: nSeam ? seam : null,
+    const geo = { key, W, H, bounds: [[s, w], [n, e]], doms, fade, fadeA, gaps: Int32Array.from(gaps), seam: nSeam ? seam : null,
       seamR: Math.max(2, Math.round(14 / pxKm)), bg };
     if (MOS.geos.size >= 4) MOS.geos.delete(MOS.geos.keys().next().value);
     MOS.geos.set(key, geo);
@@ -662,7 +670,7 @@
       if (isNaN(v) || v < L2.vmin) continue;
       const i = Math.max(0, Math.min(255, Math.round((tfv(v, L2.tf) - L2.t0) / (L2.t1 - L2.t0) * 255)));
       o[p * 4] = L2.lut[i * 4]; o[p * 4 + 1] = L2.lut[i * 4 + 1]; o[p * 4 + 2] = L2.lut[i * 4 + 2];
-      o[p * 4 + 3] = L2.lut[i * 4 + 3] * geo.fade[p];
+      o[p * 4 + 3] = L2.lut[i * 4 + 3] * geo.fadeA[p];
     }
     oc.putImageData(od, 0, 0);
     return new Promise((ok) => out.toBlob((b) => ok(b ? { url: URL.createObjectURL(b), bounds: geo.bounds } : null), "image/png"));
@@ -783,9 +791,9 @@
     const out = document.createElement("canvas"); out.width = W; out.height = H;
     const oc = out.getContext("2d"), od = oc.createImageData(W, H), o = od.data;
     for (let p = 0; p < N; p++) {
-      let v = V[p], a = geo.fade[p];
+      let v = V[p], a = geo.fadeA[p];
       if (VB && VB[p] === VB[p]) {   // 3 km where it is well inside its grids, the 9 km run elsewhere, a smooth mix between
-        v = v === v ? VB[p] + a * (v - VB[p]) : VB[p];
+        v = v === v ? VB[p] + geo.fade[p] * (v - VB[p]) : VB[p];
         a = Math.max(a, AB[p]);
       }
       if (isNaN(v) || v < 0) continue;
@@ -856,7 +864,7 @@
         const a = A[p];
         if (!(a > 0)) continue;
         o[p * 4] = R[p] / a; o[p * 4 + 1] = G[p] / a; o[p * 4 + 2] = B[p] / a;
-        o[p * 4 + 3] = 255 * a * geo.fade[p];
+        o[p * 4 + 3] = 255 * a * geo.fadeA[p];
       }
       oc.putImageData(od, 0, 0);
       return new Promise((ok) => out.toBlob((b) => ok(b ? { url: URL.createObjectURL(b), bounds: geo.bounds } : null), "image/png"));
