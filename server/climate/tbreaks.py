@@ -176,5 +176,5 @@ def run(rows, fig_dir, log=print):
     draw(tb, os.path.join(fig_dir, "tb_00.png"))
     log("tbreaks:", tb["d"], SECT[tb["sec"]][0], "amp", tb["amp"], "speed", tb["speed"], "dwell", tb["dwell_now"],
         "next", tb["next"])
-    tb.pop("path", None)
+    # the path stays: the page draws the chart itself (SVG, Fahad 2 Dec 2026)
     return tb
