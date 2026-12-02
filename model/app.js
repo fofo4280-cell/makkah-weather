@@ -341,9 +341,9 @@
       items.push({ id: m, url, bounds: ms[k].bounds });
     });
     const bg = d.bg;
-    if (bg && items.length) {   // the 9 km Kingdom run, when it holds this frame's whole window
-      const okB = (!bg.products || bg.products.includes(S.prod)) && (f.single ? bg[S.prod] && span(bg) >= full
-        : f.date ? span(bg) >= full : (bg.hours || []).includes(f.h));
+    if (bg && items.length) {   // the 9 km Kingdom run, only when its window is exactly the 3 km one (a finished 24 h total beside 3 km totals still running would mix windows)
+      const okB = (!bg.products || bg.products.includes(S.prod)) && (f.single ? bg[S.prod] && span(bg) === full
+        : f.date ? span(bg) === full : (bg.hours || []).includes(f.h));
       const name = f.single ? "main" : f.date ? f.date : String(f.h).padStart(3, "0");
       if (okB) items.push({ id: "bg", url: `${bg.base}runs/${S.run}/sa/${S.prod}/${name}.png`, bounds: bg.bounds, bg: true });
     }
