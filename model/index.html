@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261202sum1">
+<link rel="stylesheet" href="style.css?v=20261202tx1">
 </head>
 <body>
 <div class="app">
@@ -95,7 +95,12 @@
         <div data-sec="phase" class="card" id="tx_fertility" hidden>
           <h3>مؤشر الخصب للأيام الخمسة عشر</h3>
           <div class="figwrap" dir="ltr"><a id="tx_fertility_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_fertility_img" alt="مؤشر الخصب للأيام الخمسة عشر" style="width:100%;display:block;border-radius:12px"></a></div>
-          <p class="hint">عمود لكل يوم من ٠ إلى ١٠٠، وكل لون فيه عامل من الصورة الكبيرة يضيف حتى ٢٠ نقطة: الأزرق للأخدود العلوي، والأخضر للرطوبة، والبنفسجي لموجة روسبي، والأصفر لمكوّن التذبذب فوق المملكة، والبرتقالي لطور التذبذب الداعم، والأحمر للحدث الدافئ السطحي. الرقم فوق العمود مجموعها. والخط الأبيض قراءة المكونات كل ٣ ساعات للأيام الخمسة القريبة، أي هل التقت الرطوبة والرفع فعلًا. الشريط الفاتح نافذة موجة.</p>
+          <div id="tx_fertility_svg" hidden>
+            <div id="txFert"></div>
+            <div class="tx-key" id="txFertKey"></div>
+            <div class="tx-box" id="txFertDay"></div>
+          </div>
+          <p class="hint">المس أي يوم لترى مكوّناته. عمود لكل يوم من ٠ إلى ١٠٠، اليوم على اليمين، وكل لون عامل من الصورة الكبيرة يضيف حتى ٢٠ نقطة، والرقم فوق العمود مجموعها. والخط الأبيض قراءة المكونات كل ٣ ساعات للأيام الخمسة القريبة، أي هل التقت الرطوبة والرفع فعلًا. الشريط الأزرق الخافت نافذة موجة.</p>
         </div>
         <div data-sec="phase" class="card" id="olrCard" hidden>
           <h3>الحمل الحراري المداري ومركز التذبذب</h3>
@@ -287,7 +292,13 @@
         <div data-sec="river" class="card" id="tx_rivtt" hidden>
           <h3>جدول وصول النهر إلى المدن</h3>
           <div class="figwrap" dir="ltr"><a id="tx_rivtt_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_rivtt_img" alt="جدول وصول النهر إلى المدن" style="width:100%;display:block;border-radius:12px"></a></div>
-          <p class="hint">مثل لوحة مواعيد القطارات: لكل مدينة في الغرب، متى يصل النهر الجوي (من النموذج الأوروبي كل ٦ ساعات بتوقيت مكة)، والرقم داخل الشريط ذروة شدته، والرقم بعده عدد ساعات بقائه. الأزرق نهر ضعيف من ١٥٠، والأخضر نهر من ٢٥٠، والأصفر قوي من ٤٠٠، والأحمر شديد من ٦٠٠. والنهر وقود فقط، لا يمطر إلا مع رافع.</p>
+          <div id="tx_rivtt_svg" hidden>
+            <div class="osc-seg" id="txRivSeg" hidden></div>
+            <div id="txRiv"></div>
+            <div class="tx-key" id="txRivKey"></div>
+            <div class="tx-box" id="txRivCity"></div>
+          </div>
+          <p class="hint">اختر المنطقة، والمس أي مدينة لترى موعد وصول النهر وذروته ومدة بقائه. مثل لوحة مواعيد القطارات: لكل مدينة في الغرب، متى يصل النهر الجوي (من النموذج الأوروبي كل ٦ ساعات بتوقيت مكة)، والرقم داخل الشريط ذروة شدته، والرقم بعده عدد ساعات بقائه. الأزرق نهر ضعيف من ١٥٠، والأخضر نهر من ٢٥٠، والأصفر قوي من ٤٠٠، والأحمر شديد من ٦٠٠. والنهر وقود فقط، لا يمطر إلا مع رافع.</p>
         </div>
         <div data-sec="river" class="card" id="rstCard" hidden>
           <h3>العواصف الرعدية على مسار النهر</h3>
@@ -364,7 +375,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261202sum1"></script>
+<script src="app.js?v=20261202tx1"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>
