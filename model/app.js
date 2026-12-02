@@ -1368,7 +1368,7 @@
     $("timeRange").max = Math.max(0, S.frames.length - 1);
     $("timeRange").value = S.idx;
     satSync(f);
-    $("timeLabel").textContent = f ? (S.prod === "sat" ? `القمر الصناعي ${fmtClock.format(f.t)}` : S.prod === "radar" ? `الرادار ${fmtClock.format(f.t)}` : `البرق في الساعة المنتهية ${fmtClock.format(f.t)}`)
+    $("timeLabel").textContent = f ? (S.prod === "sat" ? (SAT.range === "d2" ? `القمر الصناعي ${fmtStamp.format(f.t)}` : `القمر الصناعي ${fmtClock.format(f.t)}`) : S.prod === "radar" ? `الرادار ${fmtClock.format(f.t)}` : `البرق في الساعة المنتهية ${fmtClock.format(f.t)}`)
       : S.prod === "sat" ? (SAT.failed ? "تعذّر جلب صور القمر الصناعي، سيُعاد المحاولة" : "جارٍ جلب صور القمر الصناعي…")
       : S.prod === "radar" ? "جارٍ جلب صور الرادار…"
       : LX.busy ? "جارٍ جلب رصد البرق…" : "تعذّر جلب رصد البرق، سيُعاد المحاولة";
@@ -1403,11 +1403,14 @@
   // as white over the night lights. The cooling rings still read the infrared of Meteosat over the Indian Ocean.
   const SAT_BOX = { s: 12, n: 34, w: 32, e: 60 };
   const SAT_STEP = 10 * 60e3, SAT_BACK = 3 * 3600e3, SAT_IR_STEP = 15 * 60e3;
+  // how far back the slider goes (Fahad 2 Dec 2026: «المهم عندي أتابع حركة الاخاديد لما تكون نشطة»): the last 3 hours
+  // every 10 minutes, or the last 2 days every hour to follow a trough across the Mediterranean and the Kingdom
+  const SAT_RANGES = { h3: [SAT_STEP, SAT_BACK, "آخر ٣ ساعات"], d2: [3600e3, 48 * 3600e3, "آخر يومين (كل ساعة)"] };
   const SAT_GEO = "mtg_fd:rgb_geocolour";
   // a top cools when it is brighter than ANY pixel of the earlier picture within about 30 km (r pixels): a cloud
   // that only moves does not count, a cloud that grows upward does
   const SAT_COOL = { dg: 30, g: 175, cell: 0.25, n: 6, r: 8 };
-  const SAT = { view: "geo", times: [], img: new Map(), tiles: new Map(), busy: 0,
+  const SAT = { view: "geo", range: SAT_RANGES[store.get("satr")] ? store.get("satr") : "h3", times: [], img: new Map(), tiles: new Map(), busy: 0,
     failed: false, end: 0, endAt: 0, layer: null, rings: null, cool: [] };
   map.createPane("sat"); map.getPane("sat").style.zIndex = 610; map.getPane("sat").style.pointerEvents = "none";
   // the detailed infrared picture over the Kingdom, read for the cooling rings only (not drawn)
@@ -1567,9 +1570,11 @@
     const run = SAT.busy = Date.now();
     if (!SAT.endAt || Date.now() - SAT.endAt > 5 * 60e3) { const e = await satLatest(); if (e) { SAT.end = e; SAT.endAt = Date.now(); } }
     SAT.failed = !SAT.end;
-    const top = Math.floor((SAT.end || Date.now() - 25 * 60e3) / SAT_STEP) * SAT_STEP;
+    const [step, back] = SAT_RANGES[SAT.range];
+    const top = Math.floor((SAT.end || Date.now() - 25 * 60e3) / SAT_STEP) * SAT_STEP, last = Math.floor(top / step) * step;
     const times = [];
-    for (let t = top - SAT_BACK; t <= top; t += SAT_STEP) times.push(t);
+    for (let t = last - back; t <= last; t += step) times.push(t);
+    if (last !== top) times.push(top);   // the newest picture always last
     const changed = times.join() !== SAT.times.join();
     SAT.times = times;
     for (const [k, l] of SAT.tiles) { const t = +k.replace(/^\D+/, ""); if (t < times[0]) { if (map.hasLayer(l)) map.removeLayer(l); SAT.tiles.delete(k); } }
@@ -1672,8 +1677,17 @@
   }
   function satLegend() {
     setMini("linear-gradient(to right, #1c2340, #3b4a78, #9fc3ef, #f2f2f2, #e8b45a)");
-    $("legend").innerHTML = `<div class="legend-title"><span>الأقمار الصناعية بالألوان الطبيعية، صورة كل ١٠ دقائق، والدوائر الحمراء قمم تبرد بسرعة</span><span id="liCount"></span></div>
+    const chips = Object.entries(SAT_RANGES).map(([k, [, , n]]) => `<button type="button" class="chip${k === SAT.range ? " active" : ""}" data-satr="${k}">${n}</button>`).join("");
+    $("legend").innerHTML = `<div class="legend-title"><span>الأقمار الصناعية بالألوان الطبيعية، والدوائر الحمراء قمم تبرد بسرعة</span><span id="liCount"></span></div>
+      <div class="sat-chips">${chips}</div>
       <div class="legend-title"><span>نهارًا كما تراها العين، وليلًا السحب العالية بيضاء والمنخفضة والضباب زرقاء فاتحة وأضواء المدن ذهبية</span></div>`;
+    $("legend").querySelectorAll("[data-satr]").forEach((b) => b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (SAT.range === b.dataset.satr) return;
+      SAT.range = b.dataset.satr; store.set("satr", SAT.range);
+      satOff(); SAT.busy = 0; satLegend();
+      satLoad().then(() => { S.frames = SAT.times.map((t) => ({ t })); S.idx = S.frames.length - 1; liShow(); });
+    }));
     satNote();
   }
 
