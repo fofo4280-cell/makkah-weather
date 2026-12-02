@@ -161,7 +161,7 @@ def maps_cycle():
 
 # the keys of mjo.json that the maps refresh replaces (the page's maps and their tables); the report and everything
 # it reads stay as the night run wrote them (Fahad: the report once a day at midnight)
-MAP_KEYS = ("rmm_now", "rmm_obs", "rmm_fc", "fit", "rmm_today", "waves", "rmm_jma", "olr", "lowwarm", "pw", "pw_ec",
+MAP_KEYS = ("rmm_now", "rmm_obs", "rmm_fc", "fit", "rmm_today", "waves", "rmm_jma", "tb", "olr", "lowwarm", "pw", "pw_ec",
             "pw_model", "pw_reg", "days", "legends", "bounds", "geo", "figs", "marks", "tw", "twf", "ksa", "taifc",
             "rsflow", "river", "belt_stack", "mjof", "fig_count")
 
@@ -1038,6 +1038,7 @@ def main():
     # the JMA MJO index (OLR + u850 + u200, ENSO removed), the one Dr. Khalid reads; used by the seasonal outlook
     # (Fahad, 19 Nov 2026: «اجعل التذبذب كما لدى الدكتور تمامًا»)
     rmm_jma = []
+    tb_out = None
     try:
         txt_j = get("https://ds.data.jma.go.jp/tcc/tcc/products/clisys/mjo/figs/olr0-sst1_1991-2021/rmm8.csv").decode("latin-1")
         for line in txt_j.splitlines():
@@ -1047,6 +1048,13 @@ def main():
             rmm_jma.append({"d": f"{int(p_[0]):04d}-{int(p_[1]):02d}-{int(p_[2]):02d}", "r1": round(float(p_[3]), 2),
                             "r2": round(float(p_[4]), 2), "phase": int(p_[5]), "amp": round(float(p_[7]), 2),
                             "lon": round(float(p_[6]), 1)})
+        # the 45-day sub-seasonal index in four sectors (tbreaks.py; Fahad, 2 Dec 2026, after Dr. Khalid's chart)
+        try:
+            import tbreaks
+            tb_out = tbreaks.run([(date.fromisoformat(x["d"]), x["r1"], x["r2"]) for x in rmm_jma],
+                                 os.path.join(out, "fig"), log=lambda *a: print(*a, flush=True))
+        except Exception as e:  # noqa: BLE001
+            print("tbreaks failed:", repr(e), flush=True)
         rmm_jma = rmm_jma[-60:]
         print("rmm jma:", rmm_jma[-1] if rmm_jma else None, flush=True)
     except Exception as e:  # noqa: BLE001
@@ -1079,7 +1087,7 @@ def main():
         # the official index lags by two days; today's value is the calibrated GFS estimate
         "rmm_today": next((x for x in fc_rmm if x["d"] == t0.strftime("%Y-%m-%d")), None),
         "waves": wave_rows, "conv": conv_rows, "collide": collide_out, "plains": plains_out, "strat": strat_out, "pattern": pattern_out, "ar": ar_data,
-        "wet_season": wet_season, "enso": enso, "rmm_jma": rmm_jma, "olr": olr_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
+        "wet_season": wet_season, "enso": enso, "rmm_jma": rmm_jma, "tb": tb_out, "olr": olr_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
         "days": [dt.strftime("%Y-%m-%d") for dt in days],
         "legends": {"pw": legend(PWA, "الماء القابل للهطول نسبة إلى المعدل", "٪", -100, 300)},
         "bounds": {"pw": [[6, 25], [39, 65]]},
