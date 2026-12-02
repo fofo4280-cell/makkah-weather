@@ -175,6 +175,18 @@ def draw_humcol(C, path):
     fig.subplots_adjust(left=.13, right=.97, top=.89, bottom=.13, hspace=.28)
     fig.savefig(path, facecolor=BG)
     plt.close(fig)
+    # the numbers for every city the ECMWF points cover, so the page draws the column itself with city buttons
+    # (Fahad, 2 Dec 2026): Makkah times, RH % per level from 1000 up (null = below the ground), and surface pressure
+    cs = []
+    for grp, cl in [("الغرب", RIV_CITY)] + RIV_MORE:
+        for k, name in cl:
+            sp = [V[f"{s}|sp|"][k] / 100 for s in steps if f"{s}|sp|" in V and k in V[f"{s}|sp|"]]
+            psfc = float(np.median(sp)) if sp else 1013.0
+            r = [[(int(round(V[f"{s}|r|{l}"][k])) if f"{s}|r|{l}" in V and k in V[f"{s}|r|{l}"] and l <= psfc + 5 else None)
+                  for l in LEV] for s in steps]
+            if any(x is not None for row in r for x in row):
+                cs.append({"k": k, "n": name, "g": grp, "ps": int(round(psfc)), "r": r})
+    return {"t": [(t0 + timedelta(hours=s)).strftime("%Y-%m-%dT%H:%M") for s in steps], "ec": ec, "lv": LEV, "c": cs}
 
 
 RIV_CITY = [("madinah", "المدينة"), ("yanbu", "ينبع"), ("rabigh", "رابغ"), ("khulais", "خليص"), ("jeddah", "جدة"),
@@ -275,6 +287,12 @@ def draw_rivtt(C, path):
 
 
 # ------------------------------------------------------------------ from the engine and the big picture
+CLOCK_GROUPS = [("الغرب", ["jeddah_makkah", "taif", "sea_s", "qunf", "c_madinah", "sea_m", "madinah", "asir", "jazan"]),
+                ("الوسط", ["qassim", "majmaah", "riyadh", "kharj", "dawasir", "bisha"]),
+                ("الشمال", ["sea_n", "c_tabuk", "duba", "tabuk", "tayma", "khaybar", "hail", "jouf", "nb"]),
+                ("الشرق والجنوب", ["hafr", "eastern", "gulf", "ahsa", "najran", "sharurah"])]
+
+
 def draw_clock(st, day0, path):
     import engine
     plt = _plt()
@@ -330,6 +348,24 @@ def draw_clock(st, day0, path):
              f"{cyc[8:10]}Z)", ha="center", color=MUTED, fontsize=8)
     fig.savefig(path, facecolor=BG)
     plt.close(fig)
+    # the numbers for every zone, so the page draws the clock as a board with region buttons (Fahad, 2 Dec 2026):
+    # per zone and day the 8 frame scores (Makkah 0, 3 .. 21 h), null where the reading has no frame
+    allz = {}
+    for d in days:
+        for k in rd[d]:
+            allz.setdefault(k, None)
+    zs = []
+    for grp, ks in CLOCK_GROUPS:
+        for k in ks:
+            if k not in allz:
+                continue
+            f = []
+            for d in days:
+                z = rd[d].get(k)
+                fr = {h: s for h, s, _K in (z["frames"] if z else [])}
+                f.append([None if h not in fr else round(float(fr[h]), 3) for h in (0, 3, 6, 9, 12, 15, 18, 21)])
+            zs.append({"k": k, "n": SHORT.get(k, k), "g": grp, "b": round(float(best.get(k, 0)), 2), "f": f})
+    return {"d": [d.isoformat() for d in days], "cyc": cyc, "z": zs}
 
 
 FERT_DRV = [("trough", "Upper trough", "#6f9fd8"), ("pw", "Moisture (PW)", "#3fb8a6"), ("ros", "Rossby", "#b48ad8"),
