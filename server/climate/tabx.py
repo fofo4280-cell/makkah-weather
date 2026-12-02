@@ -258,6 +258,10 @@ def draw_rivtt(C, path):
     fig.subplots_adjust(left=.03, right=.98, top=.86, bottom=.08)
     fig.savefig(path, facecolor=BG)
     plt.close(fig)
+    # the numbers too, so the page draws the timetable itself (Fahad, 2 Dec 2026): Makkah times, IVT kg/m/s per city
+    return {"t": [t.strftime("%Y-%m-%dT%H:%M") for t in T], "ec": ec, "lv": [t for t, _, _ in RIV_LV],
+            "c": [{"k": k, "n": name, "v": [None if not np.isfinite(x) else int(round(float(x))) for x in V[k]]}
+                  for k, name in RIV_CITY]}
 
 
 # ------------------------------------------------------------------ from the engine and the big picture
