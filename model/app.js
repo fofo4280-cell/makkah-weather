@@ -3905,7 +3905,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (T.fig) $("tropFig").src = `${CL}fig/tc_00.png?v=${encodeURIComponent(T.updated || st.updated)}`;
     $("tropFig").parentElement.hidden = !T.fig;
     const any = ["gfs", "ecmwf"].some((m) => T.models[m] && (T.models[m].systems || []).some((s) => s.tropical));
-    $("tropChip").textContent = T.alert ? T.alert + "." : any ? "حالة مدارية في التوقع، بعيدة عن الجزيرة حتى الآن" : "لا حالة مدارية في بحر العرب خلال ١٥ يومًا";
+    $("tropChip").textContent = T.alert ? T.alert.replace(/\.?$/, ".") : any ? "حالة مدارية في التوقع، بعيدة عن الجزيرة حتى الآن" : "لا حالة مدارية في بحر العرب خلال ١٥ يومًا";
     $("tropChip").className = "osc-chip " + (T.alert || any ? "on" : "off");
     const L = T.lines || {};
     $("tropNow").innerHTML = ["gfs", "ecmwf"].filter((m) => L[m]).map((m) => `<div>${L[m]}</div>`).join("") + (T.joint ? `<div><b>${T.joint}</b></div>` : "");
