@@ -340,6 +340,13 @@
       if (span(ms[k]) < full) { late++; return; }
       items.push({ id: m, url, bounds: ms[k].bounds });
     });
+    const bg = d.bg;
+    if (bg && items.length) {   // the 9 km Kingdom run, when it holds this frame's whole window
+      const okB = (!bg.products || bg.products.includes(S.prod)) && (f.single ? bg[S.prod] && span(bg) >= full
+        : f.date ? span(bg) >= full : (bg.hours || []).includes(f.h));
+      const name = f.single ? "main" : f.date ? f.date : String(f.h).padStart(3, "0");
+      if (okB) items.push({ id: "bg", url: `${bg.base}runs/${S.run}/sa/${S.prod}/${name}.png`, bounds: bg.bounds, bg: true });
+    }
     return { items, late };
   }
   function frameURL(i) {
@@ -418,13 +425,17 @@
   const MOS_SKIP = 5, MOS_RAMP = 14, MOS_STEP = 0.018;   // grid cells left out and of the fade; mosaic pixel (deg)
   const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
   const invMercY = (y) => (2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180 / Math.PI;
-  function mosaicGeo(ids) {
-    const key = S.run + MODEL + ids.join();
+  const domOf = (id) => (id === "bg" ? S.man.domains.k3 && S.man.domains.k3.bg : S.man.domains[id]);
+  function mosaicGeo(allIds) {
+    const key = S.run + MODEL + allIds.join();
     if (MOS.geos.has(key)) return MOS.geos.get(key);
-    const ds = ids.map((id) => S.man.domains[id]);
-    if (ds.some((d) => !d || !d.bounds || !d.points || d.points.x00 == null || !(d.proj || S.man.proj))) return null;
-    const s = Math.min(...ds.map((d) => d.bounds[0][0])), w = Math.min(...ds.map((d) => d.bounds[0][1]));
-    const n = Math.max(...ds.map((d) => d.bounds[1][0])), e = Math.max(...ds.map((d) => d.bounds[1][1]));
+    const ids = allIds.filter((id) => id !== "bg");
+    const ds = ids.map(domOf), bgd = allIds.includes("bg") ? domOf("bg") : null;
+    const okd = (d) => d && d.bounds && d.points && d.points.x00 != null && (d.proj || S.man.proj);
+    if (!ds.length || ds.some((d) => !okd(d)) || (bgd && !okd(bgd))) return null;
+    const ext = bgd ? [...ds, bgd] : ds;
+    const s = Math.min(...ext.map((d) => d.bounds[0][0])), w = Math.min(...ext.map((d) => d.bounds[0][1]));
+    const n = Math.max(...ext.map((d) => d.bounds[1][0])), e = Math.max(...ext.map((d) => d.bounds[1][1]));
     const ys = mercY(s), yn = mercY(n);
     const W = Math.ceil((e - w) / MOS_STEP), H = Math.ceil((yn - ys) / (MOS_STEP * Math.PI / 180));
     const px = (lon) => (lon - w) / (e - w) * W, py = (lat) => (yn - mercY(lat)) / (yn - ys) * H;
@@ -521,8 +532,29 @@
     }
     const SEAM_KM = 55, pxKm = cell * 3;
     for (let p = 0; p < W * H; p++) { const t = Math.max(0, 1 - seam[p] * pxKm / SEAM_KM); seam[p] = t * t * (3 - 2 * t); }
+    // the 9 km Kingdom run under the 3 km grids (2 Dec 2026, Fahad: «والي خارج حدود السعودية خلها تكتمل ايضا»): it fills
+    // the seas, the neighbours and any 3 km grid not finished yet; the 3 km picture fades into it over the outer ramp
+    let bg = null;
+    if (bgd) {
+      const P = bgd.points, pr = bgd.proj || S.man.proj;
+      const fx0 = px(bgd.bounds[0][1]), fx1 = px(bgd.bounds[1][1]), fy0 = py(bgd.bounds[1][0]), fy1 = py(bgd.bounds[0][0]);
+      const x0 = Math.max(0, Math.floor(fx0)), x1 = Math.min(W, Math.ceil(fx1)), y0 = Math.max(0, Math.floor(fy0)), y1 = Math.min(H, Math.ceil(fy1));
+      const rw = x1 - x0, rh = y1 - y0, wt = new Float32Array(rw * rh);
+      for (let y = 0; y < rh; y++) {
+        const lat = invMercY(yn - (y0 + y + 0.5) / H * (yn - ys));
+        for (let x = 0; x < rw; x++) {
+          const lon = w + (x0 + x + 0.5) / W * (e - w);
+          const [X, Y] = lccForward(pr, lon, lat);
+          const i = (X - P.x00) / P.dx, j = (Y - P.y00) / P.dx;
+          const edge = Math.min(i, P.nx - 1 - i, j, P.ny - 1 - j);   // in 9 km cells: fade over the outer ~10 cells
+          const t = Math.max(0, Math.min(1, (edge - 1) / 10));
+          wt[y * rw + x] = edge < 1 ? 0 : t * t * (3 - 2 * t);
+        }
+      }
+      bg = { fx0, fy0, fw: fx1 - fx0, fh: fy1 - fy0, x0, y0, rw, rh, wt };
+    }
     const geo = { key, W, H, bounds: [[s, w], [n, e]], doms, fade, gaps: Int32Array.from(gaps), seam: nSeam ? seam : null,
-      seamR: Math.max(2, Math.round(14 / pxKm)) };
+      seamR: Math.max(2, Math.round(14 / pxKm)), bg };
     if (MOS.geos.size >= 4) MOS.geos.delete(MOS.geos.keys().next().value);
     MOS.geos.set(key, geo);
     return geo;
@@ -703,10 +735,7 @@
     };
     const V = new Float32Array(N), WS = new Float32Array(N);
     let any = false;
-    geo.doms.forEach((g, k) => {
-      const im = imgs[k];
-      if (!im || !g.rw || !g.rh) return;
-      any = true;
+    const readInto = (g, im, cb) => {
       tmp.width = g.rw; tmp.height = g.rh; tc.imageSmoothingEnabled = false; tc.clearRect(0, 0, g.rw, g.rh);
       tc.drawImage(im, g.fx0 - g.x0, g.fy0 - g.y0, g.fw, g.fh);
       const px = tc.getImageData(0, 0, g.rw, g.rh).data;   // throws if the image is not readable: caller falls back
@@ -715,11 +744,26 @@
         for (let x = 0; x < g.rw; x++, p++, q++) {
           const wt = g.wt[q];
           if (wt <= 0) continue;
-          const v = px[q * 4 + 3] > 24 ? place(px[q * 4], px[q * 4 + 1], px[q * 4 + 2]) : BELOW;
-          V[p] += wt * v; WS[p] += wt;
+          cb(p, wt, px[q * 4 + 3] > 24 ? place(px[q * 4], px[q * 4 + 1], px[q * 4 + 2]) : BELOW);
         }
       }
+    };
+    geo.doms.forEach((g, k) => {
+      const im = imgs[k];
+      if (!im || !g.rw || !g.rh) return;
+      any = true;
+      readInto(g, im, (p, wt, v) => { V[p] += wt * v; WS[p] += wt; });
     });
+    let VB = null, AB = null;
+    const imB = geo.bg ? imgs[geo.doms.length] : null;
+    if (imB && geo.bg.rw && geo.bg.rh) {
+      VB = new Float32Array(N).fill(NaN); AB = new Float32Array(N);
+      readInto(geo.bg, imB, (p, wt, v) => { VB[p] = v; AB[p] = wt; });
+      const r9 = Math.max(1, Math.round(5 / (MOS_STEP * 111.32 * Math.cos(25 * Math.PI / 180))));   // ~5 km: the 9 km cells' steps smoothed away
+      const sm = boxNaN(boxNaN(VB, W, H, r9), W, H, r9);
+      for (let p = 0; p < N; p++) if (VB[p] === VB[p]) VB[p] = sm[p];
+      any = true;
+    }
     if (!any) return null;
     for (let p = 0; p < N; p++) V[p] = WS[p] > 0 ? V[p] / WS[p] : NaN;
     for (const p of geo.gaps) V[p] = NaN;
@@ -739,25 +783,33 @@
     const out = document.createElement("canvas"); out.width = W; out.height = H;
     const oc = out.getContext("2d"), od = oc.createImageData(W, H), o = od.data;
     for (let p = 0; p < N; p++) {
-      const v = V[p];
+      let v = V[p], a = geo.fade[p];
+      if (VB && VB[p] === VB[p]) {   // 3 km where it is well inside its grids, the 9 km run elsewhere, a smooth mix between
+        v = v === v ? VB[p] + a * (v - VB[p]) : VB[p];
+        a = Math.max(a, AB[p]);
+      }
       if (isNaN(v) || v < 0) continue;
       const i = Math.min(255, Math.round(v));
       o[p * 4] = L2.lut[i * 4]; o[p * 4 + 1] = L2.lut[i * 4 + 1]; o[p * 4 + 2] = L2.lut[i * 4 + 2];
-      o[p * 4 + 3] = L2.lut[i * 4 + 3] * geo.fade[p];
+      o[p * 4 + 3] = L2.lut[i * 4 + 3] * a;
     }
     oc.putImageData(od, 0, 0);
     return new Promise((ok) => out.toBlob((b) => ok(b ? { url: URL.createObjectURL(b), bounds: geo.bounds } : null), "image/png"));
   }
   function mosaicURL(items) {
     items = items.filter((x) => x.url);   // a grid with no picture for this frame neither blends nor holds the fade back
-    if (!items.length) return Promise.resolve(null);
+    const prod0 = ((items[0] || {}).url || "").split("/").slice(-2)[0], pr0 = S.man && S.man.products[prod0];
+    const valueBlend = pr0 && !(NEWPAL[prod0] && pr0.oldLegend && pr0.oldLegend.bands) && pr0.legend && pr0.legend.stops && pr0.legend.vmax != null;
+    if (!valueBlend) items = items.filter((x) => x.id !== "bg");
+    items = [...items.filter((x) => x.id !== "bg"), ...items.filter((x) => x.id === "bg")];
+    if (!items.some((x) => x.id !== "bg")) return Promise.resolve(null);
     const ids = items.map((x) => x.id), key = items.map((x) => x.url).join("|");
     if (MOS.urls.has(key)) return MOS.urls.get(key);
     const geo = mosaicGeo(ids);
     if (!geo) return Promise.resolve(null);
     const job = Promise.all(items.map((x) => (x.url ? loadImg(x.url) : null))).then((imgs) => {
       // a picture that failed to load: build the mosaic from the others, so its grid edge fades instead of cutting
-      if (imgs.some((im) => !im)) return imgs.some((im) => im) ? mosaicURL(items.filter((_, k) => imgs[k])) : null;
+      if (imgs.some((im) => !im)) return items.some((x, k) => imgs[k] && x.id !== "bg") ? mosaicURL(items.filter((_, k) => imgs[k])) : null;
       const { W, H } = geo, N = W * H;
       const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N), A = new Float32Array(N), WS = new Float32Array(N);
       const tmp = document.createElement("canvas"), tc = tmp.getContext("2d", { willReadFrequently: true });
@@ -2079,6 +2131,10 @@
       }
     } catch (e) { S.k1wait = S.runs && S.runs[0] && S.runs[0].run === run && S.runs[0].status === "running"; }
     if (stale()) return;
+    const B9 = M === "gfs" ? DATA_SA : DATA0.replace("/model-data/", "/model-data-ec-sa/");
+    let sa9 = null;
+    try { const m9 = await getJSON(`${B9}runs/${run}/manifest.json`); if (m9.domains && m9.domains.sa) sa9 = { ...m9.domains.sa, base: B9, proj: m9.proj }; } catch (e) { sa9 = null; }
+    if (stale()) return;
     const regs = await Promise.all(RG.map(async ([id, B]) => {
       try { return [B, await getJSON(`${B}runs/${run}/manifest.json`)]; } catch (e) { return null; }
     }));
@@ -2109,6 +2165,7 @@
           products: [...new Set(ds.flatMap((d) => d.products || []))],
           bounds: [[Math.min(...b.map((x) => x[0][0])), Math.min(...b.map((x) => x[0][1]))], [Math.max(...b.map((x) => x[1][0])), Math.max(...b.map((x) => x[1][1]))]] };
         for (const p of SINGLE) { const r = ds.find((d) => d[p]); if (r) k3[p] = r[p]; }
+        if (sa9) k3.bg = sa9;
         S.man.domains.k3 = k3;
       }
     }
