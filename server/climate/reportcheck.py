@@ -679,6 +679,10 @@ def check6(report, st, img=None):
                 err.append("today: the wave runs today but its 3-hourly timeline is missing")
     except Exception as e:  # noqa: BLE001
         err.append(f"wave focus not checked: {e!r}")
+    # an Arabian Sea system near Oman, Yemen or Jazan is never dropped (Fahad 2 Dec 2026)
+    tca = (st.get("tc") or {}).get("alert")
+    if tca and secs and not any((b.get("p") or "") == tca for b in secs[0].get("blocks") or []):
+        err.append("today: the Arabian Sea tropical system near the Peninsula is not stated")
     if len(secs) > 6:
         vt = " ".join(b.get("p") or "" for b in secs[6]["blocks"])
         import verif

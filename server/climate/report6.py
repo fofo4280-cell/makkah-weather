@@ -275,6 +275,9 @@ def s_today(C):
     rows = today_table(C)
     C["t6"] = rows
     B = [{"note": run_note(C)}]
+    tca = (C["st"].get("tc") or {}).get("alert")
+    if tca:          # an Arabian Sea system within 500 km of Oman, Yemen or Jazan: said first, every night it holds
+        B.append({"p": tca})
     try:
         wf = wave_focus(C)
     except Exception as e:  # noqa: BLE001
@@ -628,6 +631,14 @@ def indicators(C):
                         "تشتد بعد الظهر وتبقى فوق البحر ليلًا", "وقود الحمل إن وُجد رفع وكسر للكبح",
                         jl([n for c, n in sorted(cap, reverse=True)[:3]]),
                         "الطاقة المرتفعة وحدها لا تعني عواصف قوية، وتُقرأ مع الكبح والرطوبة الوسطى"])
+    # الحالات المدارية في بحر العرب (tropic.py; Fahad 2 Dec 2026: مثلها مثل الأخاديد، لا يُغفل عنها)
+    try:
+        import tropic
+        r_ = tropic.indicator_row(st.get("tc"))
+        if r_:
+            out.append(r_)
+    except Exception as e:  # noqa: BLE001
+        print("report6: tropical row failed:", repr(e), flush=True)
     return out
 
 
@@ -697,6 +708,13 @@ def factors(C, full):
         out.append(["الرطوبة عند ٧٠٠ هكتوباسكال غرب المملكة", f"{ar(int(an['rh']))}٪ في توقع الأوروبي",
                     "تبقى قريبة من عتبة الحالات الغزيرة المشابهة (٤٥٪)", "تجف الطبقة الوسطى",
                     "تقل الغزارة وتبقى زخات متفرقة قصيرة العمر"])
+    try:            # a tropical system nearing the Peninsula leads the decisive factors
+        import tropic
+        r_ = tropic.factor_row(C["st"].get("tc"))
+        if r_:
+            out.insert(0, r_)
+    except Exception as e:  # noqa: BLE001
+        print("report6: tropical factor failed:", repr(e), flush=True)
     if not out:
         out.append(["عودة الرطوبة مع أخدود قادم", "لا موجة قريبة", "يستمر الاستقرار", "يتقدم أخدود من الشمال الغربي مع رطوبة البحر الأحمر",
                     "تعود الزخات إلى الحجاز والشمال الغربي"])
