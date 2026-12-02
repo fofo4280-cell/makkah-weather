@@ -71,6 +71,20 @@ jobs:
                 post actions/workflows/saudi-model-ec.yml/dispatches "{\"ref\":\"main\",\"inputs\":{\"cycle\":\"${D}12\"}}" || echo "dispatch failed"
               fi
             fi
+            # a model run that failed in one region (30 Nov and 1 Dec 2026: a runner lost, one part 2 crashed) is run
+            # again once, only its failed jobs: the other regions and the restart files of part 1 are kept
+            for w in saudi-model.yml saudi-model-ec.yml; do
+              api "actions/workflows/$w/runs?per_page=3&created=%3E%3D$(date -u +%Y-%m-%d)" | python3 -c "
+          import json,sys
+          for r in json.load(sys.stdin)['workflow_runs']:
+              if r['status'] == 'completed' and r['conclusion'] == 'failure' and r['run_attempt'] == 1 and r['event'] == 'workflow_dispatch':
+                  print(r['id'])" 2>/dev/null | head -1 | while read -r id; do
+                if [ -n "$id" ] && ! busy "$w"; then
+                  echo "$(date -u +%H:%M) $w run $id failed: running its failed jobs again"
+                  post "actions/runs/$id/rerun-failed-jobs" '{}' || echo "rerun failed"
+                fi
+              done
+            done
             # the morning run over Makkah and Taif (17-19 Nov 2026) was removed on 19 Nov 2026 (Fahad)
             # the noon rain update was stopped on 14 Nov 2026 (Fahad): the midnight report is the only one
             # the night climate run: from 20:10 UTC (20 Nov 2026: compute now ~45 min with 15-day maps; publish before midnight Makkah)

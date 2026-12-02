@@ -58,8 +58,16 @@ jobs:
       - name: Wait for the GFS cycle
         if: steps.done.outputs.go == 'yes'
         run: |
-          [ "${{ github.event_name }}" = "schedule" ] || exit 0
-          H=$(date -u +%H); C=$([ "$H" -lt 12 ] && echo 00 || echo 12); D=$(date -u +%Y%m%d)
+          # a start by hand or by the keeper waits too (1 Dec 2026: the GFS 12 UTC files came at 17:00 UTC, ninety
+          # minutes late; the keeper's starts from 15:50 all failed at once on the missing files and the cycle was lost)
+          CY="${{ inputs.cycle }}"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            H=$(date -u +%H); C=$([ "$H" -lt 12 ] && echo 00 || echo 12); D=$(date -u +%Y%m%d)
+          elif [ -n "$CY" ]; then
+            D=${CY:0:8}; C=${CY:8:2}
+          else
+            exit 0
+          fi
           # the same store the model reads (AWS lags NOMADS by some minutes). A schedule GitHub fires hours early
           # (13 Nov 2026: the 02:47 try started at 12:06) waits here, not in the model jobs, whose clock starts
           # when they start (they waited 2 hours, gave up 5 minutes before the files came, and the cycle was lost)
