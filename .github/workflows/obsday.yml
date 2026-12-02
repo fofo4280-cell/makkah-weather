@@ -1,0 +1,52 @@
+# The observed-rain picture of the Makkah day that just ended (report section 7, Fahad 29 Nov 2026: «كل يوم احتاج
+# خريطة من ١٢ إلى ١٢»). The midnight report draws it before the last 3-hour satellite file (18-21 UTC) is out; this
+# job redraws it with the whole day after midnight and updates the caption. Code: saudi-wrf (server/climate/obsday.py).
+name: Observed rain full day
+
+on:
+  schedule:
+    - cron: '20 22 * * *'
+    - cron: '10 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: saudi-wrf
+          path: code
+      - run: pip install -q numpy scipy shapely pillow netCDF4 pyshtools pygrib matplotlib cartopy arabic-reshaper python-bidi
+      - name: Redraw and publish onto the latest climate-data
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          busy() {   # climate.yml or rain-midnight.yml in progress force-push or republish the report at their end
+            for w in climate.yml rain-midnight.yml; do
+              n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/$w/runs?per_page=10" \
+                --jq '[.workflow_runs[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting")] | length' 2>/dev/null || echo 0)
+              [ "$n" != "0" ] && return 0
+            done
+            return 1
+          }
+          for i in $(seq 1 60); do busy || break; echo "$(date -u +%H:%M) the night run is in progress: waiting"; sleep 300; done
+          busy && { echo "the night run still in progress: nothing done"; exit 1; }
+          for t in 1 2 3 4; do
+            rm -rf /home/runner/latest
+            git clone -q --depth 1 --branch climate-data "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /home/runner/latest
+            rc=0; python3 "$GITHUB_WORKSPACE/code/server/climate/obsday.py" patch /home/runner/latest || rc=$?
+            [ $rc = 3 ] && exit 0
+            [ $rc != 0 ] && exit 1
+            cd /home/runner/latest
+            git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" add mjo.json fig/obsrain.png
+            git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" commit -q -m "observed rain, full day $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
+            git push -q origin HEAD:climate-data && exit 0
+            cd /home/runner; sleep $((t * 10))
+          done
+          exit 1
