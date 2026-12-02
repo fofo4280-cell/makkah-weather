@@ -353,6 +353,19 @@ a { color: var(--sea); }
 .report table.rgen { min-width: 100%; border-collapse: collapse; font-size: .75rem; line-height: 1.45; table-layout: auto; }
 .report table.rgen th, .report table.rgen td { padding: 5px 6px; border-bottom: 1px solid rgba(127,127,127,.25); text-align: start; white-space: nowrap; vertical-align: top; }
 .report table.rgen thead th { color: var(--muted); background: var(--surface-2); font-weight: 700; }
+/* phone width (2 Dec 2026): two-column tables wrap; three columns or more become one small card per row */
+.report table.rgen td { white-space: normal; }
+@media (max-width: 640px) {
+  .report table.rcard thead { display: none; }
+  .report table.rcard, .report table.rcard tbody, .report table.rcard tr { display: block; width: 100%; }
+  .report table.rcard tr { padding: 8px 4px; border-bottom: 1px solid rgba(127,127,127,.25); }
+  .report table.rgen.rcard tbody th { display: inline; position: static; border: 0; background: none; padding: 0 2px; white-space: normal; }
+  .report table.rgen.rcard td:nth-child(2) { display: inline; padding: 0; color: var(--ink, #eee); }
+  .report table.rgen.rcard td:nth-child(2)::before { content: " · "; flex: none; color: var(--muted); }
+  .report table.rgen.rcard td:nth-child(3) { margin-top: 4px; }
+  .report table.rgen.rcard td { display: flex; gap: 8px; border: 0; padding: 1px 2px; }
+  .report table.rgen.rcard td::before { content: attr(data-l); color: var(--muted); flex: 0 0 5.5em; font-size: .92em; }
+}
 .report table.rgen tbody th { color: #fff; font-weight: 700; border-inline-end: 1px solid rgba(127,127,127,.2); position: sticky; inset-inline-start: 0; background: var(--surface, #161616); }
 
 /* the Kingdom map: zoom buttons and the tapped point's coordinates (17 Nov 2026) */
