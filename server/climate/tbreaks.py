@@ -83,10 +83,24 @@ def compute(rows):
             last = s_
             if len(nxt) == 3:
                 break
+    # the window (Fahad, 2 Dec 2026: in the western sectors the support and the moisture stay for a long, steady
+    # spell, and any trough inside it opens a fertile period; test: western spells last 26 days on average, 76 % over
+    # 15 days, against 13 days for the raw phases 7/8/1/2; PW 105 % vs 95 %)
+    wnd = {"open": 90 <= g < 270}
+    if wnd["open"]:
+        k = len(x) - 1
+        while k > 0 and 90 <= math.degrees(math.atan2(y[k - 1], x[k - 1])) % 360 < 270:
+            k -= 1
+        wnd["since"] = days[k0 + k].isoformat() if k > 0 else None
+        wnd["to"] = (days[-1] + timedelta(math.ceil(((270 - g) % 360) / SPEED))).isoformat()
+    else:
+        a_ = (90 - g) % 360
+        wnd["from"] = (days[-1] + timedelta(math.ceil(a_ / SPEED))).isoformat()
+        wnd["to"] = (days[-1] + timedelta(math.ceil((a_ + 180) / SPEED))).isoformat()
     cur_dwell = dwell[-1]["n"] if dwell and dwell[-1]["b"] == days[-1].isoformat() else 0
     return {"d": days[-1].isoformat(), "x": round(float(x[-1]), 3), "y": round(float(y[-1]), 3),
             "amp": round(float(math.hypot(x[-1], y[-1])), 2), "ang": round(g, 1), "sec": sec,
-            "speed": round(sp7, 1), "retro": bool(sp7 < -1), "dwell_now": cur_dwell, "dwell": dwell, "next": nxt,
+            "speed": round(sp7, 1), "retro": bool(sp7 < -1), "dwell_now": cur_dwell, "dwell": dwell, "next": nxt, "window": wnd,
             "path": {"d0": days[k0].isoformat(), "x": [round(float(v), 3) for v in x],
                      "y": [round(float(v), 3) for v in y], "sp": [None if not np.isfinite(v) else round(float(v), 2)
                                                               for v in sp]}}
