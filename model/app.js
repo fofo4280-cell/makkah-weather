@@ -1644,6 +1644,7 @@
     if (!(LX.on && S.prod === "sat") || !f) return;
     if (map.getMinZoom() > 1) map.setMinZoom(1);   // the whole globe can be seen in this layer
     $("satVidBtn").hidden = false;
+    document.body.classList.add("sat-live");   // the picture alone: no place names and no lightning bolts (Fahad 2 Dec 2026)
     const l = satTileLayer(f.t);
     SAT.want = l;
     if (!map.hasLayer(l)) l.addTo(map);
@@ -1662,6 +1663,7 @@
   function satOff() {
     for (const l of SAT.tiles.values()) if (map.hasLayer(l)) map.removeLayer(l);
     if ($("satVidBtn")) $("satVidBtn").hidden = true;
+    document.body.classList.remove("sat-live");
     if (map.getMinZoom() < 4) { map.setMinZoom(4); if (map.getZoom() < 4) map.setZoom(4); }
     SAT.shown = SAT.pre = SAT.want = null;
     if (SAT.rings) { map.removeLayer(SAT.rings); SAT.rings = null; }
@@ -1707,6 +1709,7 @@
     b.onclick = () => satVideo();
     const css = document.createElement("style");
     css.textContent = `#satVidBtn[hidden]{display:none!important}
+body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{display:none!important}
 .satv-box{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}
 .satv-card{background:var(--surface,#161616);color:var(--ink,#fff);border:1px solid var(--line,#333);border-radius:14px;padding:14px;width:min(560px,100%);max-height:92vh;overflow:auto;direction:rtl}
 .satv-card h4{margin:0 0 8px;font-size:.95rem}.satv-card video{width:100%;border-radius:10px;background:#000;display:block;margin-top:8px}
@@ -1718,7 +1721,7 @@
   function satvLayers() {
     const mr = map.getContainer().getBoundingClientRect(), out = [];
     const vis = (e) => { for (let x = e; x && x !== map.getContainer(); x = x.parentElement) { const st = getComputedStyle(x); if (st.display === "none" || st.visibility === "hidden" || +st.opacity < 0.05) return false; } return true; };
-    const panes = ["sat", "regions", "lightning", "labels"];
+    const panes = ["sat"];
     for (const pn of panes) {
       const pane = pn === "sat" ? SAT.shown && SAT.shown.getContainer() : map.getPane(pn);   // only the frame shown
       if (!pane) continue;
@@ -1740,10 +1743,10 @@
     const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], { type: "image/svg+xml" }));
     try { const im = new Image(); im.src = url; await im.decode(); return im; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
   }
-  async function satvFrame(size, sub) {
+  async function satvFrame(size, sub, t) {
     const { mr, out } = satvLayers();
     if (!size.W) {
-      const s = Math.min(2, 1280 / Math.max(mr.width, mr.height * 1.08));
+      const s = Math.min(3, 1280 / Math.max(mr.width, mr.height * 1.08));
       const r16 = (v) => Math.max(16, Math.ceil(v / 16) * 16);
       size.s = s; size.W = r16(mr.width * s); size.H0 = Math.round(Math.max(70, size.W * 0.075) / 2) * 2;
       size.H = r16(size.H0 + mr.height * s);
@@ -1756,16 +1759,14 @@
       const src = e.tagName.toLowerCase() === "svg" ? await satvSvg(e).catch(() => null) : e;
       if (src) ctx.drawImage(src, (r.left - mr.left) * sc, size.H0 + (r.top - mr.top) * sc, r.width * sc, r.height * sc);
     }
-    // the Arabic place names (page labels, not pictures): drawn as text where they stand, with the same font and colour
-    for (const sp of map.getPane("labels").querySelectorAll(".map-name span")) {
-      const r = sp.getBoundingClientRect(), st = getComputedStyle(sp);
-      if (!r.width || st.visibility === "hidden" || st.display === "none" || +st.opacity < 0.05 || getComputedStyle(sp.parentElement).display === "none") continue;
-      if (r.right < mr.left || r.left > mr.right || r.bottom < mr.top || r.top > mr.bottom) continue;
-      const px = parseFloat(st.fontSize) * sc;
-      ctx.font = `${st.fontWeight} ${px}px ${st.fontFamily}`; ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      const x = (r.left + r.width / 2 - mr.left) * sc, y = size.H0 + (r.top + r.height / 2 - mr.top) * sc;
-      ctx.lineWidth = Math.max(2, px * 0.22); ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.lineJoin = "round"; ctx.strokeText(sp.textContent, x, y);
-      ctx.fillStyle = st.color; ctx.globalAlpha = Math.min(1, +st.opacity || 1); ctx.fillText(sp.textContent, x, y); ctx.globalAlpha = 1;
+    // then the Meteosat GeoColour picture itself for the whole view at the video's full size, as the service sends it
+    // (Fahad 2 Dec 2026: «نفس الجودة والدقه والالوان» of the 48 h loops, which were made this way)
+    if (t) {
+      const b = map.getBounds(), p0 = L.CRS.EPSG3857.project(b.getSouthWest()), p1 = L.CRS.EPSG3857.project(b.getNorthEast());
+      const w = size.W, h = size.H - size.H0;
+      const im = await satImg(`${LI_WMS}?service=WMS&request=GetMap&version=1.3.0&layers=${SAT_GEO}&styles=&crs=EPSG:3857` +
+        `&bbox=${[p0.x, p0.y, p1.x, p1.y].join(",")}&width=${w}&height=${h}&format=image/png&transparent=true&time=${liTimeISO(t)}`);
+      if (im) ctx.drawImage(im, 0, size.H0, w, h);
     }
     ctx.restore();
     SWRF_VIDEO.strip(ctx, size.W, size.H0, "Satellite GeoColour (EUMETSAT, NOAA/NASA)", sub);
@@ -1797,7 +1798,7 @@
         msg(`جارٍ تجهيز الصورة ${num(i + 1)} من ${num(n)}…`);
         S.idx = i; liShow();
         if (!(await satvReady(Date.now()))) { skipped++; if (size.W) return null; }
-        return satvFrame(size, `${fmtEN.format(frames[i].t)} Makkah time`);
+        return satvFrame(size, `${fmtEN.format(frames[i].t)} Makkah time`, frames[i].t);
       }, msg);
     } catch (e) { if (!closed) console.error("[satvideo]", e); }
     S.idx = Math.min(idx0, S.frames.length - 1); liShow();
