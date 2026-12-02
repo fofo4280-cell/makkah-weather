@@ -1,0 +1,170 @@
+[
+ {
+  "browser": "chrome",
+  "model": "ec",
+  "prod": "rain24",
+  "script": [
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+  ],
+  "label": "من الأربعاء ١٢ ص إلى الخميس ١٢ ص · بقية المناطق تظهر عند اكتمال تشغيلها",
+  "layers": [
+   [
+    "blob:https://fofo4280-cell.github.io/b3491308-7909-4f21-9849-093c39145a31",
+    ""
+   ],
+   [
+    "blob:https://fofo4280-cell.github.io/b3491308-7909-4f21-9849-093c39145a31",
+    "0"
+   ]
+  ],
+  "errs": []
+ },
+ {
+  "browser": "chrome",
+  "model": "ec",
+  "prod": "refl",
+  "script": [
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+  ],
+  "label": "الأربعاء ٩ ص · ساعة ١٨ · بقية المناطق تظهر عند اكتمال تشغيلها",
+  "layers": [
+   [
+    "blob:https://fofo4280-cell.github.io/e083574d-4b32-4c71-97de-2152d59a8ce8",
+    "0"
+   ],
+   [
+    "blob:https://fofo4280-cell.github.io/c2471446-4502-44df-9733-85a57277ee64",
+    "1"
+   ]
+  ],
+  "errs": []
+ },
+ {
+  "browser": "chrome",
+  "model": "gfs",
+  "prod": "rain24",
+  "script": [
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+  ],
+  "label": "من الثلاثاء ١٢ ص إلى الأربعاء ١٢ ص",
+  "layers": [
+   [
+    "blob:https://fofo4280-cell.github.io/cd134137-670c-44cc-911b-75ba26a82314",
+    ""
+   ],
+   [
+    "blob:https://fofo4280-cell.github.io/cd134137-670c-44cc-911b-75ba26a82314",
+    "0"
+   ]
+  ],
+  "errs": [
+   "error Failed to load resource: the server responded with a status of 404 ()"
+  ]
+ },
+ {
+  "browser": "chrome",
+  "model": "gfs",
+  "prod": "refl",
+  "script": [
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+  ],
+  "label": "الثلاثاء ٩ ص · ساعة ١٨",
+  "layers": [
+   [
+    "blob:https://fofo4280-cell.github.io/112b8b03-2366-4601-9181-ac69e9d007af",
+    "0"
+   ],
+   [
+    "blob:https://fofo4280-cell.github.io/1d964366-d2bd-4b7f-bdc8-5337d66bb0a9",
+    "1"
+   ]
+  ],
+  "errs": [
+   "error Failed to load resource: the server responded with a status of 404 ()"
+  ]
+ },
+ {
+  "browser": "iphone",
+  "model": "ec",
+  "prod": "rain24",
+  "script": [
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+  ],
+  "label": "من الأربعاء، ١٢ ص إلى الخميس، ١٢ ص · بقية المناطق تظهر عند اكتمال تشغيلها",
+  "layers": [
+   [
+    "blob:https://fofo4280-cell.github.io/db1e4a7d-0bc1-44a0-aa36-5cd0cbba8871",
+    ""
+   ],
+   [
+    "blob:https://fofo4280-cell.github.io/db1e4a7d-0bc1-44a0-aa36-5cd0cbba8871",
+    "0"
+   ]
+  ],
+  "errs": []
+ },
+ {
+  "browser": "iphone",
+  "model": "ec",
+  "prod": "refl",
+  "script": [
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+  ],
+  "label": "الأربعاء، ٩ ص · ساعة ١٨ · بقية المناطق تظهر عند اكتمال تشغيلها",
+  "layers": [
+   [
+    "blob:https://fofo4280-cell.github.io/59829045-d19d-49a4-b613-db207cf8f0ff",
+    "0"
+   ],
+   [
+    "blob:https://fofo4280-cell.github.io/aec4f5ac-3586-4a85-b17a-c87aef9b9624",
+    "1"
+   ]
+  ],
+  "errs": []
+ },
+ {
+  "browser": "iphone",
+  "model": "gfs",
+  "prod": "rain24",
+  "script": [
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+  ],
+  "label": "من الثلاثاء، ١٢ ص إلى الأربعاء، ١٢ ص",
+  "layers": [
+   [
+    "blob:https://fofo4280-cell.github.io/141a0b9a-9353-43ce-b328-6b8fd6a04f9a",
+    ""
+   ],
+   [
+    "blob:https://fofo4280-cell.github.io/141a0b9a-9353-43ce-b328-6b8fd6a04f9a",
+    "0"
+   ]
+  ],
+  "errs": [
+   "error Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+ },
+ {
+  "browser": "iphone",
+  "model": "gfs",
+  "prod": "refl",
+  "script": [
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+  ],
+  "label": "الثلاثاء، ٩ ص · ساعة ١٨",
+  "layers": [
+   [
+    "blob:https://fofo4280-cell.github.io/48348dad-0c0c-4f76-ad10-5dea51b4bfbf",
+    "0"
+   ],
+   [
+    "blob:https://fofo4280-cell.github.io/3e4648fd-f8ce-4e3b-80fd-103c06ba9693",
+    "1"
+   ]
+  ],
+  "errs": [
+   "error Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+ }
+]
