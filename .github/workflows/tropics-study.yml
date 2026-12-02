@@ -9,7 +9,7 @@ on:
       long: {description: 'yes: the 25-season test (CHIRPS, RMM, ENSO, IOD, NCEP troughs and moisture); year: whole-year CHIRPS for the phase table', default: 'no'}
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -51,6 +51,11 @@ jobs:
         with:
           name: phase-year
           path: year.json
+      - if: inputs.long == 'year'
+        run: |
+          cd study && git checkout -q --orphan study-phase-year && git rm -rqf . && cp ../year.json . && git add year.json
+          git -c user.name=study -c user.email=study@users.noreply.github.com commit -qm "whole-year phase study data"
+          git push -f origin study-phase-year
       - if: inputs.long == 'no'
         run: python3 code/server/climate/tropics_share.py ingr mjo.json
       - if: inputs.long == 'yes'
