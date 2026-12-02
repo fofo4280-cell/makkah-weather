@@ -1358,8 +1358,12 @@
     clearInterval(LX.timer); LX.timer = setInterval(() => { if (!document.hidden) { liLoad(); if (S.prod === "sat") satLoad(); } }, 2 * 60e3);
   }
   // the phone stops timers while the page is in the background: update at once on return
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && LX.on) { liLoad(); if (S.prod === "sat") satLoad(); } });
-  window.addEventListener("pageshow", (e) => { if (e.persisted && LX.on) liLoad(); });
+  // back on the page (Fahad 2 Dec 2026: the satellite stayed 2 hours behind after the phone left the page open): ask the
+  // satellite service for its newest time again at once, whatever the last check was
+  const liResume = () => { if (!LX.on) return; liLoad(); if (S.prod === "sat") { SAT.endAt = 0; SAT.busy = 0; satLoad(); } };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) liResume(); });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) liResume(); });
+  window.addEventListener("focus", liResume);
   function liExit() {
     LX.on = false;
     clearInterval(LX.timer); LX.timer = null;
@@ -1578,7 +1582,8 @@
   async function satLoad() {
     if (SAT.busy && Date.now() - SAT.busy < 90e3) return;
     const run = SAT.busy = Date.now();
-    if (!SAT.endAt || Date.now() - SAT.endAt > 5 * 60e3) { const e = await satLatest(); if (e) { SAT.end = e; SAT.endAt = Date.now(); } }
+    // the newest time is asked again every 5 minutes, and every call once the newest picture is over 35 minutes old
+    if (!SAT.endAt || Date.now() - SAT.endAt > 5 * 60e3 || Date.now() - SAT.end > 35 * 60e3) { const e = await satLatest(); if (e) { SAT.end = e; SAT.endAt = Date.now(); } }
     SAT.failed = !SAT.end;
     const [step, back] = SAT_RANGES[SAT.range];
     const top = Math.floor((SAT.end || Date.now() - 25 * 60e3) / SAT_STEP) * SAT_STEP, last = Math.floor(top / step) * step;
