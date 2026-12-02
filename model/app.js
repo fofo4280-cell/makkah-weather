@@ -2676,7 +2676,110 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     }
     const KEY = LV.map(([v, col, lab]) => `<span><i style="background:${col}"></i>${lab} من ${num(v)}</span>`).join("");
     const FKEY = DRV.map(([, lab, col]) => `<span><i style="background:${col}"></i>${lab}</span>`).join("") + `<span><i class="ln"></i>اجتماع المكونات</span>`;
-    return { fertSVG, fertDetail, rivSVG, rivDetail, spells, hrAr, KEY, FKEY };
+    // ---- convection clock as a board (Fahad, 2 Dec 2026: «ساعة الحمل… مثل الخصب والنهر»): a row per zone, 8 cells per
+    // day (3-hour frames, Makkah time), time right to left like the river timetable; colour = moisture and lift meeting
+    const CK = [[0.15, "#2f6f8f", "ضعيف"], [0.3, "#3fb8a6", "اجتماع"], [0.45, "#e0b14a", "قوي"], [0.6, "#e0675a", "قوي جدًا"]];
+    const ckOf = (v) => { let c = null; for (const l of CK) if (v != null && v >= l[0]) c = l; return c; };
+    const HRS = [0, 3, 6, 9, 12, 15, 18, 21];
+    const hAr = (h) => h === 0 ? "منتصف الليل" : h === 12 ? "الظهر" : `${num(h % 12)} ${h < 12 ? (h < 5 ? "فجرًا" : "صباحًا") : (h < 17 ? "عصرًا" : h < 19 ? "مساءً" : "ليلًا")}`;
+    // the column of a Makkah time "YYYY-MM-DDTHH" in a board whose columns start at day d0 and step every `hrs` hours
+    const colOf = (t0, hrs, cur) => cur ? (Date.parse(cur.slice(0, 13) + ":00:00Z") - Date.parse(t0 + ":00:00Z")) / (hrs * 3600e3) : null;
+    function clockSVG(info, rows, sel, cur) {
+      const nd = info.d.length, n = nd * 8, W = 360, nameW = 84, L = 6, top = 34, rh = 22, H = top + rows.length * rh + 8;
+      const step = (W - nameW - L) / n, X = (j) => W - nameW - (j + .5) * step;
+      const kf = colOf(info.d[0] + "T00", 3, cur), jc = kf != null && kf >= 0 && kf < n ? Math.floor(kf + 1e-6) : -1;
+      let g = `<svg viewBox="0 0 ${W} ${H}" ${FONT} data-w="${W}" data-step="${step}" data-name="${nameW}" data-top="${top}" data-rh="${rh}" style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
+      info.d.forEach((d, k) => {
+        if (k) g += `<line x1="${X(k * 8) + step / 2}" x2="${X(k * 8) + step / 2}" y1="${top - 22}" y2="${H - 6}" stroke="rgba(255,255,255,.10)"/>`;
+        g += `<text x="${X(k * 8 + 3.5)}" y="${top - 18}" font-size="10" fill="${C.muted}" text-anchor="middle">${wdS.format(dOf_(d)).replace("ال", "")} ${dayN(d)}</text>`;
+        g += `<line x1="${X(k * 8 + 4) + step / 2}" x2="${X(k * 8 + 4) + step / 2}" y1="${top - 8}" y2="${top - 3}" stroke="#5d6773"/>`;   // noon
+      });
+      if (jc >= 0) g += `<rect x="${X(jc) - step / 2}" y="${top - 2}" width="${step}" height="${H - top - 4}" rx="2" fill="rgba(255,255,255,.08)"/>`;
+      rows.forEach((z, r) => {
+        const y = top + r * rh + rh / 2, on = r === sel, lit = jc >= 0 && ckOf(z.f[Math.floor(jc / 8)][jc % 8]);
+        if (on) g += `<rect x="2" y="${y - rh / 2 + 1}" width="${W - 4}" height="${rh - 2}" rx="7" fill="rgba(255,255,255,.06)"/>`;
+        g += `<line x1="${L}" x2="${W - nameW}" y1="${y}" y2="${y}" stroke="#222a33" stroke-width="7" stroke-linecap="round"/>`;
+        z.f.forEach((fr, k) => fr.forEach((v, h) => { const l = ckOf(v), j = k * 8 + h;
+          if (l) g += `<rect x="${X(j) - step * .5 + .4}" y="${y - 7}" width="${step - .8}" height="14" rx="2" fill="${l[1]}" opacity="${jc < 0 || j === jc ? 1 : .6}"/>`; }));
+        if (lit) g += `<circle cx="${W - nameW + 7}" cy="${y}" r="3.5" fill="${lit[1]}"/>`;
+        g += `<text x="${W - 6}" y="${y}" font-size="11.5" font-weight="${on || lit ? 700 : 600}" fill="${on || lit ? C.ink : jc >= 0 ? "#7c848d" : "#dfe5ec"}" text-anchor="end" dominant-baseline="middle">${z.n}</text>`;
+      });
+      if (jc >= 0) {
+        const xl = X(kf);
+        g += `<line x1="${xl}" x2="${xl}" y1="${top - 2}" y2="${H - 4}" stroke="#fff" stroke-width="1.3" stroke-dasharray="3 3" opacity=".8"/>`;
+      }
+      g += `<rect class="tx-tap" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
+      return g + "</svg>";
+    }
+    function clockDetail(info, z) {
+      const out = [];
+      z.f.forEach((fr, k) => {
+        const on = fr.map((v, h) => [v, h]).filter(([v]) => ckOf(v));
+        if (!on.length) return;
+        const pk = on.reduce((a, b) => (b[0] > a[0] ? b : a)), l = ckOf(pk[0]);
+        const a = on[0][1], b = on[on.length - 1][1];
+        const span = a === b ? `حول ${hAr(HRS[a])}` : `من ${hAr(HRS[a])} إلى ${hAr((HRS[b] + 3) % 24).replace("منتصف الليل", "منتصف الليل التالي")}`;
+        out.push(`<div class="tx-spell"><i style="background:${l[1]}"></i><b>${fmtDayD.format(dOf_(info.d[k]))}</b>: تجتمع المكونات ${span}${a === b ? ` (${l[2]})` : `، وأقواها ${hAr(HRS[pk[1]])} (${l[2]})`}.</div>`);
+      });
+      // when in the day the zone ignites (the sum of its frames over the five days)
+      const tot = HRS.map((_, h) => z.f.reduce((s, fr) => s + (fr[h] || 0), 0)), hb = tot.indexOf(Math.max(...tot));
+      const when = hb >= 6 || hb === 0 ? "ليلًا" : hb >= 4 ? "عصرًا" : hb >= 2 ? "صباحًا" : "فجرًا";
+      return `<div class="tx-day"><b>${z.n}</b><span class="tx-score">${num(z.b, 1)} <small>من ٥ أقوى يوم</small></span></div>` +
+        (out.length ? out.join("") + `<div class="tx-eng">أنشط ساعات هذه المنطقة في الأيام الخمسة: <b>${when}</b></div>`
+          : `<p class="muted">لا تجتمع الرطوبة والرفع في ${z.n} خلال الأيام الخمسة.</p>`);
+    }
+    // ---- humidity column (Fahad, 2 Dec 2026): one city at a time, levels 1000 (bottom) to 500 hPa, 3-hourly, ECMWF
+    const RH = [[0, "#2a1d14"], [30, "#4a3420"], [45, "#3b4a4a"], [60, "#2f6f8f"], [75, "#3fb8a6"], [85, "#9be3c9"]];
+    const rhCol = (v) => { let c = RH[0][1]; for (const [t, col] of RH) if (v >= t) c = col; return c; };
+    function humSVG(info, c, cur) {
+      const t = info.t, n = t.length, lv = info.lv, W = 360, labW = 34, L = 6, top = 30, rh = 22, H = top + lv.length * rh + 10;
+      const step = (W - labW - L) / n, X = (j) => W - labW - (j + .5) * step, Y = (i) => top + (lv.length - 1 - i) * rh;
+      const kf = colOf(t[0].slice(0, 13), 3, cur), jc = kf != null && kf >= -.5 && kf < n ? Math.max(0, Math.round(kf)) : -1;
+      let g = `<svg viewBox="0 0 ${W} ${H}" ${FONT} data-w="${W}" data-step="${step}" data-name="${labW}" style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
+      t.forEach((iso, j) => {
+        if (iso.slice(11, 13) === "00" && j) g += `<line x1="${X(j) + step / 2}" x2="${X(j) + step / 2}" y1="${top - 20}" y2="${H - 6}" stroke="rgba(255,255,255,.14)"/>`;
+        if (iso.slice(11, 13) === "12") g += `<text x="${X(j)}" y="${top - 14}" font-size="10" fill="${C.muted}" text-anchor="middle">${wdS.format(dOf_(iso)).replace("ال", "")} ${dayN(iso)}</text>`;
+      });
+      lv.forEach((p, i) => {
+        g += `<text x="${W - 4}" y="${Y(i) + rh / 2}" font-size="9" fill="${C.muted}" text-anchor="end" dominant-baseline="middle">${num(p)}</text>`;
+        c.r.forEach((row, j) => {
+          const v = row[i], x = X(j) - step / 2 + .5, y = Y(i) + 1;
+          g += v == null ? `<rect x="${x}" y="${y}" width="${step - 1}" height="${rh - 2}" fill="#3a2f25" opacity=".55"/>`
+            : `<rect x="${x}" y="${y}" width="${step - 1}" height="${rh - 2}" rx="2" fill="${rhCol(v)}" opacity="${jc < 0 || j === jc ? 1 : .8}"/>`;
+          if (v != null && j === jc) g += `<text x="${X(j)}" y="${y + rh / 2 - 1}" font-size="7.5" font-weight="700" fill="${v >= 75 ? "#111" : "#fff"}" text-anchor="middle" dominant-baseline="middle">${num(v)}</text>`;
+        });
+      });
+      const nb = lv.filter((_, i) => c.r.every((row) => row[i] == null)).length;
+      if (nb) g += `<text x="${(W - labW) / 2}" y="${Y(0) + rh / 2 + (nb - 1) * -rh / 2}" font-size="9" fill="#9a8a76" text-anchor="middle" dominant-baseline="middle">تحت سطح الأرض</text>`;
+      if (jc >= 0) g += `<rect x="${X(jc) - step / 2}" y="${top - 3}" width="${step}" height="${lv.length * rh + 6}" rx="3" fill="none" stroke="#fff" stroke-width="1.2"/>`;
+      g += `<rect class="tx-tap" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
+      return g + "</svg>";
+    }
+    // per step: deep (850 and 700 near saturation), mid (700 or above only), low (the lowest air only), dry
+    function humKind(info, row) {
+      const at = (p) => { const i = info.lv.indexOf(p); return i < 0 ? null : row[i]; };
+      const low = row.find((v) => v != null), r85 = at(850), r70 = at(700), up = Math.max(at(600) || 0, at(500) || 0);
+      if ((r85 || 0) >= 80 && (r70 || 0) >= 80) return [3, "رطب عميق من الأسفل حتى ٧٠٠ أو أعلى: يكفي لمطر مع رافع"];
+      if ((r70 || 0) >= 80 || up >= 85) return [2, "رطب في الأعلى فقط، والأسفل أجف: سحب متوسطة وقد يتبخر المطر قبل الأرض"];
+      if ((low || 0) >= 85) return [1, "رطوبة قرب السطح فقط: سحب منخفضة أو ضباب، لا مطر"];
+      return [0, ""];
+    }
+    function humDetail(info, c) {
+      const ks = c.r.map((row) => humKind(info, row)), t = info.t, out = [];
+      let j = 0;
+      while (j < ks.length) {
+        if (ks[j][0]) { const a = j; while (j + 1 < ks.length && ks[j + 1][0] === ks[a][0]) j++;
+          const end = new Date(Date.parse(t[j] + ":00Z") + 3 * 3600e3).toISOString().slice(0, 16);
+          const same = t[a].slice(0, 10) === end.slice(0, 10);
+          out.push(`<div class="tx-spell"><i style="background:${["", "#3b4a4a", "#2f6f8f", "#9be3c9"][ks[a][0]]}"></i>${fmtDayD.format(dOf_(t[a]))} ${hrAr(t[a])} إلى ${same ? "" : fmtDayD.format(dOf_(end)) + " "}${hrAr(end)}: ${ks[a][1]}.</div>`); }
+        j++;
+      }
+      return `<div class="tx-day"><b>${c.n}</b><small class="muted">ضغط السطح نحو ${num(c.ps)} هكتوباسكال</small></div>` +
+        (out.length ? out.join("") : `<p class="muted">العمود جاف فوق ${c.n} في الأيام الثلاثة: لا تشبع في أي طبقة.</p>`);
+    }
+    const CKEY = CK.map(([, col, lab]) => `<span><i style="background:${col}"></i>${lab}</span>`).join("");
+    const HKEY = [["#2a1d14", "جاف"], ["#3b4a4a", "٤٥٪"], ["#2f6f8f", "٦٠٪"], ["#3fb8a6", "٧٥٪"], ["#9be3c9", "تشبع ٨٥٪"]].map(([col, lab]) => `<span><i style="background:${col}"></i>${lab}</span>`).join("");
+    return { fertSVG, fertDetail, rivSVG, rivDetail, spells, hrAr, KEY, FKEY, clockSVG, clockDetail, humSVG, humDetail, CKEY, HKEY, HRS };
   })();
   function txFert() {
     const T = M.st.tabx || {}, rows = T.fertility_rows, box = $("txFert");
@@ -2739,6 +2842,73 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     draw();
     return true;
   }
+  // the time the tab's maps show (the first visible slider of the tab), and moving them all to a time
+  const tabSl = (sec) => [...document.querySelectorAll(`#p-mjo [data-sec="${sec}"] input[type=range]`)].filter((o) => o._tOf && !o.closest("[hidden]"));
+  function tabTime(sec) {
+    if (TBUS.t && TBUS.t[sec]) return TBUS.t[sec];          // the time the person last moved the tab to
+    const r = tabSl(sec)[0];
+    return r ? r._tOf(+r.value) : null;
+  }
+  function tabGo(sec, t) {
+    // the slider whose nearest frame is closest to t (an hourly map before a daily one); the bus moves the rest
+    let best = null, bd = Infinity;
+    for (const o of tabSl(sec)) { const i = tbusNearest(o, t); if (i < 0) continue;
+      const d = Math.abs(Date.parse(o._tOf(i) + ":00:00Z") - Date.parse(t + ":00:00Z")); if (d < bd) { bd = d; best = [o, i]; } }
+    if (!best) return false;
+    best[0].value = best[1]; best[0].dispatchEvent(new Event("input")); return true;
+  }
+  // a board with region buttons, a row (or city) to pick, and the tab's time as a cursor (convection clock, humidity)
+  function txBoard(o) {
+    const groups = [...new Set(o.items.map((c) => c.g))];
+    let grp = o.st.grp && groups.includes(o.st.grp) ? o.st.grp : groups[0], rows, sel = 0;
+    const pick = () => { rows = o.items.filter((c) => c.g === grp); sel = Math.max(0, rows.findIndex((c) => c.k === o.st.k)); if (o.st.k == null || rows[sel].k !== o.st.k) sel = o.first(rows); };
+    const seg = $(o.seg);
+    const segDraw = () => {
+      seg.hidden = groups.length < 2;
+      seg.innerHTML = groups.map((g) => `<button type="button" class="${g === grp ? "on" : ""}" data-g="${g}">${g}${o.hit(g) ? ' <i class="dot"></i>' : ""}</button>`).join("");
+      seg.querySelectorAll("button").forEach((b) => b.onclick = () => { grp = o.st.grp = b.dataset.g; o.st.k = null; pick(); segDraw(); draw(); });
+    };
+    const draw = () => {
+      const box = $(o.box), cur = tabTime(o.sec);
+      box.innerHTML = o.svg(rows, sel, cur);
+      if (o.chips) $(o.chips).innerHTML = rows.map((c, i) => `<button type="button" class="${i === sel ? "on" : ""}" data-i="${i}">${c.n}</button>`).join("");
+      if (o.chips) $(o.chips).querySelectorAll("button").forEach((b) => b.onclick = () => { sel = +b.dataset.i; o.st.k = rows[sel].k; draw(); });
+      $(o.det).innerHTML = o.detail(rows[sel]);
+      const svg = box.querySelector("svg");
+      box.querySelector(".tx-tap").onclick = (e) => {
+        const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+        const p = pt.matrixTransform(svg.getScreenCTM().inverse()), d = svg.dataset;
+        if (d.rh) { const r = Math.floor((p.y - +d.top) / +d.rh); if (r >= 0 && r < rows.length) { sel = r; o.st.k = rows[r].k; } }
+        const j = Math.floor((+d.w - +d.name - p.x) / +d.step), t = p.x < +d.w - +d.name ? o.timeOf(j) : null;
+        if (!(t && tabGo(o.sec, t))) draw();   // the maps move, and the bus redraws the board
+      };
+    };
+    o.st.draw = draw;
+    $(o.key).innerHTML = o.keyHTML;
+    pick(); segDraw(); draw();
+    return true;
+  }
+  function txClock() {
+    const info = (M.st.tabx || {}).convclock_info;
+    if (!$("txClock") || !info || !info.z || !info.z.length) return false;
+    const st = txClock.st || (txClock.st = {}), lit = (z) => z.f.some((fr) => fr.some((v) => v != null && v >= .15));
+    return txBoard({ st, sec: "conv", items: info.z, seg: "txClockSeg", box: "txClock", det: "txClockZone", key: "txClockKey", keyHTML: TX.CKEY,
+      hit: (g) => info.z.some((z) => z.g === g && lit(z)),
+      first: (rows) => { const i = rows.findIndex(lit); return i < 0 ? 0 : i; },
+      svg: (rows, sel, cur) => TX.clockSVG(info, rows, sel, cur), detail: (z) => TX.clockDetail(info, z),
+      timeOf: (j) => { const d = info.d[Math.floor(j / 8)]; return d && j >= 0 ? d + "T" + String(TX.HRS[j % 8]).padStart(2, "0") : null; } });
+  }
+  function txHum() {
+    const info = (M.st.tabx || {}).humcol_info;
+    if (!$("txHum") || !info || !info.c || !info.c.length) return false;
+    const st = txHum.st || (txHum.st = { k: "makkah" });
+    const wet = (c) => c.r.some((row) => { const i7 = info.lv.indexOf(700), i8 = info.lv.indexOf(850); return (row[i7] || 0) >= 80 && (row[i8] || 0) >= 80; });
+    return txBoard({ st, sec: "pw", items: info.c, seg: "txHumSeg", chips: "txHumCity", box: "txHum", det: "txHumDay", key: "txHumKey", keyHTML: TX.HKEY,
+      hit: (g) => info.c.some((c) => c.g === g && wet(c)),
+      first: (rows) => { const i = rows.findIndex((c) => c.k === "makkah"); return i >= 0 ? i : Math.max(0, rows.findIndex(wet)); },
+      svg: (rows, sel, cur) => TX.humSVG(info, rows[sel], cur), detail: (c) => TX.humDetail(info, c),
+      timeOf: (j) => info.t[j] ? info.t[j].slice(0, 13) : null });
+  }
   // the river map's day (its pictures are at 3 PM Makkah) moves the timetable's line
   function txRivAt(day) {
     txRiv.cur = day ? day + "T15:00" : null;
@@ -2751,7 +2921,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       c.hidden = !T[k]; if (!T[k]) continue;
       const u = `${CL}fig/${k}.png?v=${encodeURIComponent(T[k])}`;
       // drawn by the page when the numbers are there, the picture otherwise
-      const svg = k === "fertility" ? txFert() : k === "rivtt" ? txRiv() : false;
+      const svg = k === "fertility" ? txFert() : k === "rivtt" ? txRiv() : k === "convclock" ? txClock() : k === "humcol" ? txHum() : false;
       const fw = $("tx_" + k + "_a").closest(".figwrap"), sv = $("tx_" + k + "_svg");
       if (fw) fw.hidden = svg; if (sv) sv.hidden = !svg;
       if (!svg) { $("tx_" + k + "_img").src = u; $("tx_" + k + "_a").href = u; }
@@ -4244,6 +4414,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (TBUS.busy || !r || r.type !== "range" || !r._tOf) return;
     const sec = r.closest("[data-sec]"), t = r._tOf(+r.value);
     if (!sec || !t) return;
+    (TBUS.t || (TBUS.t = {}))[sec.dataset.sec] = t;
+    const bs = sec.dataset.sec === "conv" ? txClock.st : sec.dataset.sec === "pw" ? txHum.st : null;
+    if (bs && bs.draw) setTimeout(bs.draw, 0);   // the boards' cursor follows the tab's time
     TBUS.busy = true;
     try {
       document.querySelectorAll(`#p-mjo [data-sec="${sec.dataset.sec}"] input[type=range]`).forEach((o) => {

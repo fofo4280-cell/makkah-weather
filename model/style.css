@@ -511,7 +511,7 @@ body.zoom-on { overflow: hidden; }
 .tx-eng { margin-top: 6px; color: var(--muted); }
 .tx-eng b { color: #fff; }
 .tx-spell { margin: 3px 0; line-height: 1.6; }
-#txFert svg, #txRiv svg { cursor: pointer; }
+#txFert svg, #txRiv svg, #txClock svg, #txHum svg { cursor: pointer; }
 .osc-seg button i.dot { display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: #3fb8a6; vertical-align: 2px; margin-inline-start: 3px; }
 #txRivSeg { margin-bottom: 8px; }
 
@@ -528,3 +528,9 @@ body.zoom-on { overflow: hidden; }
 .snd-it tr:first-child th { border-top: 0; color: var(--muted); font-weight: 500; }
 .snd-it tbody th, .snd-it tr th:first-child { color: var(--muted); font-weight: 500; white-space: nowrap; }
 .snd-it i { font-style: normal; } .snd-it i.ok2 { color: #4a86f5; } .snd-it i.ok1 { color: #9cbcf9; } .snd-it i.no { color: #6a6a6a; }
+
+/* city chips of the humidity column (2 Dec 2026) */
+.tx-chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 8px; padding-bottom: 2px; scrollbar-width: none; }
+.tx-chips button { flex: none; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 12.5px; }
+.tx-chips button.on { background: #4a86f5; border-color: #4a86f5; color: #fff; }
+#txClockSeg, #txHumSeg { margin-bottom: 8px; }

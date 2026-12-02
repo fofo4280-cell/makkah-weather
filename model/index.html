@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261202ot1">
+<link rel="stylesheet" href="style.css?v=20261202cl1">
 </head>
 <body>
 <div class="app">
@@ -246,9 +246,16 @@
           <p class="hint">الماء القابل للهطول في كل منطقة نسبة إلى معدله فيها في هذا الوقت من السنة، <span class="pw-src">من توقع جي إف إس</span>. اسحب الجدول لترى الأيام الخمسة عشر. يُكتب تقرير المد الرطوبي حين يتجاوز ١٥٠٪ فوق إقليم واسع.</p>
         </div>
         <div data-sec="pw" class="card" id="tx_humcol" hidden>
-          <h3>عمود الرطوبة فوق مكة وجدة والطائف</h3>
+          <h3>عمود الرطوبة فوق المدن</h3>
           <div class="figwrap" dir="ltr"><a id="tx_humcol_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_humcol_img" alt="عمود الرطوبة فوق مكة وجدة والطائف" style="width:100%;display:block;border-radius:12px"></a></div>
-          <p class="hint">الرطوبة النسبية من سطح الأرض حتى ٥٠٠ هكتوباسكال كل ٣ ساعات من النموذج الأوروبي، بتوقيت مكة. الأخضر الفاتح قرب التشبع، والبني جاف، والخط الأبيض حد ٨٥٪. الطبقات التي تحت سطح الأرض في الطائف ومكة مظللة. يبيّن متى تتشبع الطبقة المنخفضة ومتى يمتد الرطب إلى الأعلى.</p>
+          <div id="tx_humcol_svg" hidden>
+            <div class="osc-seg" id="txHumSeg" hidden></div>
+            <div class="tx-chips" id="txHumCity"></div>
+            <div id="txHum"></div>
+            <div class="tx-key" id="txHumKey"></div>
+            <div class="tx-box" id="txHumDay"></div>
+          </div>
+          <p class="hint">اختر المدينة، والمس أي ساعة لتنتقل خرائط التبويب إليها. الرطوبة النسبية من سطح الأرض (أسفل) حتى ٥٠٠ هكتوباسكال (أعلى) كل ٣ ساعات من النموذج الأوروبي، بتوقيت مكة، واليوم على اليمين. الأخضر الفاتح تشبع من ٨٥٪، والبني جاف، والطبقات التي تحت سطح الأرض باهتة. المطر يحتاج عمودًا رطبًا من الأسفل إلى ٧٠٠ على الأقل، أما الرطب في الأعلى وحده فيتبخر مطره غالبًا قبل الأرض.</p>
         </div>
         <div data-sec="pw" class="card" id="pwMapCard">
           <h3>رطوبة الجزيرة العربية</h3>
@@ -313,7 +320,13 @@
         <div data-sec="conv" class="card" id="tx_convclock" hidden>
           <h3>ساعة الحمل الحراري</h3>
           <div class="figwrap" dir="ltr"><a id="tx_convclock_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_convclock_img" alt="ساعة الحمل الحراري" style="width:100%;display:block;border-radius:12px"></a></div>
-          <p class="hint">كل دائرة منطقة، تُقرأ مثل ساعة من ٢٤ ساعة: الأعلى منتصف الليل، واليمين ٦ صباحًا، والأسفل الظهر، واليسار ٦ مساءً. كل حلقة يوم، من الداخلية (اليوم) إلى الخارجية (بعد أربعة أيام)، وكل قطعة ٣ ساعات، ولونها يقول هل التقت الرطوبة والرفع في تلك الساعات: الداكن لا شيء، والأزرق ضعيف، والأصفر قوي، والأحمر قوي جدًا. الرقم في الوسط أقوى يوم للمنطقة من ٥.</p>
+          <div id="tx_convclock_svg" hidden>
+            <div class="osc-seg" id="txClockSeg" hidden></div>
+            <div id="txClock"></div>
+            <div class="tx-key" id="txClockKey"></div>
+            <div class="tx-box" id="txClockZone"></div>
+          </div>
+          <p class="hint">اختر المنطقة، والمس أي صف أو ساعة. لكل منطقة شريط للأيام الخمسة القادمة، اليوم على اليمين، وكل خانة ٣ ساعات بتوقيت مكة، ولونها يقول هل التقت الرطوبة والرفع في تلك الساعات: الأزرق ضعيف، والأخضر اجتماع، والأصفر قوي، والأحمر قوي جدًا، والفارغ لا شيء. الخط المتقطع ساعة الخرائط تحته، وتتحرك معه.</p>
         </div>
         <div data-sec="conv" class="card" id="rsCard" hidden>
           <h3>تدفق البحر الأحمر نحو السواحل</h3>
@@ -375,7 +388,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261202ot1"></script>
+<script src="app.js?v=20261202cl1"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>
