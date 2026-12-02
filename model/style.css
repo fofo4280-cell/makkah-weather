@@ -461,3 +461,12 @@ a { color: var(--sea); }
 .leaflet-bottom.leaflet-right .leaflet-control-attribution { margin: 0 !important; font-size: 9px; line-height: 1.5; padding: 1px 6px;
   border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; direction: ltr; text-align: left; }
 .leaflet-bottom.leaflet-right .leaflet-control-attribution.open { white-space: normal; }
+.osc-sum { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.osc-sum h4 { margin: 0 0 8px; font-size: 15px; }
+.osc-sum table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: center; }
+.osc-sum th { color: var(--muted); font-weight: 500; padding: 5px 2px; }
+.osc-sum tbody th { color: var(--ink); font-weight: 600; }
+.osc-sum td { padding: 6px 2px; border-top: 1px solid var(--line); }
+.osc-sum td.hi { color: #9cbcf9; font-weight: 600; background: rgba(74, 134, 245, .10); }
+.osc-sum td.mid { color: var(--ink); }
+.osc-sum td.lo { color: #6a6a6a; }
