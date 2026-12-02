@@ -113,11 +113,6 @@
           <div class="osc-key" id="tbKey" hidden><span><i style="background:#f4f4f4"></i>تقدّم شرقًا</span><span><i style="background:#ff6f61"></i>ارتداد</span><span><i class="ring"></i>مكوث</span><span><i class="dash"></i>المدّ المعتاد</span><span><i class="sup"></i>النافذة الداعمة</span></div>
           <p id="tbNow" class="hint"></p>
           <div class="figwrap" dir="ltr" id="tbFigWrap"><a id="tbLink" target="_blank" rel="noopener"><img loading="lazy" id="tbFig" alt="مخطط الدورة تحت الموسمية" style="width:100%;display:block;border-radius:12px"></a></div>
-          <div class="osc-sum">
-            <h4>استفادة المملكة من كل طور</h4>
-            <table><thead><tr><th>الطور</th><th>الموسم</th><th>نوفمبر وديسمبر</th><th>يناير وفبراير</th><th>مارس وأبريل</th><th>الجنوب الغربي</th></tr></thead><tbody><tr><th>١</th><td class="hi">١٨١٪</td><td class="mid">١٢١٪</td><td class="hi">١٣٥٪</td><td class="hi">٢٠٦٪</td><td class="hi">٢١١٪</td></tr><tr><th>٢</th><td class="mid">١١٩٪</td><td class="mid">٩٩٪</td><td class="lo">٥٢٪</td><td class="hi">١٣٥٪</td><td class="mid">١١٧٪</td></tr><tr><th>٣</th><td class="lo">٤٣٪</td><td class="mid">٧٣٪</td><td class="lo">٥١٪</td><td class="lo">٢٩٪</td><td class="lo">٤٣٪</td></tr><tr><th>٤</th><td class="lo">٤٠٪</td><td class="lo">٥٢٪</td><td class="lo">٥٢٪</td><td class="lo">٣٠٪</td><td class="lo">٤٩٪</td></tr><tr><th>٥</th><td class="lo">٤٦٪</td><td class="mid">٧٥٪</td><td class="lo">٢١٪</td><td class="lo">٤٠٪</td><td class="lo">٥١٪</td></tr><tr><th>٦</th><td class="mid">٨٨٪</td><td class="mid">١٠٢٪</td><td class="mid">١١٥٪</td><td class="mid">٧٤٪</td><td class="lo">٣٧٪</td></tr><tr><th>٧</th><td class="mid">١٠٧٪</td><td class="mid">١١٤٪</td><td class="mid">١١٠٪</td><td class="mid">١٢٤٪</td><td class="mid">٨٧٪</td></tr><tr><th>٨</th><td class="hi">١٩٠٪</td><td class="hi">١٧٩٪</td><td class="hi">٢٤٦٪</td><td class="hi">١٧٨٪</td><td class="hi">٢٢٠٪</td></tr></tbody></table>
-            <p class="hint">نسبة المطر إلى المعتاد حين يكون التذبذب نشطًا (السعة ١ فأكثر)، من ٢٥ موسمًا (٢٠٠١ إلى ٢٠٢٦)، والموسم من نوفمبر إلى أبريل. الأزرق فوق المعتاد بوضوح، والخافت دونه. الأطوار ٧ و٨ و١ داعمة، و٢ داعم ضعيف، و٣ إلى ٦ كابحة، وهذا يوافق دراسة المزروعي (٢٠٢٣) على محطات المملكة. استثناء يستحق المتابعة: الطور ٣ في نوفمبر وديسمبر رفع مطر الجنوب الغربي إلى نحو ١٨٧٪، والعينة صغيرة. وجود الدورة في القطاعين الغربيين يعني نافذة دعم ورطوبة تمتد نحو ٢٦ يومًا وسطيًا، وأي أخدود يمر خلالها فرصته أعلى.</p>
-          </div>
         </div>
         <div data-sec="phase" class="card">
           <h3>مخطط أطوار التذبذب</h3>
@@ -125,6 +120,12 @@
           <div id="mjoPhase"></div>
           <div class="osc-key"><span><i style="background:#f4f4f4"></i>الرصد</span><span><i class="dash"></i>التوقع</span><span><i class="sup"></i>داعمة ٧ و٨ و١</span><span><i class="sup2"></i>داعم ضعيف ٢</span></div>
           <p class="hint">آخر ٤٠ يومًا من رصد الوكالة اليابانية للأرصاد الجوية (نفس مؤشر الدكتور خالد العتيبي)، يبهت الخط كلما قدُم، ثم توقع خمسة عشر يومًا من رياح جي إف إس العلوية، أو بسرعة التذبذب المعتادة حين يضعف توافقها مع المؤشر الياباني. الدائرة المتقطعة حد التذبذب الضعيف. الأطوار ٧ و٨ و١ داعمة للأمطار على المملكة، و٢ داعم ضعيف (قوي في مارس وأبريل، جاف في يناير وفبراير)، و٣ إلى ٦ كابحة.</p>
+          <div class="osc-sum">
+            <h4>الاستفادة من كل طور حسب المنطقة والشهور</h4>
+            <div class="osc-seg" id="phSumSeg"></div>
+            <div id="phSumTbl"></div>
+            <p class="hint">نسبة المطر إلى المعتاد حين يكون التذبذب نشطًا (السعة ١ فأكثر)، من ٢٥ موسمًا (٢٠٠١ إلى ٢٠٢٦)، والموسم من نوفمبر إلى أبريل، واختر المنطقة من الأزرار. الأزرق فوق المعتاد بوضوح، والخافت دونه. الأطوار ٧ و٨ و١ داعمة، و٢ داعم ضعيف، و٣ إلى ٦ كابحة، وهذا يوافق دراسة المزروعي (٢٠٢٣) على محطات المملكة. استثناء يستحق المتابعة: الطور ٣ في نوفمبر وديسمبر رفع مطر الجنوب الغربي إلى نحو ١٨٧٪، والعينة صغيرة.</p>
+          </div>
         </div>
         <div data-sec="waves" class="card" id="twCard" hidden>
           <h3>موجات كلفن وعائلة روسبي عند ٢٠٠ هكتوباسكال</h3>

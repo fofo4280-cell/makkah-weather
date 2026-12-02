@@ -470,3 +470,6 @@ a { color: var(--sea); }
 .osc-sum td.hi { color: #9cbcf9; font-weight: 600; background: rgba(74, 134, 245, .10); }
 .osc-sum td.mid { color: var(--ink); }
 .osc-sum td.lo { color: #6a6a6a; }
+.osc-seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.osc-seg button { font: inherit; font-size: 12.5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.osc-seg button.on { background: rgba(74, 134, 245, .16); border-color: rgba(74, 134, 245, .5); color: #9cbcf9; }
