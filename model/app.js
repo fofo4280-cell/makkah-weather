@@ -1698,7 +1698,7 @@
   // ------------------------------------------------------------------ satellite loop as a video
   // (Fahad 2 Dec 2026: «ابي احفظها فيديو وعليها شعاري»): a camera button in the time bar of the satellite layer makes an
   // MP4 of the chosen range (last 3 hours or last 2 days) over the map as it is on screen (the satellite picture, the
-  // borders and the names), under the strip with his name and logo (model/mapvideo.js, SWRF_VIDEO).
+  // view as the full-size Meteosat picture, no names, bolts or borders), under the strip with his name and logo (model/mapvideo.js, SWRF_VIDEO).
   const SATV = { busy: false };
   (function () {
     const b = document.createElement("button");
