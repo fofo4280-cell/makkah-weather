@@ -1394,66 +1394,30 @@
 
 
   // ------------------------------------------------------------------ live satellite clouds
-  // The European geostationary satellite over the Indian Ocean (Meteosat at 45.5° E, the best view of the Kingdom)
-  // through EUMETSAT's view service, every 15 minutes for the last 3 hours (Fahad 29 Nov 2026, item 3 of the accuracy
-  // audit). Two looks: the 10.8 µm infrared picture repainted so that cold, high tops stand out (day and night),
-  // and the «Convection RGB» (daytime: strong updrafts with small ice show bright yellow). Tops that brighten
-  // (cool) fast between two pictures 30 minutes apart are ringed: a growing cloud is often seen there 30-60 minutes
-  // before the radar or the lightning imager. The infrared brightness is the service's grey scale, not a
-  // calibrated temperature, so the rings are a sign to look at, not a measurement.
+  // One look only (Fahad 2 Dec 2026, a screen recording of the «Meteosat FCI GeoColour» loop: «احذف جميع الألوان
+  // الموجودة واجعلها بهذا الشكل تماما وعلى الكرة الأرضية كاملة»): EUMETSAT's GeoColour picture of the third-generation
+  // Meteosat over 0° (true colour by day; by night high clouds white, low clouds and fog pale blue, city lights
+  // golden over a dark blue ground), every 10 minutes for the last 3 hours, drawn as the service sends it (no
+  // repainting). The rest of the globe: NOAA's GeoColour from GOES-East and GOES-West (NASA GIBS, newest picture),
+  // and where no satellite has GeoColour (east Asia and Australia) the world infrared cloud map of EUMETSAT laid
+  // as white over the night lights. The cooling rings still read the infrared of Meteosat over the Indian Ocean.
   const SAT_BOX = { s: 12, n: 34, w: 32, e: 60 };
-  const SAT_STEP = 15 * 60e3, SAT_BACK = 3 * 3600e3;
-  const SAT_VIEWS = { vis: ["msg_iodc:vis006", "صورة السحب الطبيعية"], ir: ["msg_iodc:ir108", "الأشعة تحت الحمراء"],
-    conv: ["msg_iodc:rgb_convection", "الحمل الحراري الملوّن (نهارًا)"] };
-  // the natural cloud picture (Fahad 29 Nov 2026, a screenshot: «أبيها بالشكل ذا الجميل»): the visible channel with
-  // its sunlit texture, tinted dark grey ground -> golden cloud edges -> white tops, the infrared filling in where the
-  // sun is down, and the coldest tops coloured over it (blue -> green -> yellow -> red) as in the shared picture
-  // tuned on the 29 Nov 2026 07:15 UTC pictures against Fahad's screenshot of the same time (the Al-Wajh cell)
-  const SAT_TOPS = [[200, 70, 90, 230], [210, 40, 200, 225], [222, 120, 235, 80], [232, 250, 225, 50], [244, 245, 120, 30], [255, 220, 30, 40]];
-  function satRamp(pal, g) {
-    if (g <= pal[0][0]) return pal[0].slice(1);
-    for (let k = 1; k < pal.length; k++) {
-      const b = pal[k];
-      if (g <= b[0]) { const a = pal[k - 1], u = (g - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((i) => a[i] + (b[i] - a[i]) * u); }
-    }
-    return pal[pal.length - 1].slice(1);
-  }
-  function satVisPaint(dv, di) {   // visible + infrared tiles (RGBA) -> the natural picture, in dv
-    for (let k = 0; k < dv.length; k += 4) {
-      const v = dv[k + 3] < 8 ? 0 : dv[k], ir = di && di[k + 3] >= 8 ? di[k] : 0;
-      let L = 255 * Math.pow(Math.min(1, Math.max(0, (v - 10) / 120)), 1.05);
-      // the night side: the infrared clouds in grey (the visible is dark there)
-      L = Math.max(L, Math.min(230, Math.max(0, (ir - 60) * 1.5)) * Math.max(0, 1 - L / 60));
-      const t = Math.min(1, Math.max(0, (ir - 110) / 70)), f = 1 - L / 255;   // 0 warm ground / low cloud .. 1 high cloud
-      let c = [L * (0.86 + 0.11 * t) + 10 * f, L * (0.74 + 0.24 * t) + 12 * f, L * (0.56 + 0.44 * t) + 18 * f];
-      if (ir >= SAT_TOPS[0][0]) {
-        const tp = satRamp(SAT_TOPS, ir), a = Math.min(0.8, 0.3 + (ir - SAT_TOPS[0][0]) / 30);
-        c = [0, 1, 2].map((i) => c[i] * (1 - a) + tp[i] * a);
-      }
-      dv[k] = c[0]; dv[k + 1] = c[1]; dv[k + 2] = c[2]; dv[k + 3] = 255;
-    }
-  }
+  const SAT_STEP = 10 * 60e3, SAT_BACK = 3 * 3600e3, SAT_IR_STEP = 15 * 60e3;
+  const SAT_GEO = "mtg_fd:rgb_geocolour";
   // a top cools when it is brighter than ANY pixel of the earlier picture within about 30 km (r pixels): a cloud
   // that only moves does not count, a cloud that grows upward does
   const SAT_COOL = { dg: 30, g: 175, cell: 0.25, n: 6, r: 8 };
-  // cold-top colours over the infrared grey (0 warm ground .. 255 coldest tops)
-  const SAT_PAL = [[95, 0, 0, 0, 0], [120, 150, 160, 175, 110], [150, 205, 212, 222, 170], [175, 110, 190, 240, 205],
-    [195, 60, 120, 230, 220], [212, 250, 225, 70, 235], [228, 250, 140, 40, 240], [242, 225, 40, 40, 245], [255, 240, 120, 240, 250]];
-  const SAT = { view: SAT_VIEWS[store.get("satv")] ? store.get("satv") : "vis", times: [], img: new Map(), tiles: new Map(), busy: 0,
+  const SAT = { view: "geo", times: [], img: new Map(), tiles: new Map(), busy: 0,
     failed: false, end: 0, endAt: 0, layer: null, rings: null, cool: [] };
   map.createPane("sat"); map.getPane("sat").style.zIndex = 610; map.getPane("sat").style.pointerEvents = "none";
   // the detailed infrared picture over the Kingdom, read for the cooling rings only (not drawn)
   const SAT_P0 = L.CRS.EPSG3857.project(L.latLng(SAT_BOX.s, SAT_BOX.w)), SAT_P1 = L.CRS.EPSG3857.project(L.latLng(SAT_BOX.n, SAT_BOX.e));
   const SAT_W = 800, SAT_H = Math.round(SAT_W * (SAT_P1.y - SAT_P0.y) / (SAT_P1.x - SAT_P0.x));
-  // what is drawn: map tiles over the whole view of the satellite (Fahad 29 Nov 2026: «خلها كاملة على الكرة الأرضية
-  // لكي نعرف مصدرها وحركتها», then «الصورة فيها خلل»: two pictures of different sharpness left a seam), one tile layer
-  // per picture time, sharp at every zoom, the same colours everywhere
-  const SAT_DISK = L.latLngBounds([[-65, -25], [65, 115]]);
   const satKey = (t, v) => v + t;
   async function satLatest() {
     const ac = new AbortController(), kill = setTimeout(() => ac.abort(), 25e3);
     try {
-      const r = await fetch(`${LI_WMS.replace("/wms", "/msg_iodc/ir108/wms")}?service=WMS&request=GetCapabilities&version=1.3.0`, { cache: "no-store", signal: ac.signal });
+      const r = await fetch(`${LI_WMS.replace("/wms", "/mtg_fd/rgb_geocolour/wms")}?service=WMS&request=GetCapabilities&version=1.3.0`, { cache: "no-store", signal: ac.signal });
       if (!r.ok) return 0;
       const x = await r.text(), m = /<Dimension[^>]*name="time"[^>]*>([^<]+)</.exec(x);
       if (!m) return 0;
@@ -1461,30 +1425,16 @@
       return Date.parse(last.includes("/") ? last.split("/")[1] : last) || 0;
     } catch (e) { return 0; } finally { clearTimeout(kill); }
   }
-  function satUrl(t, v, bb = [SAT_P0.x, SAT_P0.y, SAT_P1.x, SAT_P1.y], w = SAT_W, h = SAT_H) {
-    return `${LI_WMS}?service=WMS&request=GetMap&version=1.3.0&layers=${SAT_VIEWS[v][0]}&styles=&crs=EPSG:3857` +
+  // the infrared over the Kingdom (Indian Ocean Meteosat), read for the cooling rings only
+  function satUrl(t, bb = [SAT_P0.x, SAT_P0.y, SAT_P1.x, SAT_P1.y], w = SAT_W, h = SAT_H) {
+    return `${LI_WMS}?service=WMS&request=GetMap&version=1.3.0&layers=msg_iodc:ir108&styles=&crs=EPSG:3857` +
       `&bbox=${bb.join(",")}&width=${w}&height=${h}&format=image/png&transparent=true&time=${liTimeISO(t)}`;
-  }
-  function satColor(g) {
-    if (g <= SAT_PAL[0][0]) return null;
-    for (let k = 1; k < SAT_PAL.length; k++) {
-      const b = SAT_PAL[k];
-      if (g <= b[0]) { const a = SAT_PAL[k - 1], u = (g - a[0]) / (b[0] - a[0]); return [0, 1, 2, 3].map((i) => a[i + 1] + (b[i + 1] - a[i + 1]) * u); }
-    }
-    return SAT_PAL[SAT_PAL.length - 1].slice(1);
-  }
-  function satPaint(d) {   // infrared grey -> cold-top colours, in place (RGBA pixels)
-    for (let k = 0; k < d.length; k += 4) {
-      const c = d[k + 3] < 8 ? null : satColor(d[k]);
-      if (!c) { d[k + 3] = 0; continue; }
-      d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = c[3];
-    }
   }
   // the detailed infrared picture over the Kingdom -> {grey} for the cooling rings
   async function satFetch(t) {
     const ac = new AbortController(), kill = setTimeout(() => ac.abort(), 40e3);
     let r;
-    try { r = await fetch(satUrl(t, "ir"), { mode: "cors", cache: "no-store", signal: ac.signal }); } finally { clearTimeout(kill); }
+    try { r = await fetch(satUrl(t), { mode: "cors", cache: "no-store", signal: ac.signal }); } finally { clearTimeout(kill); }
     if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/")) return null;
     const blob = await r.blob();
     if (blob.size < 2000) return null;   // an empty picture (not ready yet)
@@ -1496,41 +1446,111 @@
     for (let k = 0; k < grey.length; k++) grey[k] = d[4 * k + 3] < 8 ? 0 : d[4 * k];
     return grey.some((g) => g > 0) ? { grey } : null;
   }
+  // The whole globe in one picture per time, put together tile by tile on the page:
+  //  1. under everything, for east Asia and Australia (no GeoColour satellite there in a free service): the day side
+  //     from NASA's Blue Marble and the night side dark blue with the city lights (Black Marble), split by the sun of
+  //     the picture time, with the world infrared cloud map of EUMETSAT laid on as white clouds;
+  //  2. GOES-West and GOES-East GeoColour (NOAA, through NASA GIBS, newest picture);
+  //  3. Meteosat (0°) GeoColour of EUMETSAT at the picture time, the main picture.
+  // Each satellite fades out towards the edge of its view (great-circle distance from the point under it 66-73°),
+  // so the dark limb and the stretched edge pixels never show and the pictures join softly.
+  const SAT_SRC = [   // [name, longitude under the satellite]
+    ["goesW", -137.2], ["goesE", -75.2], ["mtg", 0]];
+  const SAT_GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/";
+  const SAT_STATIC = new Map();   // tiles that do not change with the picture time (kept while the page is open)
+  function satImg(url) {
+    return fetch(url, { mode: "cors" }).then((r) => (r.ok && (r.headers.get("content-type") || "").startsWith("image/") ? r.blob() : null))
+      .then((b) => (b ? createImageBitmap(b) : null)).catch(() => null);
+  }
+  function satOnce(key, url) {   // a static tile, fetched once
+    if (!SAT_STATIC.has(key)) { SAT_STATIC.set(key, satImg(url)); if (SAT_STATIC.size > 600) SAT_STATIC.delete(SAT_STATIC.keys().next().value); }
+    return SAT_STATIC.get(key);
+  }
+  // a GIBS tile of maximum level lvl for tile c (a part of the parent tile when c is finer): [bitmap, sx, sy, sw]
+  function satGibs(id, time, lvl, ext, c, fixed) {
+    const d = Math.max(0, c.z - lvl), z = c.z - d, x = c.x >> d, y = c.y >> d, sw = 256 >> d;
+    const url = `${SAT_GIBS}${id}/default/${time}/GoogleMapsCompatible_Level${lvl}/${z}/${y}/${x}.${ext}`;
+    const p = fixed ? satOnce(url, url) : satImg(url);
+    return p.then((b) => (b ? [b, (c.x - (x << d)) * sw, (c.y - (y << d)) * sw, sw] : null));
+  }
+  function satWms(layer, t, c, fixed) {
+    const R = 20037508.342789244, sz = 2 * R / 2 ** c.z, x0 = -R + c.x * sz, y1 = R - c.y * sz;
+    const url = `${LI_WMS}?service=WMS&request=GetMap&version=1.3.0&layers=${layer}&styles=&crs=EPSG:3857` +
+      `&bbox=${[x0, y1 - sz, x0 + sz, y1].join(",")}&width=256&height=256&format=image/png&transparent=true${t ? `&time=${liTimeISO(t)}` : ""}`;
+    return (fixed ? satOnce(url, url) : satImg(url)).then((b) => (b ? [b, 0, 0, 256] : null));
+  }
+  function satPix(src) {   // a source [bitmap, sx, sy, sw] -> 256x256 RGBA pixels, or null
+    if (!src) return null;
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+    const cx = cv.getContext("2d", { willReadFrequently: true });
+    cx.imageSmoothingEnabled = true;
+    cx.drawImage(src[0], src[1], src[2], src[3], src[3], 0, 0, 256, 256);
+    try { return cx.getImageData(0, 0, 256, 256).data; } catch (e) { return null; }
+  }
+  function satSun(t) {   // the point under the sun at time t: [lat, lon] in radians
+    const d = new Date(t), n = (t - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5;
+    const g = 2 * Math.PI / 365 * n, dec = 0.4093 * Math.sin(2 * Math.PI * (284 + n) / 365);
+    const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    const utcMin = d.getUTCHours() * 60 + d.getUTCMinutes() + eq;
+    return [dec, (180 - utcMin / 4) * Math.PI / 180];
+  }
   const SatTiles = L.GridLayer.extend({
     createTile(c, done) {
       const tile = document.createElement("canvas");
       tile.width = tile.height = 256;
-      const R = 20037508.342789244, sz = 2 * R / 2 ** c.z, x0 = -R + c.x * sz, y1 = R - c.y * sz;
-      const v = this.options.v, bb = [x0, y1 - sz, x0 + sz, y1];
-      const one = (w) => fetch(satUrl(this.options.t, w, bb, 256, 256), { mode: "cors" })
-        .then((r) => (r.ok && (r.headers.get("content-type") || "").startsWith("image/") ? r.blob() : null))
-        .then((b) => (b ? createImageBitmap(b) : null)).catch(() => null);
-      Promise.all(v === "vis" ? [one("vis"), one("ir")] : [one(v)])
-        .then(([bmp, bir]) => {
-          if (bmp) {
-            const cx = tile.getContext("2d", { willReadFrequently: v !== "conv" });
-            cx.drawImage(bmp, 0, 0, 256, 256);
-            if (v === "ir") { const im = cx.getImageData(0, 0, 256, 256); satPaint(im.data); cx.putImageData(im, 0, 0); }
-            if (v === "vis") {
-              const im = cx.getImageData(0, 0, 256, 256);
-              let di = null;
-              if (bir) { const c2 = document.createElement("canvas"); c2.width = c2.height = 256;
-                const x2 = c2.getContext("2d", { willReadFrequently: true }); x2.drawImage(bir, 0, 0, 256, 256); di = x2.getImageData(0, 0, 256, 256).data; }
-              satVisPaint(im.data, di); cx.putImageData(im, 0, 0);
-            }
+      const t = this.options.t;
+      Promise.all([
+        satGibs("BlueMarble_NextGeneration", "default", 8, "jpg", c, true),
+        satGibs("VIIRS_Black_Marble", "2016-01-01", 8, "png", c, true),
+        satWms("mumi:worldcloudmap_ir108", 0, c, true),
+        satGibs("GOES-West_ABI_GeoColor", "default", 7, "png", c, false),
+        satGibs("GOES-East_ABI_GeoColor", "default", 7, "png", c, false),
+        satWms(SAT_GEO, t, c, false),
+      ]).then(([bm, bk, ir, gw, ge, mtg]) => {
+        const day = satPix(bm), night = satPix(bk), cl = satPix(ir), srcs = [satPix(gw), satPix(ge), satPix(mtg)];
+        const cx = tile.getContext("2d"), im = cx.createImageData(256, 256), o = im.data;
+        const n = 256 * 2 ** c.z, [sLat, sLon] = satSun(t), sinS = Math.sin(sLat), cosS = Math.cos(sLat);
+        const lons = new Float32Array(256), cosLat = new Float32Array(256), sinLat = new Float32Array(256);
+        for (let i = 0; i < 256; i++) lons[i] = ((c.x * 256 + i + 0.5) / n * 360 - 180) * Math.PI / 180;
+        for (let j = 0; j < 256; j++) { const la = Math.atan(Math.sinh(Math.PI * (1 - 2 * (c.y * 256 + j + 0.5) / n))); cosLat[j] = Math.cos(la); sinLat[j] = Math.sin(la); }
+        const subs = SAT_SRC.map(([, lo]) => lo * Math.PI / 180), c66 = Math.cos(66 * Math.PI / 180), c73 = Math.cos(73 * Math.PI / 180);
+        for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
+          const k = 4 * (j * 256 + i);
+          // the base: day or night by the sun (soft over a few degrees around the edge of daylight)
+          const el = sinLat[j] * sinS + cosLat[j] * cosS * Math.cos(lons[i] - sLon);
+          const w = Math.min(1, Math.max(0, (el + 0.1) / 0.2));
+          let r = 35, g = 42, b = 72;
+          if (night) { const v = (night[k] + night[k + 1] + night[k + 2]) / 3, lt = Math.max(0, v - 40) / 215;
+            r = 255 - (255 - r) * (1 - lt * 1.0); g = 255 - (255 - g) * (1 - lt * 0.85); b = 255 - (255 - b) * (1 - lt * 0.45); }
+          if (day && w > 0) { r = r * (1 - w) + day[k] * w; g = g * (1 - w) + day[k + 1] * w; b = b * (1 - w) + day[k + 2] * w; }
+          if (cl && cl[k + 3] > 8) {   // clouds from the infrared: white by day, white to pale blue by night
+            const a = Math.min(0.95, Math.max(0, (cl[k] - 88) / 120));
+            const cr = 235 - 30 * (1 - w) * (1 - a), cg = 238 - 18 * (1 - w) * (1 - a), cb = 242;
+            r = r * (1 - a) + cr * a; g = g * (1 - a) + cg * a; b = b * (1 - a) + cb * a;
           }
-          done(null, tile);
-        })
-        .catch(() => done(null, tile));
+          // the satellites in turn (GOES-West, GOES-East, Meteosat on top), each fading out near the edge of its view
+          for (let q = 0; q < 3; q++) {
+            const p = srcs[q];
+            if (!p || p[k + 3] < 8) continue;
+            const cc = cosLat[j] * Math.cos(lons[i] - subs[q]);
+            if (cc <= c73) continue;
+            const a = Math.min(1, (cc - c73) / (c66 - c73)) * p[k + 3] / 255;
+            r = r * (1 - a) + p[k] * a; g = g * (1 - a) + p[k + 1] * a; b = b * (1 - a) + p[k + 2] * a;
+          }
+          o[k] = r; o[k + 1] = g; o[k + 2] = b; o[k + 3] = 255;
+        }
+        cx.putImageData(im, 0, 0);
+        done(null, tile);
+      }).catch(() => done(null, tile));
       return tile;
     },
   });
-  function satTileLayer(t, v) {
-    const k = satKey(t, v);
+  function satTileLayer(t) {
+    const k = satKey(t, "geo");
     let l = SAT.tiles.get(k);
     if (!l) {
-      l = new SatTiles({ t, v, pane: "sat", tileSize: 256, maxNativeZoom: 7, minZoom: 2, bounds: SAT_DISK, keepBuffer: 1,
-        updateWhenIdle: true, opacity: 0, attribution: "صور القمر الصناعي: EUMETSAT" });
+      l = new SatTiles({ t, pane: "sat", tileSize: 256, maxNativeZoom: 8, maxZoom: 19, minZoom: 1, keepBuffer: 1,
+        updateWhenIdle: true, opacity: 0, attribution: "صور الأقمار الصناعية: EUMETSAT، NOAA/NASA" });
       l._ready = false;
       l.on("load", () => { l._ready = true; if (l === SAT.want) satShowLayer(l); });
       SAT.tiles.set(k, l);
@@ -1538,8 +1558,7 @@
     return l;
   }
   function satShowLayer(l) {   // the new picture appears when its tiles are in; the previous one goes then
-    const op = SAT.view === "ir" ? 0.95 : SAT.view === "vis" ? 1 : 0.85;
-    l.setOpacity(op);
+    l.setOpacity(1);
     for (const [k, x] of SAT.tiles) if (x !== l && x !== SAT.pre && map.hasLayer(x)) { x.setOpacity(0); map.removeLayer(x); }
     SAT.shown = l;
   }
@@ -1556,8 +1575,9 @@
     for (const [k, l] of SAT.tiles) { const t = +k.replace(/^\D+/, ""); if (t < times[0]) { if (map.hasLayer(l)) map.removeLayer(l); SAT.tiles.delete(k); } }
     if (changed && LX.on && S.prod === "sat") liFrames();
     // the cooling rings: the newest detailed infrared picture against the one 30 minutes before
-    for (const t of [top, top - 30 * 60e3]) if (!SAT.img.has("ir" + t)) { try { const x = await satFetch(t); if (x) SAT.img.set("ir" + t, x); } catch (e) { /* not ready */ } }
-    for (const k of [...SAT.img.keys()]) if (+k.slice(2) < top - 45 * 60e3) SAT.img.delete(k);
+    const irTop = Math.floor((top - 5 * 60e3) / SAT_IR_STEP) * SAT_IR_STEP;
+    for (const t of [irTop, irTop - 30 * 60e3]) if (!SAT.img.has("ir" + t)) { try { const x = await satFetch(t); if (x) SAT.img.set("ir" + t, x); } catch (e) { /* not ready */ } }
+    for (const k of [...SAT.img.keys()]) if (+k.slice(2) < irTop - 45 * 60e3) SAT.img.delete(k);
     satCooling();
     if (SAT.busy === run) SAT.busy = 0;
     if (LX.on && S.prod === "sat") { satNote(); const f = S.frames[S.idx]; if (f) satSync(f); }
@@ -1617,7 +1637,8 @@
   }
   function satSync(f) {
     if (!(LX.on && S.prod === "sat") || !f) return;
-    const l = satTileLayer(f.t, SAT.view);
+    if (map.getMinZoom() > 1) map.setMinZoom(1);   // the whole globe can be seen in this layer
+    const l = satTileLayer(f.t);
     SAT.want = l;
     if (!map.hasLayer(l)) l.addTo(map);
     if (l._ready) satShowLayer(l);
@@ -1625,7 +1646,7 @@
     const i = SAT.times.indexOf(f.t), nt = SAT.times[i + 1];
     if (SAT.pre && SAT.pre !== l && SAT.pre !== SAT.shown && map.hasLayer(SAT.pre)) map.removeLayer(SAT.pre);
     SAT.pre = null;
-    if (nt) { const n = satTileLayer(nt, SAT.view); if (!map.hasLayer(n)) { n.setOpacity(0); n.addTo(map); } SAT.pre = n; }
+    if (nt) { const n = satTileLayer(nt); if (!map.hasLayer(n)) { n.setOpacity(0); n.addTo(map); } SAT.pre = n; }
     if (SAT.rings) { map.removeLayer(SAT.rings); SAT.rings = null; }
     if (SAT.cool.length && f.t >= (SAT.coolT || 0) - 1) {
       SAT.rings = L.layerGroup(SAT.cool.map(([la, lo, n]) => L.circleMarker([la, lo], { pane: "sat", radius: 10 + Math.min(16, Math.sqrt(n) * 1.6),
@@ -1634,6 +1655,7 @@
   }
   function satOff() {
     for (const l of SAT.tiles.values()) if (map.hasLayer(l)) map.removeLayer(l);
+    if (map.getMinZoom() < 4) { map.setMinZoom(4); if (map.getZoom() < 4) map.setZoom(4); }
     SAT.shown = SAT.pre = SAT.want = null;
     if (SAT.rings) { map.removeLayer(SAT.rings); SAT.rings = null; }
   }
@@ -1649,23 +1671,9 @@
     n.textContent = late + t;
   }
   function satLegend() {
-    const grad = `linear-gradient(to right, ${SAT_PAL.slice(1).map(([g, r, gg, b]) => `rgb(${r},${gg},${b})`).join(", ")})`;
-    const tops = `linear-gradient(to right, ${SAT_TOPS.map(([g, r, gg, b]) => `rgb(${r},${gg},${b})`).join(", ")})`;
-    setMini(SAT.view === "ir" ? grad : SAT.view === "vis" ? tops : "linear-gradient(to right, #6b3fa0, #e0408f, #f4e04d)");
-    const chips = Object.entries(SAT_VIEWS).map(([k, [, n]]) => `<button type="button" class="chip${k === SAT.view ? " active" : ""}" data-satv="${k}">${n}</button>`).join("");
-    const key = SAT.view === "vis"
-      ? `<div class="legend-bar" style="background:${tops}"></div><div class="legend-title" style="margin-top:2px"><span>قمم باردة</span><span>أبرد</span><span>قمم عواصف عميقة</span></div><div class="legend-title"><span>صورة ضوئية نهارًا بظلال السحب، وفي الليل تكملها الأشعة تحت الحمراء</span></div>`
-      : SAT.view === "ir"
-      ? `<div class="legend-bar" style="background:${grad}"></div><div class="legend-title" style="margin-top:2px"><span>سحب منخفضة دافئة</span><span>متوسطة</span><span>قمم باردة عالية</span><span>قمم عواصف</span></div>`
-      : `<div class="legend-title"><span>الأصفر الساطع: تيارات صاعدة قوية بجليد صغير (عواصف ناشئة)، والوردي: قمم عالية ناضجة. صورة نهارية فقط</span></div>`;
-    $("legend").innerHTML = `<div class="legend-title"><span>القمر الأوروبي فوق المحيط الهندي، صورة كل ١٥ دقيقة، والدوائر الحمراء قمم تبرد بسرعة</span><span id="liCount"></span></div>
-      <div class="sat-chips">${chips}</div>${key}`;
-    $("legend").querySelectorAll("[data-satv]").forEach((b) => b.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (SAT.view === b.dataset.satv) return;
-      SAT.view = b.dataset.satv; store.set("satv", SAT.view);
-      satOff(); satLegend(); satSync(S.frames[S.idx]);
-    }));
+    setMini("linear-gradient(to right, #1c2340, #3b4a78, #9fc3ef, #f2f2f2, #e8b45a)");
+    $("legend").innerHTML = `<div class="legend-title"><span>الأقمار الصناعية بالألوان الطبيعية، صورة كل ١٠ دقائق، والدوائر الحمراء قمم تبرد بسرعة</span><span id="liCount"></span></div>
+      <div class="legend-title"><span>نهارًا كما تراها العين، وليلًا السحب العالية بيضاء والمنخفضة والضباب زرقاء فاتحة وأضواء المدن ذهبية</span></div>`;
     satNote();
   }
 
