@@ -2359,7 +2359,7 @@
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); tpCard(); lweCard(); rivCard(); rstCard(); waveCard(); mjofCard(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); tbCard(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); tpCard(); lweCard(); rivCard(); rstCard(); waveCard(); mjofCard(); twCard(); beltCard();
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "report", true);
   }
 
@@ -3457,6 +3457,24 @@
 
   // the MJO component of the 800 hPa height and of the rain (Dr Khalid's method), and its line over the Kingdom
   // tropical convection with the MJO centre line (convmap.py, Fahad 19 Nov 2026)
+  function tbCard() {
+    const st = M.st || {}, t = st.tb;
+    $("tbCard").hidden = !t;
+    if (!t) return;
+    const url = `${CL}fig/tb_00.png?v=${encodeURIComponent(st.updated)}`;
+    $("tbFig").src = url; $("tbLink").href = url;
+    const SEC = ["القطاع الشرقي الثاني (الطوران ٥ و٦)", "القطاع الغربي الأول (الطوران ٧ و٨)", "القطاع الغربي الثاني (الطوران ١ و٢)", "القطاع الشرقي الأول (الطوران ٣ و٤)"];
+    
+    let move;
+    const dd = (d) => fmtDayD.format(dOf(d));
+    if (t.dwell_now) move = `ماكث منذ ${num(t.dwell_now)} ${t.dwell_now <= 10 ? "أيام" : "يومًا"}`;
+    else if (t.retro) move = "يرتد غربًا";
+    else if (t.speed < 3) move = `بطيء الحركة (${num(t.speed, 1)} درجة يوميًا)`;
+    else move = `يتقدم شرقًا بنحو ${num(t.speed, 1)} درجة يوميًا`;
+    const nx = (t.next || []).slice(0, 2).map((x) => `${SEC[x.sec].split(" (")[0]} قرابة ${dd(x.d)}`).join("، ثم ");
+    $("tbNow").textContent = `آخر رصد (${dd(t.d)}): ${SEC[t.sec]}، بسعة ${num(t.amp, 2)}، ${move}.` + (nx ? ` وبسرعته المعتادة يدخل ${nx}.` : "");
+  }
+
   function olrCard() {
     const st = M.st || {};
     const ok = !!st.olr;
