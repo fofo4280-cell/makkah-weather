@@ -4,16 +4,16 @@
   "model": "ec",
   "prod": "rain24",
   "script": [
-   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261202tc1"
   ],
-  "label": "من الأربعاء ١٢ ص إلى الخميس ١٢ ص · بقية المناطق تظهر عند اكتمال تشغيلها",
+  "label": "من الخميس ١٢ ص إلى الخميس ٣ م (حتى الآن) · بقية المناطق تظهر عند اكتمال تشغيلها",
   "layers": [
    [
-    "blob:https://fofo4280-cell.github.io/b3491308-7909-4f21-9849-093c39145a31",
+    "blob:https://fofo4280-cell.github.io/91af0cd0-6403-432e-adc6-d63256a19fa1",
     ""
    ],
    [
-    "blob:https://fofo4280-cell.github.io/b3491308-7909-4f21-9849-093c39145a31",
+    "blob:https://fofo4280-cell.github.io/91af0cd0-6403-432e-adc6-d63256a19fa1",
     "0"
    ]
   ],
@@ -24,16 +24,16 @@
   "model": "ec",
   "prod": "refl",
   "script": [
-   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261202tc1"
   ],
-  "label": "الأربعاء ٩ ص · ساعة ١٨ · بقية المناطق تظهر عند اكتمال تشغيلها",
+  "label": "الخميس ٩ ص · ساعة ١٨ · بقية المناطق تظهر عند اكتمال تشغيلها",
   "layers": [
    [
-    "blob:https://fofo4280-cell.github.io/e083574d-4b32-4c71-97de-2152d59a8ce8",
+    "blob:https://fofo4280-cell.github.io/671baabe-a388-48f1-83e4-1f76afea9bb1",
     "0"
    ],
    [
-    "blob:https://fofo4280-cell.github.io/c2471446-4502-44df-9733-85a57277ee64",
+    "blob:https://fofo4280-cell.github.io/f5b81f62-e716-4906-9862-1348e0bc09d2",
     "1"
    ]
   ],
@@ -44,16 +44,16 @@
   "model": "gfs",
   "prod": "rain24",
   "script": [
-   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261202tc1"
   ],
   "label": "من الثلاثاء ١٢ ص إلى الأربعاء ١٢ ص",
   "layers": [
    [
-    "blob:https://fofo4280-cell.github.io/cd134137-670c-44cc-911b-75ba26a82314",
+    "blob:https://fofo4280-cell.github.io/80edbd69-6feb-4ef8-a267-81f3467a9054",
     ""
    ],
    [
-    "blob:https://fofo4280-cell.github.io/cd134137-670c-44cc-911b-75ba26a82314",
+    "blob:https://fofo4280-cell.github.io/80edbd69-6feb-4ef8-a267-81f3467a9054",
     "0"
    ]
   ],
@@ -66,16 +66,16 @@
   "model": "gfs",
   "prod": "refl",
   "script": [
-   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261202tc1"
   ],
   "label": "الثلاثاء ٩ ص · ساعة ١٨",
   "layers": [
    [
-    "blob:https://fofo4280-cell.github.io/112b8b03-2366-4601-9181-ac69e9d007af",
+    "blob:https://fofo4280-cell.github.io/5c1c9f1f-4a94-4052-bd35-3e9af9ebf2e1",
     "0"
    ],
    [
-    "blob:https://fofo4280-cell.github.io/1d964366-d2bd-4b7f-bdc8-5337d66bb0a9",
+    "blob:https://fofo4280-cell.github.io/613847ef-7da6-4c99-a7aa-ab374d6324b2",
     "1"
    ]
   ],
@@ -88,16 +88,16 @@
   "model": "ec",
   "prod": "rain24",
   "script": [
-   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261202tc1"
   ],
-  "label": "من الأربعاء، ١٢ ص إلى الخميس، ١٢ ص · بقية المناطق تظهر عند اكتمال تشغيلها",
+  "label": "من الخميس، ١٢ ص إلى الخميس، ٣ م (حتى الآن) · بقية المناطق تظهر عند اكتمال تشغيلها",
   "layers": [
    [
-    "blob:https://fofo4280-cell.github.io/db1e4a7d-0bc1-44a0-aa36-5cd0cbba8871",
+    "blob:https://fofo4280-cell.github.io/c44b4de3-4489-4732-8ac5-a74553a274b9",
     ""
    ],
    [
-    "blob:https://fofo4280-cell.github.io/db1e4a7d-0bc1-44a0-aa36-5cd0cbba8871",
+    "blob:https://fofo4280-cell.github.io/c44b4de3-4489-4732-8ac5-a74553a274b9",
     "0"
    ]
   ],
@@ -108,16 +108,16 @@
   "model": "ec",
   "prod": "refl",
   "script": [
-   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261202tc1"
   ],
-  "label": "الأربعاء، ٩ ص · ساعة ١٨ · بقية المناطق تظهر عند اكتمال تشغيلها",
+  "label": "الخميس، ٩ ص · ساعة ١٨ · بقية المناطق تظهر عند اكتمال تشغيلها",
   "layers": [
    [
-    "blob:https://fofo4280-cell.github.io/59829045-d19d-49a4-b613-db207cf8f0ff",
+    "blob:https://fofo4280-cell.github.io/c7d8204f-6235-4234-a077-146081b2e22a",
     "0"
    ],
    [
-    "blob:https://fofo4280-cell.github.io/aec4f5ac-3586-4a85-b17a-c87aef9b9624",
+    "blob:https://fofo4280-cell.github.io/fff1f852-3e4f-418a-a198-b6b2ea2c81b5",
     "1"
    ]
   ],
@@ -128,16 +128,16 @@
   "model": "gfs",
   "prod": "rain24",
   "script": [
-   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261202tc1"
   ],
   "label": "من الثلاثاء، ١٢ ص إلى الأربعاء، ١٢ ص",
   "layers": [
    [
-    "blob:https://fofo4280-cell.github.io/141a0b9a-9353-43ce-b328-6b8fd6a04f9a",
+    "blob:https://fofo4280-cell.github.io/d723c613-0300-47a4-ac33-bcd4182907ca",
     ""
    ],
    [
-    "blob:https://fofo4280-cell.github.io/141a0b9a-9353-43ce-b328-6b8fd6a04f9a",
+    "blob:https://fofo4280-cell.github.io/d723c613-0300-47a4-ac33-bcd4182907ca",
     "0"
    ]
   ],
@@ -150,16 +150,16 @@
   "model": "gfs",
   "prod": "refl",
   "script": [
-   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261130seam2"
+   "https://fofo4280-cell.github.io/makkah-weather/model/app.js?v=20261202tc1"
   ],
   "label": "الثلاثاء، ٩ ص · ساعة ١٨",
   "layers": [
    [
-    "blob:https://fofo4280-cell.github.io/48348dad-0c0c-4f76-ad10-5dea51b4bfbf",
+    "blob:https://fofo4280-cell.github.io/03d2c2bc-40e8-48c2-8c10-163a3bb3b965",
     "0"
    ],
    [
-    "blob:https://fofo4280-cell.github.io/3e4648fd-f8ce-4e3b-80fd-103c06ba9693",
+    "blob:https://fofo4280-cell.github.io/9440cd32-6cbd-4bff-b613-551a838844e9",
     "1"
    ]
   ],
