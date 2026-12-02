@@ -2968,7 +2968,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); tbCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); tpCard(); lweCard(); rivCard(); rstCard(); waveCard(); mjofCard(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); tbCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); mjofCard(); twCard(); beltCard();
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "report", true);
   }
 
@@ -3894,6 +3894,36 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // the atmospheric river from the Arabian Sea, ECMWF only (Fahad, 22 Nov 2026: «النهر المتدفق بلون مميز يتحرك بتقدم
   // الأيام بدون أسهم»): one picture per day (riv_KK.png), the day's line and the first arrival; only the shown day and
   // the next one are fetched (never all frames at once)
+  // Arabian Sea tropical systems (Fahad, 2 Dec 2026: «هذا احد اهم المؤثرات ع طقس الجزيرة.. مثله مثل الاخاديد»):
+  // tropic.py reads GFS and ECMWF each alone every cycle; the card shows the tracks map, one line per model and a table
+  function tropCard() {
+    const st = M.st || {}, T = st.tc;
+    const ok = !!(T && T.models && (T.models.gfs || T.models.ecmwf));
+    $("tropCard").hidden = !ok;
+    const tab = document.querySelector('#mjoTabs [data-s="trop"]'); if (tab) tab.hidden = !ok;
+    if (!ok) return;
+    if (T.fig) $("tropFig").src = `${CL}fig/tc_00.png?v=${encodeURIComponent(T.updated || st.updated)}`;
+    $("tropFig").parentElement.hidden = !T.fig;
+    const any = ["gfs", "ecmwf"].some((m) => T.models[m] && (T.models[m].systems || []).some((s) => s.tropical));
+    $("tropChip").textContent = T.alert ? T.alert.replace(/\.?$/, ".") : any ? "حالة مدارية في التوقع، بعيدة عن الجزيرة حتى الآن" : "لا حالة مدارية في بحر العرب خلال ١٥ يومًا";
+    $("tropChip").className = "osc-chip " + (T.alert || any ? "on" : "off");
+    const L = T.lines || {};
+    $("tropNow").innerHTML = ["gfs", "ecmwf"].filter((m) => L[m]).map((m) => `<div>${L[m]}</div>`).join("") + (T.joint ? `<div><b>${T.joint}</b></div>` : "");
+    const NAME = { gfs: "الأمريكي", ecmwf: "الأوروبي" };
+    const CLS = ["منطقة ضغط منخفض", "منخفض مداري", "منخفض مداري عميق", "عاصفة مدارية", "عاصفة مدارية شديدة", "إعصار", "إعصار شديد جدًا", "إعصار فائق"];
+    const dd = (t) => fmtDayD.format(dOf(new Date(Date.parse(t + ":00:00Z") + 3 * 3600e3).toISOString().slice(0, 10)));
+    const rows = [];
+    for (const m of ["gfs", "ecmwf"]) {
+      for (const s of ((T.models[m] || {}).systems || []).filter((x) => x.tropical).slice(0, 2)) {
+        const nr = ["oman", "yemen", "jazan"].map((k) => s.near[k] ? `${s.near[k].name} ${num(s.near[k].km)} كم` : "").filter(Boolean).join("، ");
+        const wet = (s.ksa || []).map((x) => x.name + (x.heavy ? " (قد تكون غزيرة)" : "")).join("، ") || "لا تصل رطوبتها مع رفع";
+        rows.push(`<tr><td>${NAME[m]}</td><td>${dd(s.start)}</td><td>${CLS[s.peak.cls]}، ${num(Math.round(s.peak.p))} هكتوباسكال، ${num(s.peak.kt)} عقدة، ${dd(s.peak.t)}</td><td>${nr}</td><td>${wet}</td></tr>`);
+      }
+    }
+    $("tropTblWrap").hidden = !rows.length;
+    $("tropTbl").innerHTML = rows.length ? `<thead><tr><th>النموذج</th><th>التكوّن</th><th>الذروة</th><th>أقرب اقتراب</th><th>الأمطار في السعودية</th></tr></thead><tbody>${rows.join("")}</tbody>` : "";
+  }
+
   function rivCard() {
     const st = M.st, R = st.river, rows = R && R.rows ? R.rows : [];
     $("rivCard").hidden = !rows.some((r) => r.g);
