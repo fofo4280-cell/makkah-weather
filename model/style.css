@@ -444,13 +444,29 @@ a { color: var(--sea); }
 .sat-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
 .sat-chips .chip { height: 28px; padding: 0 10px; font-size: .78rem; }
 
-/* the 45-day window line (tbCard) */
-.tb-win { font-weight: 600; padding: 8px 12px; border-radius: 10px; margin: 4px 0 8px; }
-.tb-win.on { background: rgba(80, 170, 110, .18); border-inline-start: 3px solid #4caf72; }
-.tb-win.off { background: rgba(160, 160, 160, .12); }
+/* the two oscillation charts (mjoPhase, tbCard): status chip and one-line key */
+.osc-chip { display: inline-block; font-weight: 600; font-size: 14px; padding: 7px 12px; border-radius: 10px; margin: 2px 0 10px; }
+.osc-chip.on { background: rgba(74, 134, 245, .16); color: #9cbcf9; }
+.osc-chip.off { background: rgba(255, 255, 255, .06); color: #c9c9c9; }
+#mjoPhase svg, #tbSvg svg { display: block; width: 100%; }
+.osc-key { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
+.osc-key i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-inline-end: 6px; }
+.osc-key i.dash { background: repeating-linear-gradient(90deg, #e3ad55 0 5px, transparent 5px 9px); }
+.osc-key i.sup { background: rgba(74, 134, 245, .55); height: 10px; }
+.osc-key i.sup2 { background: rgba(74, 134, 245, .25); height: 10px; }
+.osc-key i.ring { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #52cf8c; }
 /* the sources line (Fahad 2 Dec 2026: «أصلح ترتيب المصادر تحت»): one small line on the left, just above the time bar,
    never over the buttons; the full text shows when tapped */
 .leaflet-bottom.leaflet-right { right: auto; left: 8px; bottom: calc(var(--mbh, 92px) + 18px); max-width: calc(100% - 150px); }
 .leaflet-bottom.leaflet-right .leaflet-control-attribution { margin: 0 !important; font-size: 9px; line-height: 1.5; padding: 1px 6px;
   border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; direction: ltr; text-align: left; }
 .leaflet-bottom.leaflet-right .leaflet-control-attribution.open { white-space: normal; }
+.osc-sum { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.osc-sum h4 { margin: 0 0 8px; font-size: 15px; }
+.osc-sum table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: center; }
+.osc-sum th { color: var(--muted); font-weight: 500; padding: 5px 2px; }
+.osc-sum tbody th { color: var(--ink); font-weight: 600; }
+.osc-sum td { padding: 6px 2px; border-top: 1px solid var(--line); }
+.osc-sum td.hi { color: #9cbcf9; font-weight: 600; background: rgba(74, 134, 245, .10); }
+.osc-sum td.mid { color: var(--ink); }
+.osc-sum td.lo { color: #6a6a6a; }
