@@ -1720,7 +1720,7 @@
     const vis = (e) => { for (let x = e; x && x !== map.getContainer(); x = x.parentElement) { const st = getComputedStyle(x); if (st.display === "none" || st.visibility === "hidden" || +st.opacity < 0.05) return false; } return true; };
     const panes = ["sat", "regions", "lightning", "labels"];
     for (const pn of panes) {
-      const pane = map.getPane(pn);
+      const pane = pn === "sat" ? SAT.shown && SAT.shown.getContainer() : map.getPane(pn);   // only the frame shown
       if (!pane) continue;
       for (const e of pane.querySelectorAll("canvas, svg")) {
         if (e.tagName.toLowerCase() === "svg" && e.closest("canvas")) continue;
