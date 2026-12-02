@@ -62,6 +62,147 @@ def _mark(fig):
         pass
 
 
+# ---- one dark identity for every still map (Fahad, 2 Dec 2026, «الكل»: the page is dark, the cream/white maps stood
+# out). Any picture drawn on a light background is turned dark just before it is saved: the background #171717, light
+# text and coastlines, dark land and sea, and the pale neutral middle of each colour scale goes dark too, so only the
+# signal is coloured. Pictures already drawn dark are left as they are. NO_DARK=1 turns it off.
+DARK = not os.environ.get("NO_DARK")
+BG = "#171717"
+
+
+def _rgba(c):
+    from matplotlib.colors import to_rgba
+    try:
+        return to_rgba(c)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _lum(c):
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def _sat(c):
+    return max(c[:3]) - min(c[:3])
+
+
+def dark_fill(c):
+    """a pale neutral colour (paper, land, sea, the white middle of a scale) to its dark twin; others unchanged"""
+    c = _rgba(c)
+    if c is None:
+        return c
+    L, S = _lum(c), _sat(c)
+    if L < 0.72 or S > 0.16:
+        return c
+    t = min(1.0, (L - 0.72) / 0.2) * min(1.0, 1 - max(0.0, S - 0.06) / 0.1)
+    d = 0.085 + (1 - L) * 0.55                          # white -> #161616, light grey land -> a little lighter
+    return tuple(c[i] * (1 - t) + d * t for i in range(3)) + (c[3],)
+
+
+def dark_ink(c):
+    """dark text and lines to light ones (grey stays grey, colour stays colour)"""
+    c = _rgba(c)
+    if c is None or _sat(c) > 0.2:
+        return c
+    L = _lum(c)
+    if L < 0.35:
+        return (0.86, 0.86, 0.86, c[3])
+    if L < 0.72:
+        return (0.62, 0.62, 0.62, c[3])
+    return c
+
+
+def dark_scale(c):
+    """a colour of a scale laid over the dark background by how coloured it is: white and pale tints fade into the
+    dark, strong colours stay (so the middle of a scale is dark and the signal keeps its colour, with no pale halo)"""
+    c = _rgba(c)
+    if c is None:
+        return c
+    a = min(1.0, max(0.0, (1 - _lum(c)) / 0.45 + 1.5 * _sat(c) - 0.14) / 0.86)
+    bg = 0.09
+    return tuple(c[i] * a + bg * (1 - a) for i in range(3)) + (c[3],)
+
+
+def _hex(c):
+    from matplotlib.colors import to_hex
+    return to_hex(c)
+
+
+def dark_stops(stops):
+    return [{**x, "c": _hex(dark_scale(x["c"]))} for x in stops]
+
+
+def _dark_cmap(cm):
+    from matplotlib.colors import ListedColormap
+    if getattr(cm, "_dark", False):
+        return cm
+    cols = [dark_scale(cm(i / 255)) for i in range(256)]
+    n = ListedColormap(cols, name=cm.name + "_dark")
+    try:
+        n.set_bad(cm.get_bad()); n.set_under(dark_scale(cm.get_under())); n.set_over(dark_scale(cm.get_over()))
+    except Exception:  # noqa: BLE001
+        pass
+    n._dark = True
+    return n
+
+
+def _darken(fig):
+    if not DARK or getattr(fig, "_darkened", False):
+        return
+    fc = _rgba(fig.get_facecolor())
+    if fc is None or _lum(fc) < 0.72:
+        return                                          # drawn dark already
+    fig._darkened = True
+    try:
+        import matplotlib.text as mt
+        import matplotlib.lines as ml
+        import matplotlib.patches as mp
+        import matplotlib.collections as mc
+        import matplotlib.image as mi
+        fig.patch.set_facecolor(BG)
+        for ax in fig.axes:
+            ax.set_facecolor(dark_fill(ax.get_facecolor()))
+            for sp in ax.spines.values():
+                sp.set_edgecolor("#3a3a3a")
+            ax.tick_params(colors="#9a9a9a", which="both")
+        for o in fig.findobj():
+            if isinstance(o, mt.Text):
+                o.set_color(dark_ink(o.get_color()))
+                bp = o.get_bbox_patch()
+                if bp is not None:
+                    bp.set_facecolor(dark_fill(bp.get_facecolor()))
+                    bp.set_edgecolor(dark_ink(bp.get_edgecolor()))
+            elif isinstance(o, ml.Line2D):
+                o.set_color(dark_ink(o.get_color()))
+                if o.get_markerfacecolor() not in (None, "none"):
+                    o.set_markerfacecolor(dark_ink(o.get_markerfacecolor()))
+            elif isinstance(o, mi.AxesImage):
+                if o.get_array() is not None and o.get_array().ndim == 2:
+                    o.set_cmap(_dark_cmap(o.get_cmap()))
+                else:                                   # a picture underneath (relief, satellite): dimmed
+                    a = o.get_array()
+                    if a is not None and a.ndim == 3:
+                        b = np.asarray(a, dtype=float)
+                        k = 255.0 if b.max() > 1.5 else 1.0
+                        b[..., :3] = b[..., :3] * 0.62
+                        o.set_data((b if k == 1.0 else b.astype(np.uint8)))
+            elif isinstance(o, mc.Collection):
+                if o.get_array() is not None:
+                    o.set_cmap(_dark_cmap(o.get_cmap()))
+                else:
+                    f = o.get_facecolor()
+                    if len(f):
+                        o.set_facecolor([dark_fill(c) for c in f])
+                e = o.get_edgecolor()
+                if len(e):
+                    o.set_edgecolor([dark_ink(c) for c in e])
+            elif isinstance(o, mp.Patch) and o is not fig.patch:
+                o.set_facecolor(dark_fill(o.get_facecolor()))
+                o.set_edgecolor(dark_ink(o.get_edgecolor()))
+    except Exception as ex:  # noqa: BLE001
+        print("darken:", str(ex)[:120])
+
+
 def _geo_hook():
     import re
     import matplotlib.figure as mf
@@ -70,6 +211,9 @@ def _geo_hook():
     orig = mf.Figure.savefig
 
     def savefig(self, fname, *a, **k):
+        _darken(self)
+        if _rgba(k.get("facecolor")) is not None and getattr(self, "_darkened", False):
+            k["facecolor"] = BG
         _mark(self)
         r = orig(self, fname, *a, **k)
         try:
@@ -155,7 +299,8 @@ def _cmap(cols):
 def legend(kind):
     sc = SCALES[kind]
     return {"label": sc["label"], "unit": sc["unit"], "vmin": sc["vmin"], "vmax": sc["vmax"], "ticks": sc["ticks"],
-            "stops": [{"p": p, "c": c} for p, c in sc["cols"]]}
+            "stops": dark_stops([{"p": p, "c": c} for p, c in sc["cols"]]) if DARK and kind != "wave"
+            else [{"p": p, "c": c} for p, c in sc["cols"]]}
 
 
 def _ar(text):
