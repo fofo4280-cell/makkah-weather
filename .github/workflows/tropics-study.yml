@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       from_run: {description: 'spring: the run id whose tropics-long series to read', default: ''}
-      long: {description: 'yes: the 25-season test (CHIRPS, RMM, ENSO, IOD, NCEP troughs and moisture)', default: 'no'}
+      long: {description: 'yes: the 25-season test (CHIRPS, RMM, ENSO, IOD, NCEP troughs and moisture); year: whole-year CHIRPS for the phase table', default: 'no'}
 
 permissions:
   contents: read
@@ -39,6 +39,18 @@ jobs:
           done
           echo "== psl with agent"; curl -sSL -A "Mozilla/5.0" -m 60 -r 0-1000 -o /tmp/x -w "code %{http_code}\n" "https://downloads.psl.noaa.gov/Datasets/ncep.reanalysis/Dailies/surface/pr_wtr.eatm.2001.nc"
           echo "== thredds"; curl -sSL -m 60 -o /tmp/x -w "code %{http_code}\n" "https://psl.noaa.gov/thredds/dodsC/Datasets/ncep.reanalysis/Dailies/surface/pr_wtr.eatm.2001.nc.dds"; head -c 400 /tmp/x
+      - uses: actions/checkout@v4
+        if: inputs.long == 'year'
+        with:
+          ref: study/phase-summer
+          path: study
+      - if: inputs.long == 'year'
+        run: python3 study/study/phase_year.py code year.json
+      - if: always() && inputs.long == 'year'
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-year
+          path: year.json
       - if: inputs.long == 'no'
         run: python3 code/server/climate/tropics_share.py ingr mjo.json
       - if: inputs.long == 'yes'
