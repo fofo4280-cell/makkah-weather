@@ -486,3 +486,13 @@ a { color: var(--sea); }
 .osc-seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
 .osc-seg button { font: inherit; font-size: 12.5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
 .osc-seg button.on { background: rgba(74, 134, 245, .16); border-color: rgba(74, 134, 245, .5); color: #9cbcf9; }
+
+/* easier reading (2 Dec 2026): folded explanations and the full-screen picture */
+#p-mjo .hint.fold:not(.open) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 4px; }
+.fold-btn { display: inline-block; margin: 0 0 10px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: #9cbcf9; font: inherit; font-size: .78rem; }
+#zoomBox { position: fixed; inset: 0; z-index: 3000; background: #0b0b0b; }
+#zoomBox[hidden] { display: none; }
+#zoomBox .zoom-sc { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y pinch-zoom; display: flex; }
+#zoomBox .zoom-sc img { display: block; max-width: none; height: auto; margin: auto; }
+#zoomBox .zoom-x { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 12px; z-index: 2; width: 42px; height: 42px; border-radius: 21px; border: 1px solid rgba(255,255,255,.25); background: rgba(23,23,23,.85); color: #fff; font-size: 18px; }
+body.zoom-on { overflow: hidden; }
