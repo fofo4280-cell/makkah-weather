@@ -3754,7 +3754,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   const FOLD_MIN = 170;
   function foldHints() {
     document.querySelectorAll("#p-mjo p.hint").forEach((p) => {
-      if (p.id === "tbNow") return;
+      if (p.id === "tbNow" || p.id === "mjoUpdated") return;
       let b = p.nextElementSibling && p.nextElementSibling.classList.contains("fold-btn") ? p.nextElementSibling : null;
       const long = p.textContent.length > FOLD_MIN;
       if (!b && long) {
@@ -3778,7 +3778,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     let z = document.getElementById("zoomBox");
     if (!z) {
       z = document.createElement("div");
-      z.id = "zoomBox";
+      z.id = "zoomBox"; z.dir = "ltr";
       z.innerHTML = `<button type="button" class="zoom-x" aria-label="إغلاق">✕</button><div class="zoom-sc"><img alt=""></div>`;
       document.body.appendChild(z);
       z.querySelector(".zoom-x").onclick = () => { z.hidden = true; document.body.classList.remove("zoom-on"); };
@@ -3788,7 +3788,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       // about two and a half phone widths, never beyond the picture's own pixels
       const w = Math.min(im.naturalWidth, Math.max(innerWidth, Math.round(innerWidth * 2.5)));
       im.style.width = w + "px";
-      sc.scrollLeft = (w - sc.clientWidth) / 2; sc.scrollTop = 0;
+      sc.scrollLeft = 0; sc.scrollTop = 0;   // from the start of the time axis
     };
     im.src = src;
     z.hidden = false; document.body.classList.add("zoom-on");
