@@ -1368,6 +1368,7 @@
     $("timeRange").max = Math.max(0, S.frames.length - 1);
     $("timeRange").value = S.idx;
     satSync(f);
+    if ($("satVidBtn")) $("satVidBtn").hidden = !(LX.on && (S.prod === "sat" || S.prod === "radar"));
     $("timeLabel").textContent = f ? (S.prod === "sat" ? (SAT.range === "d2" ? `القمر الصناعي ${fmtStamp.format(f.t)}` : `القمر الصناعي ${fmtClock.format(f.t)}`) : S.prod === "radar" ? `الرادار ${fmtClock.format(f.t)}` : `البرق في الساعة المنتهية ${fmtClock.format(f.t)}`)
       : S.prod === "sat" ? (SAT.failed ? "تعذّر جلب صور القمر الصناعي، سيُعاد المحاولة" : "جارٍ جلب صور القمر الصناعي…")
       : S.prod === "radar" ? "جارٍ جلب صور الرادار…"
@@ -1643,7 +1644,7 @@
   function satSync(f) {
     if (!(LX.on && S.prod === "sat") || !f) return;
     if (map.getMinZoom() > 1) map.setMinZoom(1);   // the whole globe can be seen in this layer
-    $("satVidBtn").hidden = false;
+    if ($("satVidBtn")) $("satVidBtn").hidden = false;
     document.body.classList.add("sat-live");   // the picture alone: no place names and no lightning bolts (Fahad 2 Dec 2026)
     const l = satTileLayer(f.t);
     SAT.want = l;
@@ -1695,6 +1696,17 @@
     satNote();
   }
 
+  // the sources line sits just above the time bar (its height changes with the legend): --mbh on the map
+  (function () {
+    const mb = document.querySelector(".map-bottom"), mp = map.getContainer();
+    if (!mb) return;
+    const set = () => mp.style.setProperty("--mbh", mb.offsetHeight + "px");
+    set();
+    if (window.ResizeObserver) new ResizeObserver(set).observe(mb); else window.addEventListener("resize", set);
+    const at = mp.querySelector(".leaflet-control-attribution");
+    if (at) at.addEventListener("click", (e) => { if (e.target.tagName !== "A") at.classList.toggle("open"); });
+  })();
+
   // ------------------------------------------------------------------ satellite loop as a video
   // (Fahad 2 Dec 2026: «ابي احفظها فيديو وعليها شعاري»): a camera button in the time bar of the satellite layer makes an
   // MP4 of the chosen range (last 3 hours or last 2 days) over the map as it is on screen (the satellite picture, the
@@ -1718,10 +1730,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   })();
   const fmtEN = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
   // the picture's layers on screen, bottom to top: the satellite tiles of the frame shown, then the borders and names
-  function satvLayers() {
+  function satvLayers(kind) {
     const mr = map.getContainer().getBoundingClientRect(), out = [];
     const vis = (e) => { for (let x = e; x && x !== map.getContainer(); x = x.parentElement) { const st = getComputedStyle(x); if (st.display === "none" || st.visibility === "hidden" || +st.opacity < 0.05) return false; } return true; };
-    const panes = ["sat"];
+    const panes = kind === "radar" ? ["radar", "regions"] : ["sat"];
     for (const pn of panes) {
       const pane = pn === "sat" ? SAT.shown && SAT.shown.getContainer() : map.getPane(pn);   // only the frame shown
       if (!pane) continue;
@@ -1743,8 +1755,41 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], { type: "image/svg+xml" }));
     try { const im = new Image(); im.src = url; await im.decode(); return im; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
   }
-  async function satvFrame(size, sub, t) {
-    const { mr, out } = satvLayers();
+  // the basemap under the radar, read once per video (tiles fetched again so the page may read them; the toned-down
+  // satellite base gets its CSS filter applied by hand, since phones do not all support canvas filters)
+  function satvTone(d) {   // brightness(.64) contrast(1.1) saturate(.62) sepia(.14), in that order
+    const s = 0.62, a = 0.14;
+    for (let k = 0; k < d.length; k += 4) {
+      let r = d[k] * 0.64, g = d[k + 1] * 0.64, b = d[k + 2] * 0.64;
+      r = (r - 127.5) * 1.1 + 127.5; g = (g - 127.5) * 1.1 + 127.5; b = (b - 127.5) * 1.1 + 127.5;
+      const r1 = (0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b;
+      const g1 = (0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b;
+      const b1 = (0.213 - 0.213 * s) * r + (0.715 - 0.715 * s) * g + (0.072 + 0.928 * s) * b;
+      const r2 = (1 - 0.607 * a) * r1 + 0.769 * a * g1 + 0.189 * a * b1;
+      const g2 = 0.349 * a * r1 + (1 - 0.314 * a) * g1 + 0.168 * a * b1;
+      const b2 = 0.272 * a * r1 + 0.534 * a * g1 + (1 - 0.869 * a) * b1;
+      d[k] = r2; d[k + 1] = g2; d[k + 2] = b2;
+    }
+  }
+  async function satvBase(size, mr) {
+    const cv = document.createElement("canvas"); cv.width = size.W; cv.height = size.H - size.H0;
+    const ctx = cv.getContext("2d", { willReadFrequently: true }), sc = size.s;
+    ctx.fillStyle = "#111"; ctx.fillRect(0, 0, cv.width, cv.height);
+    let tone = false;
+    const jobs = [];
+    for (const im of map.getPane("tilePane").querySelectorAll("img.leaflet-tile-loaded")) {
+      const r = im.getBoundingClientRect(), cont = im.closest(".leaflet-layer");
+      if (!r.width || r.right < mr.left || r.left > mr.right || r.bottom < mr.top || r.top > mr.bottom) continue;
+      if (cont && +getComputedStyle(cont).opacity < 0.05) continue;
+      if (im.closest(".sat-dark")) tone = true;
+      jobs.push(satImg(im.src).then((b) => { if (b) ctx.drawImage(b, (r.left - mr.left) * sc, (r.top - mr.top) * sc, r.width * sc, r.height * sc); }));
+    }
+    await Promise.all(jobs);
+    if (tone) { try { const d = ctx.getImageData(0, 0, cv.width, cv.height); satvTone(d.data); ctx.putImageData(d, 0, 0); } catch (e) { /* unreadable */ } }
+    return cv;
+  }
+  async function satvFrame(size, sub, t, kind) {
+    const { mr, out } = satvLayers(kind);
     if (!size.W) {
       const s = Math.min(3, 1280 / Math.max(mr.width, mr.height * 1.08));
       const r16 = (v) => Math.max(16, Math.ceil(v / 16) * 16);
@@ -1755,13 +1800,14 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const ctx = size.cv.getContext("2d"), sc = size.s;
     ctx.fillStyle = "#111"; ctx.fillRect(0, 0, size.W, size.H);
     ctx.save(); ctx.beginPath(); ctx.rect(0, size.H0, size.W, size.H - size.H0); ctx.clip();
+    if (kind === "radar") { if (!size.base) size.base = await satvBase(size, mr); ctx.drawImage(size.base, 0, size.H0); }
     for (const { e, r } of out) {
       const src = e.tagName.toLowerCase() === "svg" ? await satvSvg(e).catch(() => null) : e;
       if (src) ctx.drawImage(src, (r.left - mr.left) * sc, size.H0 + (r.top - mr.top) * sc, r.width * sc, r.height * sc);
     }
     // then the Meteosat GeoColour picture itself for the whole view at the video's full size, as the service sends it
     // (Fahad 2 Dec 2026: «نفس الجودة والدقه والالوان» of the 48 h loops, which were made this way)
-    if (t) {
+    if (t && kind !== "radar") {
       const b = map.getBounds(), p0 = L.CRS.EPSG3857.project(b.getSouthWest()), p1 = L.CRS.EPSG3857.project(b.getNorthEast());
       const w = size.W, h = size.H - size.H0;
       const im = await satImg(`${LI_WMS}?service=WMS&request=GetMap&version=1.3.0&layers=${SAT_GEO}&styles=&crs=EPSG:3857` +
@@ -1769,27 +1815,28 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       if (im) ctx.drawImage(im, 0, size.H0, w, h);
     }
     ctx.restore();
-    SWRF_VIDEO.strip(ctx, size.W, size.H0, "Satellite GeoColour (EUMETSAT, NOAA/NASA)", sub);
+    SWRF_VIDEO.strip(ctx, size.W, size.H0, kind === "radar" ? "Rain radar (NCM radars via RainViewer)" : "Satellite GeoColour (EUMETSAT, NOAA/NASA)", sub);
     return size.cv;
   }
-  async function satvReady(t0) {   // the frame's satellite tiles are in (or 25 s passed)
+  async function satvReady(t0, kind, t) {   // the frame's satellite tiles (or radar picture) are in, or 25 s passed
     while (Date.now() - t0 < 25e3) {
-      if (SAT.want && SAT.want._ready && SAT.shown === SAT.want) return true;
+      if (kind === "radar" ? RV.canvas && RV.canvas._drawnT === t : SAT.want && SAT.want._ready && SAT.shown === SAT.want) return true;
       await new Promise((r) => setTimeout(r, 150));
     }
     return false;
   }
   async function satVideo() {
-    if (SATV.busy || !window.SWRF_VIDEO || !(LX.on && S.prod === "sat") || !S.frames.length) return;
+    const kind = S.prod;
+    if (SATV.busy || !window.SWRF_VIDEO || !(LX.on && (kind === "sat" || kind === "radar")) || !S.frames.length) return;
     SATV.busy = true; stop();
     const box = document.createElement("div");
     box.className = "satv-box";
-    box.innerHTML = `<div class="satv-card"><h4>فيديو صور الأقمار الصناعية</h4><p class="vid-msg">جارٍ التجهيز…</p><div class="vid-out"></div><div class="vid-row"><button type="button" class="vid-act alt satv-close">إغلاق</button></div></div>`;
+    box.innerHTML = `<div class="satv-card"><h4>${kind === "radar" ? "فيديو الرادار" : "فيديو صور الأقمار الصناعية"}</h4><p class="vid-msg">جارٍ التجهيز…</p><div class="vid-out"></div><div class="vid-row"><button type="button" class="vid-act alt satv-close">إغلاق</button></div></div>`;
     document.body.appendChild(box);
     const msg = (t) => { box.querySelector(".vid-msg").textContent = t; };
     let closed = false;
     box.querySelector(".satv-close").onclick = () => { closed = true; box.remove(); };
-    const idx0 = S.idx, frames = S.frames.slice(), n = frames.length, size = { per: SAT.range === "d2" ? 3 : 4 };
+    const idx0 = S.idx, frames = S.frames.slice(), n = frames.length, size = { per: kind === "radar" ? (n > 60 ? 2 : 3) : SAT.range === "d2" ? 3 : 4 };
     await SWRF_VIDEO.logoReady;
     let skipped = 0, blob = null;
     try {
@@ -1797,8 +1844,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         if (closed) throw new Error("closed");
         msg(`جارٍ تجهيز الصورة ${num(i + 1)} من ${num(n)}…`);
         S.idx = i; liShow();
-        if (!(await satvReady(Date.now()))) { skipped++; if (size.W) return null; }
-        return satvFrame(size, `${fmtEN.format(frames[i].t)} Makkah time`, frames[i].t);
+        if (!(await satvReady(Date.now(), kind, frames[i].t))) { skipped++; if (size.W) return null; }
+        return satvFrame(size, `${fmtEN.format(frames[i].t)} Makkah time`, frames[i].t, kind);
       }, msg);
     } catch (e) { if (!closed) console.error("[satvideo]", e); }
     S.idx = Math.min(idx0, S.frames.length - 1); liShow();
@@ -1806,7 +1853,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (closed) return;
     if (!blob) { msg("تعذّر صنع الفيديو، حاول مرة أخرى."); return; }
     const a = frames[0].t, z = frames[n - 1].t, d = (t) => new Date(t + 3 * 3600e3).toISOString().slice(0, 16).replace("T", " ").replace(":", "");
-    const name = `قمر صناعي ${d(a)} - ${d(z)}.mp4`;
+    const name = `${kind === "radar" ? "رادار" : "قمر صناعي"} ${d(a)} - ${d(z)}.mp4`;
     const url = URL.createObjectURL(blob);
     const file = (() => { try { return new File([blob], name, { type: "video/mp4" }); } catch (e) { return null; } })();
     const canShare = file && navigator.canShare && navigator.canShare({ files: [file] });
@@ -1846,7 +1893,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const now = Date.now(), by = new Map();
     for (const f of (RV.arch && RV.arch.frames) || []) by.set(f.t * 1000, { t: f.t * 1000, arch: true, key: "a" + f.t });
     for (const f of RV.live || []) if (now - f.t < 100 * 60e3 || !by.has(f.t)) by.set(f.t, f);
-    RV.frames = [...by.values()].filter((f) => now - f.t < 12.2 * 3600e3).sort((a, b) => a.t - b.t);
+    RV.frames = [...by.values()].filter((f) => now - f.t < 24.2 * 3600e3).sort((a, b) => a.t - b.t);
     if (LX.on && S.prod === "radar") liFrames(); else rvSync();
   }
   // The free service sends one colour scheme ("Universal Blue"); each pixel is turned back into its
@@ -2015,7 +2062,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
           q[o] = col[1]; q[o + 1] = col[2]; q[o + 2] = col[3]; q[o + 3] = al * Math.min(1, w * 1.6);
         }
       }
-      cx.putImageData(im, 0, 0);
+      cx.putImageData(im, 0, 0); this._drawnT = fr.t;
     },
   });
   function rvLegend() {

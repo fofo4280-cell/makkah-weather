@@ -448,3 +448,9 @@ a { color: var(--sea); }
 .tb-win { font-weight: 600; padding: 8px 12px; border-radius: 10px; margin: 4px 0 8px; }
 .tb-win.on { background: rgba(80, 170, 110, .18); border-inline-start: 3px solid #4caf72; }
 .tb-win.off { background: rgba(160, 160, 160, .12); }
+/* the sources line (Fahad 2 Dec 2026: «أصلح ترتيب المصادر تحت»): one small line on the left, just above the time bar,
+   never over the buttons; the full text shows when tapped */
+.leaflet-bottom.leaflet-right { right: auto; left: 8px; bottom: calc(var(--mbh, 92px) + 18px); max-width: calc(100% - 150px); }
+.leaflet-bottom.leaflet-right .leaflet-control-attribution { margin: 0 !important; font-size: 9px; line-height: 1.5; padding: 1px 6px;
+  border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; direction: ltr; text-align: left; }
+.leaflet-bottom.leaflet-right .leaflet-control-attribution.open { white-space: normal; }

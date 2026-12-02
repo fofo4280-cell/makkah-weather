@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 OUT = sys.argv[1]
-KEEP_H = 12.2
+KEEP_H = 24.2   # 24 h (Fahad 2 Dec 2026: «واجعل الرادار 24 ساعة»)
 BOX = (15.5, 33.0, 34.0, 56.0)   # south, north, west, east
 UA = {"User-Agent": "Mozilla/5.0 (radar archive for a personal weather page)"}
 UB = {15: 0x88ddee, 16: 0x6cd1eb, 17: 0x51c5e8, 18: 0x36bae5, 19: 0x1baee2, 20: 0x00a3e0, 21: 0x009ad5, 22: 0x0091ca, 23: 0x0088bf,
