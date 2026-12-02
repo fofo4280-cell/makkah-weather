@@ -2693,12 +2693,28 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     return true;
   }
   function txRiv() {
-    const T = M.st.tabx || {}, info = T.rivtt_info, box = $("txRiv");
-    if (!box || !info || !info.c) return false;
-    let sel = info.c.findIndex((c) => c.k === "jeddah");
-    const first = info.c.map((c, i) => [TX.spells(c.v)[0], i]).filter(([s]) => s).sort((a, b) => a[0].a - b[0].a)[0];
-    if (first && !(sel >= 0 && TX.spells(info.c[sel].v).length)) sel = first[1];   // Jeddah when the river reaches it
-    if (sel < 0) sel = 0;
+    const T = M.st.tabx || {}, full = T.rivtt_info, box = $("txRiv");
+    if (!box || !full || !full.c) return false;
+    // the region buttons (Fahad, 2 Dec 2026: «النهر عندما يمر احد مدن الوسطى»): the west first, then the rest
+    const groups = [...new Set(full.c.map((c) => c.g || "الغرب"))];
+    let grp = txRiv.grp && groups.includes(txRiv.grp) ? txRiv.grp : groups[0], info, sel;
+    const pick = () => {
+      info = { ...full, c: full.c.filter((c) => (c.g || "الغرب") === grp) };
+      sel = info.c.findIndex((c) => c.k === "jeddah" || c.k === "riyadh");
+      const first = info.c.map((c, i) => [TX.spells(c.v)[0], i]).filter(([s]) => s).sort((a, b) => a[0].a - b[0].a)[0];
+      if (first && !(sel >= 0 && TX.spells(info.c[sel].v).length)) sel = first[1];   // Jeddah / Riyadh when the river reaches it
+      if (sel < 0) sel = 0;
+    };
+    const seg = $("txRivSeg");
+    const segDraw = () => {
+      if (!seg) return;
+      seg.hidden = groups.length < 2;
+      // a dot on a region the river reaches in these days
+      seg.innerHTML = groups.map((g) => { const hit = full.c.some((c) => (c.g || "الغرب") === g && TX.spells(c.v).length);
+        return `<button type="button" class="${g === grp ? "on" : ""}" data-g="${g}">${g}${hit ? ' <i class="dot"></i>' : ""}</button>`; }).join("");
+      seg.querySelectorAll("button").forEach((b) => b.onclick = () => { grp = txRiv.grp = b.dataset.g; pick(); segDraw(); draw(); });
+    };
+    pick();
     const draw = () => {
       box.innerHTML = TX.rivSVG(info, sel, txRiv.cur);
       $("txRivCity").innerHTML = TX.rivDetail(info, sel);
@@ -2719,6 +2735,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     };
     txRiv.draw = draw;
     $("txRivKey").innerHTML = TX.KEY;
+    segDraw();
     draw();
     return true;
   }

@@ -512,3 +512,5 @@ body.zoom-on { overflow: hidden; }
 .tx-eng b { color: #fff; }
 .tx-spell { margin: 3px 0; line-height: 1.6; }
 #txFert svg, #txRiv svg { cursor: pointer; }
+.osc-seg button i.dot { display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: #3fb8a6; vertical-align: 2px; margin-inline-start: 3px; }
+#txRivSeg { margin-bottom: 8px; }
