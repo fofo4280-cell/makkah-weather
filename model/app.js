@@ -3729,8 +3729,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // the MJO component of the 800 hPa height and of the rain (Dr Khalid's method), and its line over the Kingdom
   // tropical convection with the MJO centre line (convmap.py, Fahad 19 Nov 2026)
   // phase x months benefit table per region (Fahad, 2 Dec 2026: «ملخص للأطوار والشهور ونسب الاستفادة»; study: 25 wet
-  // seasons 2001-2026, CHIRPS daily share with 5 mm or more, active MJO (JMA amplitude >= 1), % of the usual for the months)
-  const PH_SUM = {"الجنوب الغربي": [[211, 105, 234, 192], [117, 63, 12, 110], [43, 187, 91, 34], [49, 33, 38, 44], [51, 81, 35, 57], [37, 66, 45, 39], [87, 143, 106, 106], [220, 90, 183, 242]], "منطقة مكة": [[150, 66, 158, 179], [100, 118, 11, 102], [26, 40, 29, 20], [38, 17, 75, 38], [47, 65, 11, 43], [120, 168, 110, 101], [111, 80, 124, 163], [208, 207, 293, 202]], "بقية المملكة": [[182, 134, 126, 211], [121, 95, 55, 145], [45, 75, 51, 29], [40, 59, 51, 25], [45, 77, 21, 36], [90, 90, 120, 79], [110, 121, 111, 124], [184, 174, 244, 161]]};
+  // seasons 2001-2026, CHIRPS daily share with 5 mm or more, active MJO (JMA amplitude >= 1), % of the usual for the months;
+  // whole year added 2 Dec 2026 (Fahad: the southwest and Makkah answer even in summer): May+Oct and Jun-Sep use the share
+  // with 1 mm or more (summer rain is light and rare), null = too rare to read (rest of the Kingdom in summer: ~1 % of days)
+  const PH_SUM = {"الجنوب الغربي": [[221, 105, 228, 208, 140, 104], [113, 63, 12, 107, 105, 83], [44, 187, 96, 34, 88, 92], [46, 33, 32, 41, 73, 65], [46, 81, 35, 53, 85, 91], [39, 66, 47, 40, 75, 100], [83, 143, 105, 100, 96, 81], [230, 90, 185, 253, 144, 127]], "منطقة مكة": [[156, 66, 157, 196, 130, 87], [89, 118, 11, 88, 99, 113], [27, 40, 31, 22, 64, 103], [38, 17, 77, 38, 49, 61], [46, 65, 11, 40, 34, 94], [125, 168, 116, 105, 78, 83], [104, 80, 125, 150, 99, 70], [212, 207, 277, 215, 174, 182]], "بقية المملكة": [[185, 133, 128, 226, 133, null], [118, 96, 57, 144, 150, null], [47, 77, 47, 32, 85, null], [40, 60, 48, 27, 32, null], [46, 77, 22, 36, 45, null], [93, 90, 125, 82, 83, null], [103, 120, 110, 106, 122, null], [186, 175, 244, 162, 164, null]]};
   function phSum() {
     const seg = $("phSumSeg"), box = $("phSumTbl");
     if (!seg || !box) return;
@@ -3740,8 +3742,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       seg.innerHTML = regs.map((r) => `<button type="button" class="${r === cur ? "on" : ""}" data-r="${r}">${r}</button>`).join("");
       seg.querySelectorAll("button").forEach((b) => b.onclick = () => { cur = M.phSumReg = b.dataset.r; draw(); });
       const cls = (v) => v >= 130 ? "hi" : v <= 70 ? "lo" : "mid";
-      box.innerHTML = `<table><thead><tr><th>الطور</th><th>الموسم</th><th>نوفمبر وديسمبر</th><th>يناير وفبراير</th><th>مارس وأبريل</th></tr></thead><tbody>` +
-        PH_SUM[cur].map((row, i) => `<tr><th>${num(i + 1)}</th>${row.map((v) => `<td class="${cls(v)}">${num(v)}٪</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+      box.innerHTML = `<table><thead><tr><th>الطور</th><th>الموسم</th><th>نوفمبر وديسمبر</th><th>يناير وفبراير</th><th>مارس وأبريل</th><th>مايو وأكتوبر</th><th>يونيو إلى سبتمبر</th></tr></thead><tbody>` +
+        PH_SUM[cur].map((row, i) => `<tr><th>${num(i + 1)}</th>${row.map((v) => v == null ? `<td class="lo">—</td>` : `<td class="${cls(v)}">${num(v)}٪</td>`).join("")}</tr>`).join("") + "</tbody></table>";
     };
     draw();
   }
