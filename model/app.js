@@ -1369,7 +1369,8 @@
     $("timeRange").value = S.idx;
     satSync(f);
     if ($("satVidBtn")) $("satVidBtn").hidden = !(LX.on && (S.prod === "sat" || S.prod === "radar"));
-    $("timeLabel").textContent = f ? (S.prod === "sat" ? (SAT.range === "d2" ? `القمر الصناعي ${fmtStamp.format(f.t)}` : `القمر الصناعي ${fmtClock.format(f.t)}`) : S.prod === "radar" ? `الرادار ${fmtClock.format(f.t)}` : `البرق في الساعة المنتهية ${fmtClock.format(f.t)}`)
+    if ($("satRangeBtn")) { $("satRangeBtn").hidden = !(LX.on && S.prod === "sat"); satRangeLabel(); }
+    $("timeLabel").textContent = f ? (S.prod === "sat" ? (SAT.range === "d2" ? fmtStamp.format(f.t) : `القمر الصناعي ${fmtClock.format(f.t)}`) : S.prod === "radar" ? `الرادار ${fmtClock.format(f.t)}` : `البرق في الساعة المنتهية ${fmtClock.format(f.t)}`)
       : S.prod === "sat" ? (SAT.failed ? "تعذّر جلب صور القمر الصناعي، سيُعاد المحاولة" : "جارٍ جلب صور القمر الصناعي…")
       : S.prod === "radar" ? "جارٍ جلب صور الرادار…"
       : LX.busy ? "جارٍ جلب رصد البرق…" : "تعذّر جلب رصد البرق، سيُعاد المحاولة";
@@ -1664,6 +1665,7 @@
   function satOff() {
     for (const l of SAT.tiles.values()) if (map.hasLayer(l)) map.removeLayer(l);
     if ($("satVidBtn")) $("satVidBtn").hidden = true;
+    if ($("satRangeBtn")) $("satRangeBtn").hidden = true;
     document.body.classList.remove("sat-live");
     if (map.getMinZoom() < 4) { map.setMinZoom(4); if (map.getZoom() < 4) map.setZoom(4); }
     SAT.shown = SAT.pre = SAT.want = null;
@@ -1688,13 +1690,20 @@
       <div class="legend-title"><span>نهارًا كما تراها العين، وليلًا السحب العالية بيضاء والمنخفضة والضباب زرقاء فاتحة وأضواء المدن ذهبية</span></div>`;
     $("legend").querySelectorAll("[data-satr]").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (SAT.range === b.dataset.satr) return;
-      SAT.range = b.dataset.satr; store.set("satr", SAT.range);
-      satOff(); SAT.busy = 0; satLegend();
-      satLoad().then(() => { S.frames = SAT.times.map((t) => ({ t })); S.idx = S.frames.length - 1; liShow(); });
+      satSetRange(b.dataset.satr);
     }));
     satNote();
+    satRangeLabel();
   }
+  function satSetRange(k) {
+    if (SAT.range === k || !SAT_RANGES[k]) return;
+    SAT.range = k; store.set("satr", k); stop();
+    satOff(); SAT.busy = 0; satLegend();
+    satLoad().then(() => { S.frames = SAT.times.map((t) => ({ t })); S.idx = S.frames.length - 1; liShow(); });
+  }
+  // the range on the time bar itself (Fahad 2 Dec 2026: the choice inside the folded key was not seen): one tap switches
+  // between the last 3 hours and the last 2 days
+  function satRangeLabel() { const b = $("satRangeBtn"); if (b) b.textContent = SAT.range === "d2" ? "يومان" : "٣ ساعات"; }
 
   // the sources line sits just above the time bar (its height changes with the legend): --mbh on the map
   (function () {
@@ -1719,8 +1728,13 @@
     b.style.cssText = "display:inline-flex;align-items:center;justify-content:center";
     $("btnNext").after(b);
     b.onclick = () => satVideo();
+    const rb = document.createElement("button");
+    rb.className = "icon-btn"; rb.id = "satRangeBtn"; rb.hidden = true; rb.title = "المدة: آخر ٣ ساعات أو آخر يومين"; rb.setAttribute("aria-label", rb.title);
+    rb.style.cssText = "width:auto;min-width:44px;padding:0 10px;font-size:.78rem;white-space:nowrap;border-radius:999px";
+    b.after(rb);
+    rb.onclick = () => satSetRange(SAT.range === "d2" ? "h3" : "d2");
     const css = document.createElement("style");
-    css.textContent = `#satVidBtn[hidden]{display:none!important}
+    css.textContent = `#satVidBtn[hidden],#satRangeBtn[hidden]{display:none!important}
 body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{display:none!important}
 .satv-box{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}
 .satv-card{background:var(--surface,#161616);color:var(--ink,#fff);border:1px solid var(--line,#333);border-radius:14px;padding:14px;width:min(560px,100%);max-height:92vh;overflow:auto;direction:rtl}
