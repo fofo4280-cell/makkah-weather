@@ -443,3 +443,8 @@ a { color: var(--sea); }
 /* live satellite clouds: the two looks (Fahad 29 Nov 2026) */
 .sat-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
 .sat-chips .chip { height: 28px; padding: 0 10px; font-size: .78rem; }
+
+/* the 45-day window line (tbCard) */
+.tb-win { font-weight: 600; padding: 8px 12px; border-radius: 10px; margin: 4px 0 8px; }
+.tb-win.on { background: rgba(80, 170, 110, .18); border-inline-start: 3px solid #4caf72; }
+.tb-win.off { background: rgba(160, 160, 160, .12); }

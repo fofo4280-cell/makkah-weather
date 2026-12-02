@@ -3472,6 +3472,14 @@
     else if (t.speed < 3) move = `بطيء الحركة (${num(t.speed, 1)} درجة يوميًا)`;
     else move = `يتقدم شرقًا بنحو ${num(t.speed, 1)} درجة يوميًا`;
     const nx = (t.next || []).slice(0, 2).map((x) => `${SEC[x.sec].split(" (")[0]} قرابة ${dd(x.d)}`).join("، ثم ");
+    // the window line (Fahad, 2 Dec 2026): the western sectors are a long, steady spell of support and moisture,
+    // and a trough passing inside it opens a fertile period
+    const w = t.window;
+    let wl = "";
+    if (w && w.open) wl = `النافذة مفتوحة${w.since ? " منذ " + dd(w.since) : ""}، ويُتوقع أن تبقى حتى قرابة ${dd(w.to)}. أي أخدود يمر خلالها فرصته أعلى من المعتاد.`;
+    else if (w) wl = `النافذة مغلقة الآن، ويُتوقع أن تُفتح قرابة ${dd(w.from)} وتبقى حتى قرابة ${dd(w.to)}.`;
+    $("tbWin").textContent = wl; $("tbWin").hidden = !wl;
+    if (w) $("tbWin").className = "tb-win " + (w.open ? "on" : "off");
     $("tbNow").textContent = `آخر رصد (${dd(t.d)}): ${SEC[t.sec]}، بسعة ${num(t.amp, 2)}، ${move}.` + (nx ? ` وبسرعته المعتادة يدخل ${nx}.` : "");
   }
 
