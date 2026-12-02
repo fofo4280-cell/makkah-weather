@@ -13,7 +13,8 @@
     { key: "ec", name: "الأوروبي", ids: ["ecmwf_ifs025", "ecmwf_ifs"], dash: [6, 4] },
   ];
   const VARS = LV.flatMap((p) => ["temperature", "relative_humidity", "wind_speed", "wind_direction", "geopotential_height"].map((v) => `${v}_${p}hPa`))
-    .concat(["temperature_2m", "dew_point_2m", "surface_pressure", "wind_speed_10m", "wind_direction_10m"]);
+    .concat(["temperature_2m", "dew_point_2m", "surface_pressure", "wind_speed_10m", "wind_direction_10m",
+             "vertical_velocity_500hPa", "vertical_velocity_700hPa"]);
   const AR = (t) => String(t).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[c]).replace(".", "٫").replace("-", "−");
   const cache = new Map();
 
@@ -49,6 +50,34 @@
     return p;
   }
 
+  // the 10 m wind at four points 0.25° around the tapped one, for the surface convergence (wind collision)
+  const D = 0.25;
+  async function fetchRing(m, lat, lon) {
+    const key = `ring:${m.key}:${lat.toFixed(2)}:${lon.toFixed(2)}`;
+    if (cache.has(key)) return cache.get(key);
+    const p = (async () => {
+      for (const id of m.ids) {
+        const q = new URLSearchParams({ latitude: [lat + D, lat - D, lat, lat].map((v) => v.toFixed(3)).join(","),
+          longitude: [lon, lon, lon + D, lon - D].map((v) => v.toFixed(3)).join(","), hourly: "wind_speed_10m,wind_direction_10m",
+          models: id, timezone: "Asia/Riyadh", timeformat: "unixtime", wind_speed_unit: "ms", past_days: "1", forecast_days: "16" });
+        try { const r = await fetch(`${OM}?${q}`); if (!r.ok) continue; const j = await r.json(); if (Array.isArray(j) && j.length === 4) return j; } catch (e) { /* next id */ }
+      }
+      return null;
+    })();
+    cache.set(key, p);
+    return p;
+  }
+  // convergence (10⁻⁵ /s, positive = the winds meet) at time t
+  function ringConv(ring, lat, t) {
+    if (!ring) return null;
+    const uv = (j) => { const T = j.hourly.time; let i = 0, b = 1e12; for (let k = 0; k < T.length; k++) { const d = Math.abs(T[k] - t); if (d < b) { b = d; i = k; } }
+      if (b > 5400) return null; const ws = j.hourly.wind_speed_10m[i], wd = j.hourly.wind_direction_10m[i]; if (ws == null || wd == null) return null;
+      return [-ws * Math.sin(wd * Math.PI / 180), -ws * Math.cos(wd * Math.PI / 180)]; };
+    const [n, s_, e, w] = ring.map(uv); if (!n || !s_ || !e || !w) return null;
+    const dy = 2 * D * 111e3, dx = dy * Math.cos(lat * Math.PI / 180);
+    return -((e[0] - w[0]) / dx + (n[1] - s_[1]) / dy) * 1e5;
+  }
+
   const satVap = (t) => 6.112 * Math.exp((17.67 * t) / (t + 243.5));
   const dewOf = (t, rh) => { if (t == null || rh == null) return null; const g = Math.log(Math.max(rh, 1) / 100) + (17.67 * t) / (t + 243.5); return (243.5 * g) / (17.67 - g); };
   const mixr = (td, p) => { const e = satVap(td); return 0.622 * e / (p - e); };
@@ -66,7 +95,7 @@
       return { p, t, rh, td: dewOf(t, rh), ws: g(`wind_speed_${p}hPa`), wd: g(`wind_direction_${p}hPa`), z: g(`geopotential_height_${p}hPa`) };
     }).filter((l) => l.t != null && (sp == null || l.p < sp - 5));
     if (!lev.length || sfc.t == null || sp == null) return null;
-    return { sfc, lev, time: T[i] };
+    return { sfc, lev, time: T[i], w5: g("vertical_velocity_500hPa"), w7: g("vertical_velocity_700hPa") };
   }
 
   // env T and Td at pressure p (linear in log p), from the surface up
@@ -174,6 +203,28 @@
     });
   }
 
+  // the ingredients of the point at that hour, one model at a time (Fahad's reading: moisture + lift, and instability
+  // for convection; never model rain): each is met / weak / missing, and one line says what they make together
+  function ingredients(x, conv) {
+    const d = x.d, pr = x.pr, pw = d.pw, rh7 = d.rh7, cape = d.pc.cape;
+    const w5 = pr.w5 == null ? null : pr.w5 * 100, w7 = pr.w7 == null ? null : pr.w7 * 100;   // cm/s, upward positive
+    const moist = (pw != null && pw >= 30) || (rh7 != null && rh7 >= 75) ? 2 : (pw != null && pw >= 20) || (rh7 != null && rh7 >= 60) ? 1 : 0;
+    const up = Math.max(w5 == null ? -99 : w5, w7 == null ? -99 : w7);
+    const lift = up >= 6 || (conv != null && conv >= 3) ? 2 : up >= 2 || (conv != null && conv >= 1.5) ? 1 : 0;
+    const inst = cape >= 1000 ? 2 : cape >= 300 ? 1 : 0;
+    let v;
+    if (moist && lift && inst) v = moist + lift + inst >= 5 ? "المكونات مجتمعة بقوة: حمل حراري مرجّح" : "المكونات مجتمعة: حمل حراري ممكن";
+    else if (moist === 2 && lift && !inst && rh7 != null && rh7 >= 80) v = "رطوبة ورفع بلا عدم استقرار: مطر طبقي ممكن";
+    else {
+      const miss = [!moist && "الرطوبة", !lift && "الرفع", !inst && "عدم الاستقرار"].filter(Boolean);
+      v = `ينقصها ${miss.join(" و")}`;
+    }
+    const liftTxt = [w5 != null ? `${w5 >= 0 ? "صعود" : "هبوط"} ${AR(Math.abs(Math.round(w5)))} سم/ث عند ٥٠٠` : null,
+      conv != null ? (conv >= 3 ? "تصادم رياح سطحي قوي" : conv >= 1.5 ? "تصادم رياح سطحي خفيف" : "لا تصادم رياح سطحي") : null].filter(Boolean).join("، ");
+    return { moist, lift, inst, v, ok: moist && lift && inst,
+      txt: { moist: `${AR(Math.round(pw || 0))} ملم، و${AR(Math.round(rh7 || 0))}٪ عند ٧٠٠`, lift: liftTxt || "—", inst: `${AR(cape || 0)} جول/كجم` } };
+  }
+
   const n0 = (v, d = 0) => v == null || !isFinite(v) ? "—" : `<span dir="ltr">${AR((d ? v.toFixed(d) : Math.round(v)).toString())}</span>`;
 
   // host: the card's sounding box; at: {d: "YYYY-MM-DD", h: Makkah hour}
@@ -181,13 +232,22 @@
     host.hidden = false;
     const t = Date.UTC(+at.d.slice(0, 4), +at.d.slice(5, 7) - 1, +at.d.slice(8, 10), at.h - 3) / 1000;
     host.dataset.k = `${lat}:${lon}`;
-    if (!host.querySelector("canvas")) host.innerHTML = `<div class="snd-h"></div><canvas></canvas><div class="snd-k"></div><table class="snd-t"></table><p class="snd-n"></p>`;
+    if (!host.querySelector("canvas")) host.innerHTML = `<div class="snd-v"></div><div class="snd-h"></div><canvas></canvas><div class="snd-k"></div><table class="snd-t"></table><p class="snd-n"></p>`;
     const H = host.querySelector(".snd-h");
     H.innerHTML = `<b>قراءة الطبقات (سكيو تي)</b> عند خط العرض ${AR(lat.toFixed(2))} وخط الطول ${AR(lon.toFixed(2))}`;
     host.querySelector(".snd-n").textContent = "جارٍ جلب النموذجين…";
-    const res = await Promise.all(MODELS.map((m) => fetchModel(m, lat, lon).catch(() => null)));
+    const [res, rings] = await Promise.all([Promise.all(MODELS.map((m) => fetchModel(m, lat, lon).catch(() => null))),
+      Promise.all(MODELS.map((m) => fetchRing(m, lat, lon).catch(() => null)))]);
     if (host.dataset.k !== `${lat}:${lon}`) return;   // another point was tapped meanwhile
     const prs = res.map((r, k) => { const pr = r && profile(r, t); return pr ? { pr, d: diag(pr), m: MODELS[k] } : null; });
+    // the place card (Fahad, 2 Dec 2026: «بطاقة المكان»): the three ingredients and what they make, per model
+    const ing = prs.map((x, k) => x ? ingredients(x, ringConv(rings[k], lat, t)) : null);
+    const mark = (lv) => lv === 2 ? '<i class="ok2">●</i>' : lv === 1 ? '<i class="ok1">●</i>' : '<i class="no">○</i>';
+    const irow = (name, key) => `<tr><th>${name}</th>${ing.map((g) => g ? `<td>${mark(g[key])} ${g.txt[key]}</td>` : "<td>—</td>").join("")}</tr>`;
+    const hr = at.h === 0 ? "منتصف الليل" : at.h === 12 ? "الظهر" : `${AR(at.h % 12)} ${at.h < 12 ? (at.h < 5 ? "فجرًا" : "صباحًا") : at.h < 17 ? "عصرًا" : at.h < 19 ? "مساءً" : "ليلًا"}`;
+    host.querySelector(".snd-v").innerHTML = `<div class="snd-vh"><b>قراءة المكان</b> · الساعة ${hr}</div>`
+      + `<div class="snd-verd">${ing.map((g, k) => g ? `<div class="${g.ok ? "yes" : ""}"><small>${MODELS[k].name}</small>${g.v}</div>` : "").join("")}</div>`
+      + `<table class="snd-it"><tr><th></th><th>الأمريكي</th><th>الأوروبي</th></tr>${irow("الرطوبة", "moist")}${irow("الرفع", "lift")}${irow("عدم الاستقرار", "inst")}</table>`;
     draw(host.querySelector("canvas"), prs);
     host.querySelector(".snd-k").innerHTML = `<span><i style="border-top:2px solid #ff5a4f"></i>الحرارة</span><span><i style="border-top:2px solid #3ccf7a"></i>نقطة الندى</span><span>الأمريكي خط متصل، والأوروبي متقطع</span><span>الرمادي مسار جسيم من السطح</span>`;
     const row = (name, f) => `<tr><td>${name}</td>${prs.map((x) => `<td>${x ? f(x.d, x.pr) : "—"}</td>`).join("")}</tr>`;

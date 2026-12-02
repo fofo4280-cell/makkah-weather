@@ -514,3 +514,17 @@ body.zoom-on { overflow: hidden; }
 #txFert svg, #txRiv svg { cursor: pointer; }
 .osc-seg button i.dot { display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: #3fb8a6; vertical-align: 2px; margin-inline-start: 3px; }
 #txRivSeg { margin-bottom: 8px; }
+
+/* the place card above the Skew-T (2 Dec 2026) */
+.snd-v { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.02); }
+.snd-vh { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.snd-vh b { color: #fff; font-size: 15px; }
+.snd-verd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.snd-verd > div { padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); font-weight: 600; font-size: 13.5px; line-height: 1.5; }
+.snd-verd > div.yes { background: rgba(74,134,245,.16); color: #cfe0ff; }
+.snd-verd small { display: block; font-weight: 500; color: var(--muted); font-size: 11.5px; }
+.snd-it { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.snd-it th, .snd-it td { padding: 5px 4px; border-top: 1px solid var(--line); text-align: start; vertical-align: top; }
+.snd-it tr:first-child th { border-top: 0; color: var(--muted); font-weight: 500; }
+.snd-it tbody th, .snd-it tr th:first-child { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.snd-it i { font-style: normal; } .snd-it i.ok2 { color: #4a86f5; } .snd-it i.ok1 { color: #9cbcf9; } .snd-it i.no { color: #6a6a6a; }

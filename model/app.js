@@ -3138,7 +3138,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   const SND_AT = {}, SND_PT = {};
   function sndLoad() {
     if (window.SKEWT) return Promise.resolve();
-    return sndLoad.p || (sndLoad.p = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "sounding.js?v=20261128c"; sc.onload = ok; sc.onerror = no; document.head.append(sc); }));
+    return sndLoad.p || (sndLoad.p = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "sounding.js?v=20261202pc1"; sc.onload = ok; sc.onerror = no; document.head.append(sc); }));
   }
   function sndBox(card) {
     let b = $(card + "Snd");
