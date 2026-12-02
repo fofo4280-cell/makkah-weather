@@ -1752,7 +1752,12 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
 .satv-box{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}
 .satv-card{background:var(--surface,#161616);color:var(--ink,#fff);border:1px solid var(--line,#333);border-radius:14px;padding:14px;width:min(560px,100%);max-height:92vh;overflow:auto;direction:rtl}
 .satv-card h4{margin:0 0 8px;font-size:.95rem}.satv-card video{width:100%;border-radius:10px;background:#000;display:block;margin-top:8px}
-.satv-card .vid-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}`;
+.satv-card .vid-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.satv-card .vid-lab{font-size:.8rem;color:var(--muted,#8a8a8a);margin:8px 0 6px}
+.satv-card .vid-chips{display:flex;gap:6px;flex-wrap:wrap}
+.satv-card .vid-chips button{border:1px solid var(--line,#333);background:transparent;color:inherit;border-radius:999px;padding:6px 12px;font:inherit;font-size:.85rem}
+.satv-card .vid-chips button.on{background:#4a86f5;border-color:#4a86f5;color:#fff}
+.satv-card .vid-span{margin:10px 0 0;font-size:.8rem}`;
     document.head.appendChild(css);
   })();
   const fmtEN = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
@@ -1863,14 +1868,43 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const msg = (t) => { box.querySelector(".vid-msg").textContent = t; };
     let closed = false;
     box.querySelector(".satv-close").onclick = () => { closed = true; box.remove(); };
-    const idx0 = S.idx, frames = S.frames.slice(), n = frames.length, size = { per: kind === "radar" ? (n > 60 ? 2 : 3) : SAT.range === "d2" ? 3 : 4 };
+    const idx0 = S.idx, all = S.frames.slice();
+    let frames = all;
+    // the radar's period (Fahad 2 Dec 2026: «خلني أقدر أحدد الوقت. ساعة»): how long, ending now or at the time shown
+    if (kind === "radar" && all.length > 2) {
+      const T = (f) => +f.t, last = T(all[all.length - 1]), first = T(all[0]), here = T(all[Math.min(idx0, all.length - 1)]);
+      const span = (last - first) / 3600e3, hrs = [1, 2, 3, 6, 12].filter((h) => h < span + 0.2);
+      const atEnd = idx0 >= all.length - 1;
+      const pick = await new Promise((done) => {
+        const hm = (t) => new Intl.DateTimeFormat(LOC, { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(t));
+        let H = hrs.includes(1) ? 1 : hrs[0] || null, E = "now";
+        const out = box.querySelector(".vid-out");
+        const draw = () => {
+          const end = E === "now" ? last : here, a = H ? end - H * 3600e3 : first;
+          const cnt = all.filter((f) => T(f) >= a - 1 && T(f) <= end + 1).length;
+          out.innerHTML = `<div class="vid-lab">المدة</div><div class="vid-chips">${hrs.map((h) => `<button type="button" data-h="${h}" class="${h === H ? "on" : ""}">${h === 1 ? "ساعة" : h === 2 ? "ساعتان" : num(h) + " ساعات"}</button>`).join("")}<button type="button" data-h="0" class="${!H ? "on" : ""}">الكل (${num(Math.round(span))} س)</button></div>` +
+            (atEnd ? "" : `<div class="vid-lab">تنتهي عند</div><div class="vid-chips"><button type="button" data-e="now" class="${E === "now" ? "on" : ""}">آخر صورة ${hm(last)}</button><button type="button" data-e="here" class="${E === "here" ? "on" : ""}">الساعة المعروضة ${hm(here)}</button></div>`) +
+            `<p class="muted vid-span">من ${hm(a < first ? first : a)} إلى ${hm(end)}، ${num(cnt)} صورة</p><div class="vid-row"><button type="button" class="vid-act satv-go">اصنع الفيديو</button></div>`;
+          out.querySelectorAll("[data-h]").forEach((b) => b.onclick = () => { H = +b.dataset.h || null; draw(); });
+          out.querySelectorAll("[data-e]").forEach((b) => b.onclick = () => { E = b.dataset.e; draw(); });
+          out.querySelector(".satv-go").onclick = () => { out.innerHTML = ""; done([a, end]); };
+        };
+        msg("اختر مدة الفيديو.");
+        box.querySelector(".satv-close").addEventListener("click", () => done(null));
+        draw();
+      });
+      if (!pick) { SATV.busy = false; return; }
+      frames = all.filter((f) => T(f) >= pick[0] - 1 && T(f) <= pick[1] + 1);
+      if (frames.length < 2) frames = all;
+    }
+    const off = all.indexOf(frames[0]), n = frames.length, size = { per: kind === "radar" ? (n > 60 ? 2 : 3) : SAT.range === "d2" ? 3 : 4 };
     await SWRF_VIDEO.logoReady;
     let skipped = 0, blob = null;
     try {
       blob = await SWRF_VIDEO.encode(size, n, async (i) => {
         if (closed) throw new Error("closed");
         msg(`جارٍ تجهيز الصورة ${num(i + 1)} من ${num(n)}…`);
-        S.idx = i; liShow();
+        S.idx = off + i; liShow();
         if (!(await satvReady(Date.now(), kind, frames[i].t))) { skipped++; if (size.W) return null; }
         return satvFrame(size, `${fmtEN.format(frames[i].t)} Makkah time`, frames[i].t, kind);
       }, msg);
