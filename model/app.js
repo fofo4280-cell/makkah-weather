@@ -1756,6 +1756,17 @@
       const src = e.tagName.toLowerCase() === "svg" ? await satvSvg(e).catch(() => null) : e;
       if (src) ctx.drawImage(src, (r.left - mr.left) * sc, size.H0 + (r.top - mr.top) * sc, r.width * sc, r.height * sc);
     }
+    // the Arabic place names (page labels, not pictures): drawn as text where they stand, with the same font and colour
+    for (const sp of map.getPane("labels").querySelectorAll(".map-name span")) {
+      const r = sp.getBoundingClientRect(), st = getComputedStyle(sp);
+      if (!r.width || st.visibility === "hidden" || st.display === "none" || +st.opacity < 0.05 || getComputedStyle(sp.parentElement).display === "none") continue;
+      if (r.right < mr.left || r.left > mr.right || r.bottom < mr.top || r.top > mr.bottom) continue;
+      const px = parseFloat(st.fontSize) * sc;
+      ctx.font = `${st.fontWeight} ${px}px ${st.fontFamily}`; ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const x = (r.left + r.width / 2 - mr.left) * sc, y = size.H0 + (r.top + r.height / 2 - mr.top) * sc;
+      ctx.lineWidth = Math.max(2, px * 0.22); ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.lineJoin = "round"; ctx.strokeText(sp.textContent, x, y);
+      ctx.fillStyle = st.color; ctx.globalAlpha = Math.min(1, +st.opacity || 1); ctx.fillText(sp.textContent, x, y); ctx.globalAlpha = 1;
+    }
     ctx.restore();
     SWRF_VIDEO.strip(ctx, size.W, size.H0, "Satellite GeoColour (EUMETSAT, NOAA/NASA)", sub);
     return size.cv;
