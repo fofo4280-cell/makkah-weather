@@ -36,7 +36,13 @@ SHORT = {"jeddah_makkah": "جدة ومكة", "taif": "الطائف", "sea_s": "�
          "dawasir": "وادي الدواسر", "sharurah": "شرورة"}
 PTS = {"makkah": (21.42, 39.83), "jeddah": (21.54, 39.17), "taif": (21.27, 40.42), "jazan": (16.89, 42.55),
        "abha": (18.22, 42.50), "baha": (20.01, 41.47), "qunf": (19.13, 41.08), "lith": (20.15, 40.27),
-       "rabigh": (22.80, 39.03), "madinah": (24.47, 39.61), "yanbu": (24.09, 38.06), "khulais": (22.15, 39.32)}
+       "rabigh": (22.80, 39.03), "madinah": (24.47, 39.61), "yanbu": (24.09, 38.06), "khulais": (22.15, 39.32),
+       # the rest of the Kingdom for the river timetable's other buttons (Fahad, 2 Dec 2026: «النهر عندما يمر احد مدن
+       # الوسطى»): same ECMWF fields, only more points read from them
+       "riyadh": (24.71, 46.68), "kharj": (24.15, 47.31), "majmaah": (25.90, 45.35), "buraidah": (26.33, 43.97),
+       "dawasir": (20.47, 44.78), "hail": (27.52, 41.69), "tabuk": (28.38, 36.57), "sakaka": (29.97, 40.21),
+       "arar": (30.98, 41.04), "hafar": (28.43, 45.97), "dammam": (26.43, 50.10), "ahsa": (25.38, 49.59),
+       "najran": (17.49, 44.13), "sharurah": (17.47, 47.11)}
 HUM = ["1000", "925", "850", "700", "600", "500"]
 IVT_L = ["925", "850", "700", "500"]
 
@@ -174,6 +180,10 @@ def draw_humcol(C, path):
 RIV_CITY = [("madinah", "المدينة"), ("yanbu", "ينبع"), ("rabigh", "رابغ"), ("khulais", "خليص"), ("jeddah", "جدة"),
             ("makkah", "مكة"), ("taif", "الطائف"), ("lith", "الليث"), ("qunf", "القنفذة"), ("baha", "الباحة"),
             ("abha", "أبها"), ("jazan", "جازان")]
+RIV_MORE = [("الوسط", [("buraidah", "بريدة"), ("majmaah", "المجمعة"), ("riyadh", "الرياض"), ("kharj", "الخرج"),
+                       ("dawasir", "وادي الدواسر")]),
+            ("الشمال", [("arar", "عرعر"), ("sakaka", "سكاكا"), ("tabuk", "تبوك"), ("hafar", "حفر الباطن"), ("hail", "حائل")]),
+            ("الشرق والجنوب", [("dammam", "الدمام"), ("ahsa", "الأحساء"), ("najran", "نجران"), ("sharurah", "شرورة")])]
 RIV_LV = [(150, "#2f6f8f", "weak"), (250, "#3fb8a6", "river"), (400, "#e0b14a", "strong"), (600, "#e0675a", "intense")]
 
 
@@ -195,7 +205,7 @@ def ivt_series(C):
             return float(np.hypot(fu, fv))
         except KeyError:
             return np.nan
-    return {k: np.array([one(s, k) for s in C["ivt"]]) for k, _ in RIV_CITY}
+    return {k: np.array([one(s, k) for s in C["ivt"]]) for k, _ in RIV_CITY + [c for _, g in RIV_MORE for c in g]}
 
 
 def draw_rivtt(C, path):
@@ -260,8 +270,8 @@ def draw_rivtt(C, path):
     plt.close(fig)
     # the numbers too, so the page draws the timetable itself (Fahad, 2 Dec 2026): Makkah times, IVT kg/m/s per city
     return {"t": [t.strftime("%Y-%m-%dT%H:%M") for t in T], "ec": ec, "lv": [t for t, _, _ in RIV_LV],
-            "c": [{"k": k, "n": name, "v": [None if not np.isfinite(x) else int(round(float(x))) for x in V[k]]}
-                  for k, name in RIV_CITY]}
+            "c": [{"k": k, "n": name, "g": grp, "v": [None if not np.isfinite(x) else int(round(float(x))) for x in V[k]]}
+                  for grp, cs in [("الغرب", RIV_CITY)] + RIV_MORE for k, name in cs]}
 
 
 # ------------------------------------------------------------------ from the engine and the big picture
