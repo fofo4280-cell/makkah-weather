@@ -245,6 +245,19 @@ def summary(C, rows):
         pri = ("وهي الأبرز في المدى القادم، وتستحق أن تكون محور المتابعة" if x is top and v >= 1.5 else
                "ولا تمثل أولوية للمتابعة حاليًا" if v < 1 else "وتُتابع مع كل تحديث")
         items.append(f"{per}: موجة {_strength_word(v)} ({R2.n1(v)} من ٥)، مع {conf}، {pri}.")
+    try:   # the cold or hot push of section 8 (Fahad 4 Dec 2026: «أرى ليالي باردة على مدن السعودية ١٠ ديسمبر»)
+        import thermalreport as TR
+        th = TR.read(C["st"], d0)
+        if th.get("kind") and th.get("a"):
+            lv = ("مؤشرات أولية", "مؤشرات أولية", "احتمال متزايد", "إنذار مبكر", "تأكيد الحالة")[min(th["level"], 4)]
+            pk = th.get("peak")
+            items.append(f"{ar_date(th['a'])}" + (f" إلى {ar_date(th['end'])}" if th.get("end") else "") + f": {th['type']}"
+                         + f" على {jl(th['regions'][:4])}" + (f"، ذروته {'فجر' if th['kind'] == 'cold' else ''} {ar_date(pk)}"
+                                                                .replace("  ", " ") if pk else "")
+                         + f"، ومستواه {lv}" + ("، ويدعمه متوسط المجموعة" if (th.get("ens") or {}).get("ok") else "")
+                         + "، وتفاصيله في القسم الثامن.")
+    except Exception as e:  # noqa: BLE001
+        print("report7: thermal line not written:", repr(e), flush=True)
     tca = (C["st"].get("tc") or {}).get("alert")
     if tca:
         items.append(tca.rstrip(".") + ".")
