@@ -16,7 +16,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 BG = "#171717"
 SEA, LAND = "#161b21", "#2e3237"
-COAST, BORDER, KSA = "#9aa3ad", "#5d646c", "#ffffff"
+COAST, BORDER, KSA = "#9aa3ad", "#5d646c", "#c9d0d8"
 INK, MUTED = "#e9edf1", "#8d96a0"
 # blue end .. see-through middle .. orange end (colour, alpha) by position 0..1
 DIV = [(0.00, "#9fd0ff", 1.0), (0.14, "#4f9bf0", .96), (0.30, "#2f63b0", .86), (0.44, "#22385a", .45),
@@ -131,10 +131,7 @@ def overlay(ax, cities=False, grid=True, avoid=()):   # no city names (Fahad, 3 
     w, e, s, n = ax.get_extent(pc)
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.6, edgecolor=BORDER, alpha=0.85, zorder=5)
     ax.coastlines(resolution="50m", linewidth=0.8, color=COAST, alpha=0.8, zorder=5)
-    g = ksa_geom()
-    if g is not None:
-        ax.add_geometries([g], crs=pc, facecolor="none", edgecolor=(0, 0, 0, 0.55), linewidth=4.4, zorder=6)
-        ax.add_geometries([g], crs=pc, facecolor="none", edgecolor=KSA, linewidth=2.0, zorder=6.1)
+    # no Kingdom outline (Fahad, 3 Dec 2026: «أي خريطة ... حدود للمملكة بيضاء ... احذفها»): its borders are drawn like the others
     fp, fb = fonts()
     if grid:
         for x in range(int(np.ceil(w / 10) * 10), int(e) + 1, 10):
