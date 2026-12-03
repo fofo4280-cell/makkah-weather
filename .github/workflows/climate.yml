@@ -47,6 +47,11 @@ jobs:
             echo "published cycle: $c"
             # the night's cycle: a late schedule firing after midnight UTC still belongs to the evening before
             [ "$c" = "$(date -u -d '12 hours ago' +%Y%m%d)12" ] && go=no
+            # GitHub sometimes fires a night cron many hours late (2 Dec 2026: at 16:23 UTC). Started that early, the
+            # job reaches GitHub's 6 h limit while it waits for our 12 UTC runs and the night rain report is lost.
+            # Daytime firings do nothing; the keeper starts the night run from 20:10 UTC if it is missing.
+            h=$((10#$(date -u +%H)))
+            if [ "$h" -ge 4 ] && [ "$h" -lt 20 ]; then echo "late cron firing at $(date -u +%H:%M) UTC: skipped"; go=no; fi
           fi
           echo "go=$go" >> "$GITHUB_OUTPUT"
 
