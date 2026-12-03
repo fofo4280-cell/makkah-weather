@@ -276,6 +276,21 @@ def draw_inland_dark(path, lat, lon, u, v, cape, m, hgt, conn, width_px=1400, th
     ax.streamplot(lo, la[::-1], uu, vv, density=(1.2, 1.1), color=(1, 1, 1, .45), linewidth=lw, arrowsize=.8,
                   minlength=.2, transform=pc, zorder=4)
     mapstyle.overlay(ax)
+    # the city names stay on this map (Fahad, 3 Dec 2026: «أضف لها أسماء المدن»), soft white with a dark halo
+    from matplotlib import patheffects as pe
+    import figures as F
+    fp, fb = mapstyle.fonts()
+    halo = [pe.withStroke(linewidth=2.4, foreground=(0, 0, 0, 0.7))]
+    for nm, y, x in IN_PLACES:
+        if not (W < x < E and S < y < N) or nm == "الدوادمي":   # too close to Riyadh at this size
+            continue
+        ax.plot([x], [y], marker="o", markersize=3.6, color="#ffffff", markeredgecolor="#111111", markeredgewidth=0.7,
+                transform=pc, zorder=8)
+        left = nm in ("جدة", "بورتسودان", "مكة")
+        dy = {"مكة": -0.45, "الطائف": -0.05}.get(nm, 0)
+        ax.text(x + (-.25 if left else .25), y + dy, F._rtl(nm), transform=pc, ha="right" if left else "left",
+                va="center", fontproperties=fp, fontsize=9,
+                color="#eef2f6", alpha=0.92, path_effects=halo, zorder=8)
     mapstyle.save(fig, path)
 
 
