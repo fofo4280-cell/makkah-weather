@@ -557,3 +557,5 @@ body.zoom-on { overflow: hidden; }
 .flow-btn[aria-pressed="true"] { background: var(--sea); color: #fff; border-color: transparent; }
 .legend-ends { display: flex; justify-content: space-between; font-size: .7rem; color: var(--muted); margin-top: 2px; }
 .figwrap.dk ~ .wv-key .ln.lo { border-color: #4f9bf0; } .figwrap.dk ~ .wv-key .ln.hi { border-color: #ef7a2c; }
+.tp-now { margin-bottom: 8px; }
+.tp-now.mapv-box { padding: 7px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: .88rem; line-height: 1.6; }

@@ -3914,6 +3914,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       clear: "توغّل واضح لطاقة البحر داخل الجزيرة، ومعه تزيد فرصة مطر واسع في الداخل" };
     const ver = encodeURIComponent(st.updated + ((st.rsflow && st.rsflow.ver) || ""));
     const H0 = tpCard.h0 || (tpCard.h0 = $("tpHint").textContent);
+    // the dark map (Fahad, 3 Dec 2026): the verdict above the map and the colour key under it, as on the other maps
+    const dkTp = !!(st.figs && st.figs.rsc);
+    $("tpLegend").hidden = !dkTp;
+    if (dkTp) $("tpLegend").innerHTML = legendHTML(st.figs.rsc);
+    $("tpNow").classList.toggle("mapv-box", dkTp);
     const show = () => convTimeline("tp", "rsc", R, rows, ver, (k, r, o) => {
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
       const mdl = r.src === "gfs" ? "من النموذج الأمريكي" : "من النموذج الأوروبي";
