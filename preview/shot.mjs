@@ -1,0 +1,15 @@
+import { chromium } from 'playwright';
+import fs from 'fs';
+fs.mkdirSync('shots', { recursive: true });
+const b = await chromium.launch();
+const out = [];
+const ctx = await b.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 2, locale: 'ar', timezoneId: 'Asia/Riyadh' });
+const p = await ctx.newPage();
+p.on('pageerror', (e) => out.push('PAGE ' + e.message));
+await p.addInitScript(() => { localStorage.setItem('swrf.prod', 'sat'); localStorage.setItem('swrf.satr', 'h3'); });
+await p.goto('http://localhost:8080/model/');
+await p.waitForTimeout(60000);
+out.push(await p.evaluate(() => document.getElementById('timeLabel').textContent + ' | rings ' + document.querySelectorAll('.leaflet-sat-pane path, .leaflet-sat-pane svg').length + ' | legend ' + (document.querySelector('#legend .legend-title') || {}).textContent));
+await p.screenshot({ path: 'shots/norings.png' });
+fs.writeFileSync('shots/log2.txt', out.join('\n'));
+await b.close();

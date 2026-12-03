@@ -1,0 +1,27 @@
+name: satgeo-preview
+on:
+  push:
+    branches: [satgeo-preview]
+    paths-ignore: ['shots/**']
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: which ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-dejavu-core >/dev/null)
+      - run: pip install -q pillow
+      - run: SKIPCAPS=1 python3 preview/probe.py $(cat preview/layers.txt 2>/dev/null) || true
+      - run: |
+          if [ -f preview/shot.mjs ]; then
+            npm i --no-save playwright@1.48.2
+            npx playwright install --with-deps chromium
+            sudo apt-get install -y fonts-noto-core fonts-kacst >/dev/null
+            (python3 -m http.server 8080 >/dev/null 2>&1 &)
+            sleep 2
+            cp preview/shot.mjs . && node shot.mjs || true
+          fi
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add shots && git commit -m "preview shots" && git push
