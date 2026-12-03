@@ -70,6 +70,8 @@ def _texts(report):
 
 
 def check(report, st, img=None):
+    if report.get("layout") == 7:      # the daily report charter (report7.py, Fahad 3 Dec 2026, docs/REPORT.md)
+        return check7(report, st, img)
     if report.get("layout") == 6:      # the master charter's seven sections (report6.py, Fahad 29 Nov 2026)
         return check6(report, st, img)
     if report.get("layout") == 5:      # the short published report (report5.py, Fahad 28 Nov 2026)
@@ -690,6 +692,128 @@ def check6(report, st, img=None):
             if "دون" in vt and "فلا تُحسب" in vt:
                 err.append("verification: scores shown from too small a sample")
     return sorted(set(err), key=err.index)
+
+HEAD7 = ("خلاصة اليوم", "أقرب موجة خصب قادمة", "التشخيص السينوبتيكي للصورة الكبرى", "العوامل الجوية المؤثرة",
+         "التوزيع المكاني وقابلية الهطول", "التحقق من التوقعات السابقة", "ما قد يغير التوقع")
+GRADE = ((1.5, "ضعيفة"), (3.0, "متوسطة"), (9.9, "قوية"))
+
+
+def check7(report, st, img=None):
+    """the auditor of the daily report charter (layout 7, report7.py, Fahad 3 Dec 2026, docs/REPORT.md): check5's
+    core on the seven sections (Arabic only, no repetition, dates, the current wave never dropped, tonight's sea cells
+    and sweep named, the index maps of the wave's days, never mm or model rain), the master charter's rules that stay
+    (run cycle, no percentage beside a confidence, the strength /5 with its components and weights, the running wave
+    in section 1, the Arabian Sea alert), and the charter's own final ten-point review where a machine can check it"""
+    import report7
+    P = {"heads": HEAD7, "cap": lambda r: report7.MAX_WORDS, "ncol": 6, "sent": 10, "maps": 4, "running": True}
+    err = _core(report, st, img, P)
+    secs = report.get("sections") or []
+    T = _texts(report)
+    alltext = "\n".join(t for *_, t in T)
+    blk = lambda i: (secs[i].get("blocks") or []) if len(secs) > i else []
+    tabs = lambda i: [b["table"] for b in blk(i) if "table" in b]
+    sec_text = lambda i: " ".join(t for k, _j, t in T if k == i)
+    # the master charter's rules that stay
+    if secs and not any("دورة التشغيل" in (b.get("note") or "") for b in blk(0)):
+        err.append("today: the run cycle is not stated")
+    if re.search(r"(?:الثقة|احتمال(?:ية)?)[^.؛|]{0,25}[٠-٩]+٪", alltext):
+        err.append("a percentage given as confidence or probability")
+    wt = " ".join(" ".join(map(str, r)) for t in tabs(1) for r in t["rows"])
+    if "من ٥" in wt and not any("الوزن" in " ".join(t["head"]) for t in tabs(1)) and "خارج مدى القراءة" not in wt \
+            and not any("لا موجة" in (b.get("p") or "") for b in blk(1)):
+        err.append("wave: a strength out of 5 without its components and weights")
+    tca = (st.get("tc") or {}).get("alert")
+    if tca and not any((b.get("p") or "") == tca for b in blk(0)):
+        err.append("today: the Arabian Sea tropical system near the Peninsula is not stated")
+    try:
+        day0 = date.fromisoformat(report.get("day") or "")
+        hd = next((x["h"] for x in blk(0)[:3] if (x.get("h") or "").startswith("اليوم") and "الموجة" in x["h"]), "")
+        para = next((b["p"] for b in blk(1) if (b.get("p") or "").startswith("الموعد: ")), "")
+        a_, b2 = _span(hd[hd.find("("):] if hd else para.split("،")[0], day0) if (hd or para) else (None, None)
+        if a_ and b2 and a_ <= day0 <= b2:
+            if not hd:
+                err.append("today: the wave runs today but section 1 does not lead with it")
+            if not any(t["head"][0] == "الساعة" for t in tabs(0)):
+                err.append("today: the wave runs today but its 3-hourly timeline is missing")
+        # review 3: the peak and the days agree between the date line and the day-by-day table
+        dd = next((t for t in tabs(1) if t["head"][0] == "اليوم"), None)
+        if para and dd and dd["rows"] and not hd:
+            a1, _b1 = _span(para.split("،")[0], day0)
+            f1, _f2 = _span(dd["rows"][0][0], day0)
+            if a1 and f1 and a1 != f1:
+                err.append(f"wave: the day-by-day table starts {f1} but the date line gives {a1}")
+    except Exception as e:  # noqa: BLE001
+        err.append(f"wave focus not checked: {e!r}")
+    # the charter's sections: their own pieces
+    tt = next((t for t in tabs(0) if t["head"][0] == "المنطقة"), None)
+    if tt and tt["head"] != report7.TODAY_HEAD:
+        err.append("today: table columns are not the charter's")
+    if tt and not any((b.get("p") or "").startswith("الثقة لليوم") for b in blk(0)):
+        err.append("today: the day's confidence is not split timing / place / intensity / spread")
+    if len(secs) > 1 and not any("لا موجة" in (b.get("p") or "") or "لا تظهر في توقع الليلة موجة" in (b.get("p") or "")
+                                 for b in blk(1)):
+        hs = [b.get("h") or "" for b in blk(1)]
+        for need in ("تطور الموجة يومًا بيوم", "مصادر قوتها وضعفها", "تقييم الموجة"):
+            if need not in hs:
+                err.append(f"wave: «{need}» missing")
+        if not any((b.get("p") or "").startswith("المكون الحاسم") for b in blk(1)) and "الوزن" in " ".join(
+                " ".join(t["head"]) for t in tabs(1)):
+            err.append("wave: the decisive limiting component is not named")
+    if len(secs) > 1 and not any(t["head"][0] == "الموجة" for t in tabs(1)) and "لا تظهر" not in sec_text(1):
+        err.append("wave: the table of waves and trough signs to the end of the range is missing")
+    ct = next((t for t in tabs(2) if t["head"][0] == "التغير"), None)
+    if ct and (ct["head"] != ["التغير", "أثره في التوقع", "تصنيفه"] or any(r[2] == "غير مؤثر" for r in ct["rows"])):
+        err.append("synoptic: the changes table is not «change | effect | class» of substantive changes")
+    if len(secs) > 5:
+        hs = [b.get("h") or "" for b in blk(5)]
+        if "أ. توقع الأمس" not in hs or "ب. الأداء التراكمي" not in hs:
+            err.append("verification: yesterday and the cumulative log are not kept apart")
+        q = st.get("qpf_cmp") or {}
+        if q.get("d") == report.get("day") and q.get("models") and "سجل الاستقلالية عن النماذج" not in hs:
+            err.append("verification: the independence log is missing")
+        vt = " ".join(b.get("p") or "" for b in blk(5))
+        if re.search(r"نسبة الاكتشاف|الإنذار الكاذب", " ".join(" ".join(map(str, r)) for t in tabs(5) for r in t["rows"])) \
+                and "دون" in vt and "فلا تُحسب" in vt:
+            err.append("verification: scores shown from too small a sample")
+    vt7 = next((t for t in tabs(6)), None)
+    if vt7 and vt7["head"] != ["المتغير", "الوضع الحالي", "البديل", "الأثر", "الثقة في البديل"]:
+        err.append("change: the variables table is not «state | alternative | effect | confidence»")
+    if len(secs) > 4 and "الملحق المنهجي" in sec_text(4) and not report.get("method"):
+        err.append("maps: the methodology appendix is missing")
+    if len(secs) > 4 and "معدل تناقص الحرارة ٩٢٥" in sec_text(4):
+        err.append("maps: the index method is repeated in the section (it lives in the appendix)")
+    # the final ten-point review (charter part 7), where a machine can check it
+    if tt:
+        import report7 as R7
+        for r in tt["rows"]:
+            if "تضاريسي" in r[4] and (r[0] in R7.FLAT or any(f in r[1] for f in ("ساحل الخليج", "الأحساء", "حفر الباطن"))):
+                err.append(f"review 2: a terrain mechanism on flat land ({r[1]})")
+            if r[4].startswith("هطول طبقي") and "رعد" in r[3]:
+                err.append(f"review 7: stratiform mechanism with thunder ({r[1]})")
+            if r[5] not in ("عالية", "متوسطة", "منخفضة"):
+                err.append(f"today: confidence word {r[5]!r}")
+    at = next((t for t in tabs(1) if t["head"][:2] == ["عنصر التقييم", "النتيجة"]), None)
+    if at:
+        rr = {r[0]: r[1] for r in at["rows"]}
+        m = re.match(r"([٠-٩]+(?:٫[٠-٩])?) من ٥", rr.get("القوة العامة", ""))
+        if m and rr.get("تصنيف الشدة"):
+            v = float(m.group(1).translate(str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")))
+            g = next(w for x, w in GRADE if v < x)
+            if rr["تصنيف الشدة"] != g:
+                err.append(f"review 4: grade «{rr['تصنيف الشدة']}» for a strength of {v}")
+        if "قوتها على مستوى المملكة" not in rr and "(تزامن المكونات" in rr.get("القوة العامة", ""):
+            err.append("wave: the Kingdom-scale strength is not kept apart from the local coincident strength")
+    if len(secs) > 3:
+        s4 = sec_text(3)
+        if "و. موجات كلفن" in s4 and "ليست دليل" not in s4:
+            err.append("review 6: velocity potential given without its limit (not a lift by itself)")
+        if (st.get("river") or {}).get("rows") and "د. النهر الجوي" not in s4:
+            err.append("review 5: the active moisture feed (river) is missing beside the stored moisture")
+    for i in (0, 1, 4):
+        if len(secs) > i and re.search(r"[٠-٩]\s*ملم", sec_text(i)):
+            err.append(f"review 9: millimetres in section {i + 1} (model rain is never our call)")
+    return sorted(set(err), key=err.index)
+
 
 OUT_DIR = None
 
