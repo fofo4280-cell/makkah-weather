@@ -632,7 +632,10 @@ def tc_blocks(tc):
     if sum(seen.values()) == 1:
         one = "الأمريكي" if seen.get("gfs") else "الأوروبي"
         note = f"ينفرد {one} بالحالة، فلا تُعد قائمة حتى يراها النموذجان."
-    out = [{"p": "د. الحالات المدارية: " + (tc["alert"] if tc.get("alert") else "لا حالة تقترب من المملكة في هذه الدورة.")},
+    # the alert itself leads section 1; here only its per-model detail (3 Dec 2026: the same sentence twice blocked
+    # the publish)
+    out = [{"p": "د. الحالات المدارية: " + ("تنبيهها في القسم الأول، وتفصيلها لكل نموذج:" if tc.get("alert")
+                                           else "لا حالة تقترب من المملكة في هذه الدورة.")},
            {"table": {"head": ["النموذج", "التكوّن", "الذروة", "أقرب اقتراب", "وصول الرطوبة مع رفع إلى المملكة"],
                       "rows": rows}}]
     if note:
@@ -834,7 +837,8 @@ def yesterday_rows(st, day0):
     regs = ob.get("regions")
     if not regs:
         return None, ob, (0, len(fc["regions"]))
-    pc = lambda x: "أقل من ١٪" if x < 0.01 else f"{ar(int(round(100 * x)))}٪"
+    # one decimal under 10 %: 1.95 % must not read «٢٪» beside a 2 % criterion it missed
+    pc = lambda x: "أقل من ١٪" if x < 0.01 else f"{R2.n1(100 * x)}٪" if x < 0.1 else f"{ar(int(round(100 * x)))}٪"
     rows, nv = [], 0
     calls = dict(fc["regions"])
     for reg in regs:
