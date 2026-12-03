@@ -4262,9 +4262,14 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       if ((M.mjofLayer || "mjoz") === "mjop") {
         const r = m.r_ksa && m.r_ksa[i];
         if (r == null) return mapVerdict("mjofV", "", "");
-        return mapVerdict("mjofV", r >= 0.1 ? "wet" : r <= -0.1 ? "dry" : "mid",
-          r >= 0.3 ? "فوق المملكة: زيادة واضحة في الأمطار بسبب التذبذب" : r >= 0.1 ? "فوق المملكة: زيادة طفيفة في الأمطار بسبب التذبذب"
-            : r <= -0.3 ? "فوق المملكة: نقص واضح في الأمطار بسبب التذبذب" : r <= -0.1 ? "فوق المملكة: نقص طفيف في الأمطار بسبب التذبذب"
+        // against its usual size over the Kingdom (the spread of the past days), like the component above
+        const past = m.r_ksa.slice(0, Math.max(1, m.days.indexOf(m.t0))).filter((v) => v != null);
+        const mu = past.reduce((a, b) => a + b, 0) / past.length;
+        const rref = Math.max(0.05, Math.sqrt(past.reduce((a, b) => a + (b - mu) ** 2, 0) / past.length));
+        const q = r / rref;
+        return mapVerdict("mjofV", q >= 0.3 ? "rain" : q <= -0.3 ? "dry" : "mid",
+          q >= 1 ? "فوق المملكة: زيادة واضحة في الأمطار بسبب التذبذب" : q >= 0.3 ? "فوق المملكة: زيادة طفيفة في الأمطار بسبب التذبذب"
+            : q <= -1 ? "فوق المملكة: نقص واضح في الأمطار بسبب التذبذب" : q <= -0.3 ? "فوق المملكة: نقص طفيف في الأمطار بسبب التذبذب"
               : "فوق المملكة: لا أثر يذكر للتذبذب في الأمطار");
       }
       const z = m.z_ksa[i], ref = m.z_ref || 6;
