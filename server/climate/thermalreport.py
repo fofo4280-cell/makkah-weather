@@ -280,6 +280,37 @@ def upstream(st, r):
             f"وأعلى ارتفاع عند ٥٠٠ هكتوباسكال {ar(max(tw['z5']))} م.")
 
 
+def cause(st, r):
+    """what drives the case, in one sentence (Fahad 4 Dec 2026: «واذكر المسبب للموجة»): the synoptic driver, the
+    flow that carries the air and where it comes from, and the system that holds it (trough depth / Siberian high /
+    upper ridge / thermal low)"""
+    tw = st.get("thermal")
+    s = r.get("src")
+    if not tw or not s or r.get("kx") is None:
+        return None
+    cold = tw["season"] == "cold"
+    days = [_d(x) for x in tw["days"]]
+    k = r["kx"]
+    name, flow, _core, nat = s
+    t = f"المسبب: {nat}"
+    extra = []
+    if cold:
+        z = min(tw["z5"][max(0, k - 1):k + 1])
+        if z <= 5550:
+            extra.append(f"يهبط فيه سطح ٥٠٠ هكتوباسكال إلى {ar(z)} م")
+        sib = tw.get("sib") or []
+        if sib and sib[k][0] >= 1040:
+            extra.append(f"ويسنده المرتفع السيبيري ({num(sib[k][0])} هكتوباسكال)")
+        if tw["ridge"][k] >= 1020:
+            extra.append(f"ومرتفع سطحي فوق شمال المملكة ({num(tw['ridge'][k])} هكتوباسكال) يصفّي السماء ليلًا فيشتد البرد فجرًا")
+    else:
+        if tw["z5"][k] >= 5850:
+            extra.append(f"يبلغ فيه المرتفع العلوي {ar(tw['z5'][k])} م عند ٥٠٠ هكتوباسكال")
+    t += ("، " + " ".join(extra) if extra else "") + f"؛ والكتلة تأتي من {name} مع {flow.split('؛')[0]}، " \
+         f"ابتداءً من {ar_date(r['a'])}."
+    return t.replace("  ", " ")
+
+
 # ------------------------------------------------------------------ the evolution log
 def _entry(r):
     if r["level"] == 0:
@@ -361,6 +392,19 @@ def section(C, out_dir=None):
     if r["surf_read"] is False:
         prov += f" و{'الصغرى' if cold else 'العظمى'} عند السطح لم تُقرأ الليلة."
     B.append({"note": f"الموسم: {'البرد (نوفمبر إلى أبريل)' if cold else 'الحر (مايو إلى سبتمبر)'}. " + prov})
+    # surface first (Fahad 4 Dec 2026): the cause, then the surface reading and a map of each day, then the table
+    if r["level"]:
+        try:
+            cs = cause(st, r)
+            if cs:
+                B.append({"p": cs})
+        except Exception as ex:  # noqa: BLE001
+            print("thermal cause not written:", repr(ex), flush=True)
+        try:
+            import thermalmap
+            B += thermalmap.blocks(st, r, out_dir)
+        except Exception as ex:  # noqa: BLE001
+            print("thermal maps not drawn:", repr(ex), flush=True)
     B.append({"table": {"head": TABLE_HEAD, "rows": table(r, st)}})
     up = upstream(st, r)
     why = reasons(r)
