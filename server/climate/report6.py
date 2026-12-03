@@ -804,9 +804,12 @@ def s_verif(C, out_dir):
         parts = []
         for m, nm in (("ec", "الأوروبي"), ("gfs", "جي إف إس")):
             x = q["models"].get(m)
-            if x:
+            if x and not parts:
                 parts.append(f"{nm}: اتفاق على {ar(len(x['both']))}، وانفردت قراءتنا بـ{ar(len(x['ours_only']))}، "
                              f"وانفرد النموذج بـ{ar(len(x['model_only']))}")
+            elif x:  # second model in other words, so equal counts never repeat a 6-word run (3 Dec 2026 block)
+                parts.append(f"{nm}: {ar(len(x['both']))} مشتركة، و{ar(len(x['ours_only']))} لقراءتنا وحدها، "
+                             f"و{ar(len(x['model_only']))} له وحده")
         if parts:
             B.append({"p": "سجل الاستقلالية: بعد تثبيت توقع اليوم من المكونات قورنت مناطقه الثلاثون بمطر النموذجين، ولم "
                            "يُعدَّل التوقع بها؛ " + "؛ و".join(parts) + ". ويُحفظ السجل لتقييم استقلالية التحليل بعد الرصد."})
