@@ -162,7 +162,10 @@
           <div class="seg" id="mjoLayer">
             <button data-l="lw" class="on">المؤشر</button><button data-l="lwd">التغير خلال ٢٤ ساعة</button>
           </div>
-          <div class="figwrap lw-mid" id="mjoFigWrap" dir="ltr"><a id="mjoFigLink" target="_blank" rel="noopener"><img loading="lazy" id="mjoFig" alt="خريطة الحدث الدافئ والبارد قرب الأرض"></a></div>
+          <div class="mapv" id="lwV" hidden></div>
+          <div class="figwrap lw-mid" id="mjoFigWrap" dir="ltr"><a id="mjoFigLink" target="_blank" rel="noopener"><img loading="lazy" id="mjoFig" alt="خريطة الحدث الدافئ والبارد قرب الأرض"><img id="lwFlowImg" class="flow-ov" alt="" hidden></a></div>
+          <div class="map-tools" id="lwTools" hidden><button type="button" id="lwFlow" class="flow-btn" aria-pressed="false">إظهار خطوط الرياح</button></div>
+          <div class="legend mjo-legend" id="lwLegend" hidden></div>
           <div class="mjo-time">
             <input type="range" id="mjoDay" min="0" max="15" value="0" dir="ltr" aria-label="اليوم">
             <span id="mjoDayLabel"></span>
@@ -171,7 +174,8 @@
         </div>
         <div data-sec="lwe" class="card" id="lweCard" hidden>
           <h3>طاقة الحمل في الحدث</h3>
-          <div class="figwrap lw-mid" dir="ltr"><a id="lweFigLink" target="_blank" rel="noopener"><img loading="lazy" id="lweFig" alt="خريطة طاقة الحمل"></a></div>
+          <div class="figwrap lw-mid" id="lweFigWrap" dir="ltr"><a id="lweFigLink" target="_blank" rel="noopener"><img loading="lazy" id="lweFig" alt="خريطة طاقة الحمل"></a></div>
+          <div class="legend mjo-legend" id="lweLegend" hidden></div>
           <div class="mjo-time">
             <input type="range" id="lweDay" min="0" max="15" value="0" dir="ltr" aria-label="اليوم">
             <span id="lweDayLabel"></span>
@@ -221,7 +225,8 @@
           <div class="seg" id="mjofLayer">
             <button data-l="mjoz" class="on">عند ٨٠٠ هكتوباسكال</button><button data-l="mjop">الأمطار المرتبطة به</button>
           </div>
-          <div class="figwrap" dir="ltr"><a id="mjofLink" target="_blank" rel="noopener"><img loading="lazy" id="mjofFig" alt="مكوّن التذبذب المعزول"></a></div>
+          <div class="mapv" id="mjofV" hidden></div>
+          <div class="figwrap" id="mjofWrap" dir="ltr"><a id="mjofLink" target="_blank" rel="noopener"><img loading="lazy" id="mjofFig" alt="مكوّن التذبذب المعزول"></a></div>
           <div class="legend mjo-legend" id="mjofLegend"></div>
           <div class="mjo-time">
             <input type="range" id="mjofDay" min="0" max="15" value="0" dir="ltr" aria-label="اليوم">
@@ -232,7 +237,9 @@
         </div>
         <div data-sec="waves" class="card">
           <h3>موجات روسبي في الطبقة الوسطى</h3>
+          <div class="mapv" id="waveV" hidden></div>
           <div class="figwrap" id="waveWrap" dir="ltr"><a id="waveLink" target="_blank" rel="noopener"><div class="wv-stage"><img loading="lazy" id="waveFig" alt="خريطة موجات روسبي"><img loading="lazy" alt=""></div></a></div>
+          <div class="legend mjo-legend" id="waveLegend" hidden></div>
           <div class="mjo-time">
             <input type="range" id="waveDay" min="0" max="15" value="0" dir="ltr" aria-label="اليوم">
             <span id="waveDayLabel"></span>

@@ -3971,6 +3971,37 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   const LWE_HINT = "طاقة الحمل في الحدث: مؤشر الحدث الدافئ والبارد قرب الأرض مضروبًا في جذر طاقة عدم الاستقرار (من ١٨٠ هكتوباسكال فوق الأرض إلى سطحها)، الثالثة عصرًا. الأحمر الداكن حدث دافئ معه طاقة عالية، أي هواء مهيأ للحمل العميق، والأزرق حدث بارد يكبت الحمل مهما كانت الطاقة. في اختبارنا لم تُضف الطاقة إلى المؤشر وحده إلا قليلًا، فهي تبيّن أين تتركز الطاقة داخل الحدث الدافئ. المس أي موضع لترى خط العرض وخط الطول.";
   // the index of a page day in the low-level event's own list of days
   const lwIdx = (st, k) => { const lw = st.lowwarm; const i = lw && lw.days ? lw.days.indexOf((st.days || [])[k]) : -1; return String(Math.max(0, i)).padStart(2, "0"); };
+  // the dark regional maps (Fahad, 3 Dec 2026): on once the server draws them (its colour keys come with them)
+  const darkMaps = (st) => !!(st && st.figs && st.figs.lw);
+  // the verdict line above a map: a coloured dot (blue supports rain, orange holds it back, grey neutral) and a sentence
+  function mapVerdict(id, tone, text, sub) {
+    const el = $(id);
+    if (!el) return;
+    el.hidden = !text;
+    if (text) el.innerHTML = `<i class="${tone || "mid"}"></i><span>${text}${sub ? `<small>${sub}</small>` : ""}</span>`;
+  }
+  const arList = (a) => a.length <= 1 ? a.join("") : a.slice(0, -1).join("، ") + " و" + a[a.length - 1];
+  // the low-level event over the Kingdom's regions on a day: warm (1 or more) and cold (-1 or less)
+  function lwVerdict(st, k, lay) {
+    const lw = st.lowwarm, R = lw && lw.regions;
+    const i = lw && lw.days ? lw.days.indexOf((st.days || [])[k]) : -1;
+    if (!R || i < 0) return mapVerdict("lwV", "", "");
+    const val = (n) => lay === "lwd" ? (i > 0 && R[n][i - 1] != null ? R[n][i] - R[n][i - 1] : null) : R[n][i];
+    const names = Object.keys(R).filter((n) => val(n) != null);
+    const lim = lay === "lwd" ? 0.8 : 1;
+    const up = names.filter((n) => val(n) >= lim).sort((a, b) => val(b) - val(a));
+    const dn = names.filter((n) => val(n) <= -lim).sort((a, b) => val(a) - val(b));
+    const cut = (a) => a.length > 4 ? arList(a.slice(0, 3).concat([`${num(a.length - 3)} مناطق أخرى`])) : arList(a);
+    if (lay === "lwd") {
+      if (!up.length && !dn.length) return mapVerdict("lwV", "mid", "لا تغير يذكر فوق المملكة خلال ٢٤ ساعة");
+      return mapVerdict("lwV", up.length >= dn.length ? "dry" : "wet",
+        up.length ? `يشتد الدفء فوق ${cut(up)}` : `يزداد البرود فوق ${cut(dn)}`,
+        up.length && dn.length ? `ويزداد البرود فوق ${cut(dn)}` : "");
+    }
+    if (!up.length && !dn.length) return mapVerdict("lwV", "mid", "محايد فوق المملكة: لا حدث دافئ ولا بارد");
+    if (up.length) return mapVerdict("lwV", "dry", `حدث دافئ فوق ${cut(up)}`, dn.length ? `وحدث بارد فوق ${cut(dn)}` : "");
+    return mapVerdict("lwV", "wet", `حدث بارد فوق ${cut(dn)}`, "");
+  }
   function mjoShow() {
     const st = M.st, k = M.day, lay = M.layer;
     const lw = st.lowwarm && st.lowwarm.days && st.lowwarm.days.length ? st.lowwarm : null;
@@ -3979,6 +4010,19 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const url = `${CL}fig/${lay}_${lwIdx(st, k)}.png?v=${encodeURIComponent(st.updated)}`;
     $("mjoFig").src = url; $("mjoFigLink").href = url;
     $("mjoHint").textContent = lay === "lwd" ? LWD_HINT : LW_HINT;
+    const dk = darkMaps(st);
+    $("mjoFigWrap").classList.toggle("dk", dk); $("mjoFigWrap").classList.toggle("lw-mid", !dk);
+    lwVerdict(st, k, lay);
+    $("lwLegend").hidden = !(dk && st.figs[lay]);
+    if (dk && st.figs[lay]) $("lwLegend").innerHTML = legendHTML(st.figs[lay]);
+    // the 800 hPa streamlines on their own see-through picture, shown on request (Fahad, 3 Dec 2026)
+    $("lwTools").hidden = !dk;
+    const fl = $("lwFlowImg"), on = dk && !!M.lwFlow;
+    $("lwFlow").setAttribute("aria-pressed", on ? "true" : "false");
+    $("lwFlow").textContent = on ? "إخفاء خطوط الرياح" : "إظهار خطوط الرياح";
+    $("lwFlow").onclick = () => { M.lwFlow = !M.lwFlow; mjoShow(); };
+    fl.hidden = !on;
+    if (on) fl.src = `${CL}fig/lwf_${lwIdx(st, k)}.png?v=${encodeURIComponent(st.updated)}`;
     const d = st.days[k];
     $("mjoDayLabel").textContent = d ? dayLab(d) : "";
   }
@@ -3995,6 +4039,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const k = +$("lweDay").value || 0;
       const url = `${CL}fig/lwe_${lwIdx(st, k)}.png?v=${encodeURIComponent(st.updated)}`;
       $("lweFig").src = url; $("lweFigLink").href = url;
+      const dk = darkMaps(st);
+      $("lweFigWrap").classList.toggle("dk", dk); $("lweFigWrap").classList.toggle("lw-mid", !dk);
+      $("lweLegend").hidden = !(dk && st.figs.lwe);
+      if (dk && st.figs.lwe) $("lweLegend").innerHTML = legendHTML(st.figs.lwe);
       $("lweDayLabel").textContent = days[k] ? dayLab(days[k]) : "";
     };
     $("lweDay").max = Math.max(0, days.length - 1);
@@ -4010,7 +4058,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     // باللغة الانجليزية»)
     const ticks = lg.ticks.map((v) => `<span style="left:${((v - lg.vmin) / (lg.vmax - lg.vmin) * 100).toFixed(1)}%">${v < 0 ? "−" + -v : v}</span>`).join("");
     return `<div dir="ltr"><div class="legend-title"><span>${lg.label}</span><span>${lg.unit}</span></div>
-      <div class="legend-bar" style="background:linear-gradient(to right, ${grad})"></div><div class="legend-ticks">${ticks}</div></div>`;
+      <div class="legend-bar" style="background:linear-gradient(to right, ${grad})"></div><div class="legend-ticks">${ticks}</div>`
+      + (lg.lo || lg.hi ? `<div class="legend-ends"><span>${lg.lo || ""}</span><span>${lg.hi || ""}</span></div>` : "") + `</div>`;
   }
 
   // 19 Nov 2026 (Fahad: the site was very slow): the page fetched every frame of every map at once (about 44 MB when
@@ -4020,8 +4069,22 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const go = () => (el && !el.offsetParent) || urls.forEach((u) => { if (NEAR.has(u)) return; NEAR.add(u); const im = new Image(); im.src = u; });
     (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(go);
   }
+  // the trough (and ridge) nearest the Kingdom on the day shown, from the same rows as the list under the map
+  function waveVerdict(r) {
+    if (!r) return mapVerdict("waveV", "", "");
+    const t = r.trough, g = r.ridge;
+    const ridgeNear = g && g.lat >= 15 && g.lat <= 33 && g.lon >= 34 && g.lon <= 56;
+    if (!t) return mapVerdict("waveV", ridgeNear ? "dry" : "mid", ridgeNear ? "مرتفع موجي فوق المملكة يكبت الأمطار" : "لا أخدود مؤثر قرب المملكة");
+    const v = Math.abs(t.v), kind = v >= 60 ? "عميق" : v >= 30 ? "متوسط" : "ضعيف";
+    mapVerdict("waveV", "wet", `أخدود ${kind} فوق ${t.area} بعمق ${num(v)} م`,
+      ridgeNear ? `ومرتفع موجي فوق المملكة بارتفاع ${num(Math.abs(g.v))} م` : "");
+  }
   function waveCard() {
     const st = M.st, rows = st.waves || [];
+    const dk = darkMaps(st);
+    $("waveWrap").classList.toggle("dk", dk);
+    $("waveLegend").hidden = !(dk && st.figs.wave);
+    if (dk && st.figs.wave) $("waveLegend").innerHTML = legendHTML(st.figs.wave);
     if (!rows.length) { $("waveList").innerHTML = `<p class="muted">غير متاح اليوم.</p>`; return; }
     const wurl = (k) => `${CL}fig/wave_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
     const show = (k) => {
@@ -4031,12 +4094,14 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       if (!front || front.dataset.u !== url) {
         back.onload = () => {
           back.classList.add("on"); if (front) front.classList.remove("on");
+          if (back.naturalWidth) $("waveWrap").style.setProperty("--ar", `${back.naturalWidth} / ${back.naturalHeight}`);
           const wr = $("waveWrap");
           if (!wr.dataset.s && wr.scrollWidth > wr.clientWidth) { wr.scrollLeft = (wr.scrollWidth * 0.44) - wr.clientWidth / 2; wr.dataset.s = 1; }
         };
         back.dataset.u = url; back.src = url;
       }
       $("waveLink").href = url;
+      waveVerdict(rows[k]);
       nearby([k - 1, k + 1].filter((i) => i >= 0 && i < rows.length).map(wurl), $("waveWrap"));
       const d = rows[k] && rows[k].d;
       $("waveDayLabel").textContent = d ? dayLab(d) : "";
@@ -4189,12 +4254,34 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const st = M.st, m = st.mjof;
     $("mjofCard").hidden = !m;
     if (!m) return;
+    // the verdict over the Kingdom on the day shown: the component's mean over the Kingdom against its usual size
+    // (z_ref, the spread of the past days), and the rain linked to it
+    const mjofVerdict = (k) => {
+      const i = m.days.indexOf((st.days || [])[k]);
+      if (i < 0) return mapVerdict("mjofV", "", "");
+      if ((M.mjofLayer || "mjoz") === "mjop") {
+        const r = m.r_ksa && m.r_ksa[i];
+        if (r == null) return mapVerdict("mjofV", "", "");
+        return mapVerdict("mjofV", r >= 0.1 ? "wet" : r <= -0.1 ? "dry" : "mid",
+          r >= 0.3 ? "فوق المملكة: زيادة واضحة في الأمطار بسبب التذبذب" : r >= 0.1 ? "فوق المملكة: زيادة طفيفة في الأمطار بسبب التذبذب"
+            : r <= -0.3 ? "فوق المملكة: نقص واضح في الأمطار بسبب التذبذب" : r <= -0.1 ? "فوق المملكة: نقص طفيف في الأمطار بسبب التذبذب"
+              : "فوق المملكة: لا أثر يذكر للتذبذب في الأمطار");
+      }
+      const z = m.z_ksa[i], ref = m.z_ref || 6;
+      if (z == null) return mapVerdict("mjofV", "", "");
+      const q = z / ref;
+      mapVerdict("mjofV", q <= -0.3 ? "wet" : q >= 0.3 ? "dry" : "mid",
+        q <= -1 ? "فوق المملكة: داعم قوي للأمطار" : q <= -0.3 ? "فوق المملكة: داعم ضعيف للأمطار"
+          : q >= 1 ? "فوق المملكة: كابح قوي للأمطار" : q >= 0.3 ? "فوق المملكة: كابح ضعيف للأمطار" : "فوق المملكة: محايد");
+    };
     const days = st.days || [];
     let lay = M.mjofLayer || "mjoz";
     const show = () => {
       const k = +$("mjofDay").value || 0, kk = String(k).padStart(2, "0");
       const url = `${CL}fig/${lay}_${kk}.png?v=${encodeURIComponent(st.updated)}`;
       $("mjofFig").src = url; $("mjofLink").href = url;
+      $("mjofWrap").classList.toggle("dk", darkMaps(st));
+      mjofVerdict(k);
       const d = days[k];
       $("mjofDayLabel").textContent = d ? dayLab(d) : "";
       if (st.figs && st.figs[lay]) $("mjofLegend").innerHTML = legendHTML(st.figs[lay]);
