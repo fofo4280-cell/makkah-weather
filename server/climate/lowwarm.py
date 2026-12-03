@@ -361,49 +361,70 @@ def _single(field, vmax, ticks, u, v, valid, path, title, stats, cold, warm, cba
     plt.close(fig)
 
 
+# ------------------------------------------------------------------ the dark regional style (Fahad, 3 Dec 2026, after the
+# phone view: the picture was wider than the card, its title and bottom line cut, the dots and streamlines too dense):
+# the region around the Arabian Peninsula only, the page's dark background, the scale of mapstyle.py (see-through
+# middle), no title, figures or colour bar inside the picture (the page writes the verdict line and the key), no dots,
+# and the 800 hPa streamlines as their own see-through picture fig/lwf_KK.png that the page lays over the map when the
+# reader asks for them.
+LW_REGION = (10, 80, -5, 42)
+LW_VMAX = {"lw": 6.0, "lwd": 3.0, "lwe": 150.0}
+LW_LAT = np.linspace(45, -45, J1 - J0)
+LW_LON = np.arange(0, 360, 1.0)
+
+
+def _dark(field, kind, path):
+    import mapstyle
+    fig, ax = mapstyle.frame(LW_REGION)
+    mapstyle.shade(ax, field, LW_LAT, LW_LON, LW_VMAX[kind], mapstyle.DIV_NARROW)
+    mapstyle.overlay(ax)
+    mapstyle.save(fig, path)
+
+
+def draw_flow(u, v, path):
+    """the 800 hPa streamlines alone on a see-through picture of the same frame (the page's «خطوط الرياح» button)"""
+    import mapstyle
+    import cartopy.crs as ccrs
+    fig, ax = mapstyle.frame(LW_REGION, base=False)
+    w, e, s, n = LW_REGION
+    j = (LW_LAT >= s - 3) & (LW_LAT <= n + 3)
+    i = (LW_LON >= w - 3) & (LW_LON <= e + 3)
+    la, lo = LW_LAT[j][::-1], LW_LON[i]
+    uu, vv = u[np.ix_(j, i)][::-1], v[np.ix_(j, i)][::-1]
+    spd = np.hypot(uu, vv)
+    lw = np.clip(.5 + 1.4 * spd / max(float(np.nanpercentile(spd, 98)), 1e-6), .5, 1.9)
+    ax.streamplot(lo, la, uu, vv, density=(1.3, 1.05), color=(1, 1, 1, .66), linewidth=lw, arrowsize=.9,
+                  minlength=.18, transform=ccrs.PlateCarree(), zorder=3)
+    ax.set_extent([w, e, s, n], crs=ccrs.PlateCarree())
+    mapstyle.save(fig, path, transparent=True)
+
+
 def draw(i, u, v, valid, path):
-    """the index alone with the 800 hPa streamlines (fig/lw_KK.png); the energy is its own map since 25 Nov 2026"""
-    fr, mn, hi, lo = _extremes(i)
-    _single(i, 4.0, _ticks(4.0), u, v, valid, path,
-            "Low-level warm / cold event index (2 m and 800 hPa) with 800 hPa streamlines",
-            [f"Index • warm event over {round(fr * 100)}% of {DOMAIN} • mean {_sn(mn, 2)}",
-             f"Strongest warm {_sn(hi[0])} {_where(hi[1], hi[2])} • strongest cold {_sn(lo[0])} {_where(lo[1], lo[2])}"],
-            "Shallow or suppressed convection (cold event)", "Deep convection primed (warm event)")
+    """the index alone (fig/lw_KK.png) and its streamlines (fig/lwf_KK.png)"""
+    _dark(i, "lw", path)
+    try:
+        draw_flow(u, v, os.path.join(os.path.dirname(path), os.path.basename(path).replace("lw_", "lwf_", 1)))
+    except Exception as e:  # noqa: BLE001
+        print("lowwarm flow picture failed:", repr(e), flush=True)
 
 
 def draw_energy(ep, u, v, valid, path):
     """the convective energy of the event: the index times the square root of CAPE (fig/lwe_KK.png; Fahad, 25 Nov 2026:
     the index and the energy each in its own tab and map)"""
-    fr, mn, hi, lo = _extremes(ep)
-    _single(ep, 120.0, [-120, -80, -40, 0, 40, 80, 120], u, v, valid, path,
-            "Convective energy of the event: low-level index × √CAPE",
-            [f"Energy • positive over {round(fr * 100)}% of {DOMAIN} • mean {_sn(mn, 1)}",
-             f"Highest {_sn(hi[0], 0)} {_where(hi[1], hi[2])} • strongest suppression {_sn(lo[0], 0)} {_where(lo[1], lo[2])}"],
-            "Cold event suppresses convection", "Warm event with high energy")
+    _dark(ep, "lwe", path)
 
 
 def draw_change(di, u, v, valid, path):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    fp, fb = _fonts()
-    W, H = 15, 5.9
-    fig = plt.figure(figsize=(W, H), dpi=130, facecolor=PAPER)
-    y = lambda inch: inch / H
-    mw, mh = .9, .9 * W / 4
-    _title(fig, y(H - .2), "24-hour change of the low-level warm / cold event index (2 m and 800 hPa)",
-           _when(valid) + " • GFS", fp, fb)
-    b = H - .75 - mh
-    ax = _map(fig, [.07, y(b), mw, y(mh)], fp, fb)
-    vmax = max(1.0, float(np.ceil(np.nanpercentile(np.abs(di), 99.7) * 2) / 2))
-    im = _shade(ax, di, vmax)
-    _flow(ax, u, v)
-    _coasts(ax)
-    fr, mn, hi, lo = _extremes(di)
-    _stats(fig, .07, y(b - .5), [f"24-hour change • rising over {round(fr * 100)}% of {DOMAIN} • mean change {_sn(mn, 2)}",
-                                 f"Largest rise {_sn(hi[0])} {_where(hi[1], hi[2])} • largest fall {_sn(abs(lo[0]))} {_where(lo[1], lo[2])}"],
-           WARM_INK, fp)
-    _cbar(fig, im, [.45, y(b - .62), .48, y(.13)], _ticks(vmax), "Toward shallow / suppressed convection (cold)",
-          "Toward deep convection (warm)", fp, fb)
-    _save(fig, path)
-    plt.close(fig)
+    _dark(di, "lwd", path)
+
+
+def legends():
+    """the page's colour keys of the three maps (English, Fahad 29 Nov 2026)"""
+    import mapstyle
+    st = [{"p": p, "c": c} for p, c in mapstyle.stops(mapstyle.DIV_NARROW)]
+    return {"lw": {"label": "Low-level warm / cold event index (2 m and 800 hPa)", "unit": "", "vmin": -6, "vmax": 6,
+                   "ticks": [-6, -3, 0, 3, 6], "stops": st, "lo": "Cold: convection suppressed", "hi": "Warm: deep convection primed"},
+            "lwd": {"label": "24-hour change of the index", "unit": "", "vmin": -3, "vmax": 3, "ticks": [-3, -2, -1, 0, 1, 2, 3],
+                    "stops": st, "lo": "Toward cold", "hi": "Toward warm"},
+            "lwe": {"label": "Convective energy: index × √CAPE", "unit": "", "vmin": -150, "vmax": 150,
+                    "ticks": [-150, -75, 0, 75, 150], "stops": st, "lo": "Suppressed", "hi": "Warm with high energy"}}
