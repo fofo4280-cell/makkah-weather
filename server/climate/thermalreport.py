@@ -122,7 +122,8 @@ def read(st, day0, prev=None):
         for bk in order:
             nm = TW.BOX_NAME[bk]
             v = tw["box"][bk]
-            ch = (v[kpre] - v[kx]) if cold else (v[kx] - v[kpre])
+            # each area at its own coldest (hottest) day of the push: the centre and east bottom out a day after the north
+            ch = (v[kpre] - min(v[lo:hi + 1])) if cold else (max(v[lo:hi + 1]) - v[kpre])
             if ch >= 3:
                 fall[nm] = ch
         regs = list(fall) or [TW.BOX_NAME["north" if cold else "centre"]]

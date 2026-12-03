@@ -176,7 +176,10 @@ def dynamic(tw):
     out = []
     for k in range(len(n)):
         if tw["season"] == "cold":
-            drop = max((n[j] - n[k] for j in range(max(0, k - 2), k)), default=0)
+            # a fall of 6 degrees at 850 hPa within 3 days over the north, the centre or the east (4 Dec 2026: the 9-10 Dec
+            # push fell 7.1 over the north in 3 days and 8.7 over the centre, yet the 2-day north-only rule missed it)
+            drop = max((tw["box"][b][j] - tw["box"][b][k] for b in ("north", "centre", "east") if b in tw["box"]
+                        for j in range(max(0, k - 3), k)), default=0)
             if n[k] <= 0 or drop >= 6 or tw["thick"][k] <= 540:
                 out.append(k)
         else:
