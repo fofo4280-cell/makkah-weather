@@ -133,6 +133,19 @@
             <p class="hint">نسبة المطر إلى المعتاد حين يكون التذبذب نشطًا (السعة ١ فأكثر)، من ٢٥ سنة (٢٠٠١ إلى ٢٠٢٥)، والموسم من نوفمبر إلى أبريل، واختر المنطقة من الأزرار: الجنوب الغربي ومنطقة مكة لكل منهما طابع خاص بسبب التضاريس، وبقية المملكة متشابهة في استجابتها. الأزرق فوق المعتاد بوضوح، والخافت دونه. الأطوار ٧ و٨ و١ داعمة، و٢ داعم ضعيف، و٣ إلى ٦ كابحة، وهذا يوافق دراسة المزروعي (٢٠٢٣) على محطات المملكة. استثناء يستحق المتابعة: الطور ٣ في نوفمبر وديسمبر رفع مطر الجنوب الغربي إلى نحو ١٨٧٪، والعينة صغيرة. وفي الصيف (يونيو إلى سبتمبر) يبقى الطور ٨ أقوى الداعمين في منطقة مكة (نحو ١٨٢٪) والجنوب الغربي (نحو ١٢٧٪). عمودا مايو وأكتوبر والصيف محسوبان على أيام المطر ١ ملم فأكثر لأن المطر فيهما خفيف ونادر، والشرطة حيث المطر أندر من أن يُقرأ.</p>
           </div>
         </div>
+        <div data-sec="waves" class="card">
+          <h3>موجات روسبي في الطبقة الوسطى</h3>
+          <div class="mapv" id="waveV" hidden></div>
+          <div class="figwrap" id="waveWrap" dir="ltr"><a id="waveLink" target="_blank" rel="noopener"><div class="wv-stage"><img loading="lazy" id="waveFig" alt="خريطة موجات روسبي"><img loading="lazy" alt=""></div></a></div>
+          <div class="legend mjo-legend" id="waveLegend" hidden></div>
+          <div class="mjo-time">
+            <input type="range" id="waveDay" min="0" max="15" value="0" dir="ltr" aria-label="اليوم">
+            <span id="waveDayLabel"></span>
+          </div>
+          <div class="wv-key"><span><i class="ln lo"></i>منخفض موجي (أخدود)</span><span><i class="ln hi"></i>مرتفع موجي</span><span><i class="ln zero"></i>خط الصفر</span><span><i class="ar">➜</i>اتجاه الرياح حول المراكز</span></div>
+          <div id="waveList"></div>
+          <p class="hint">ارتفاعات ٥٠٠ هكتوباسكال (٥٫٥ كم) بعد إبقاء الموجات السينوبتيكية فقط (الأرقام الموجية ٤ إلى ٨) من توقع جي إف إس. الخطوط الزرقاء منخفضات وأخاديد، والذهبية مرتفعات، كل خط عشرة أمتار وعليه قيمته، والخط الأبيض المتقطع خط الصفر. وتحت كل مركز قيمته بالمتر. الأسهم المنحنية تتبع دوران الرياح حول كل مركز: عكس عقارب الساعة حول المنخفض ومعها حول المرتفع. اسحب الخريطة يمينًا ويسارًا، أو المس أي موضع فيها لترى خط العرض وخط الطول.</p>
+        </div>
         <div data-sec="waves" class="card" id="twCard" hidden>
           <h3>موجات كلفن وعائلة روسبي عند ٢٠٠ هكتوباسكال</h3>
           <div class="figwrap tw-scroll" dir="ltr">
@@ -143,7 +156,7 @@
             <input type="range" id="twDay" min="0" max="22" value="7" dir="ltr" aria-label="اليوم">
             <span id="twDayLabel"></span>
           </div>
-          <div class="wv-key"><span><i class="ln lo"></i>أزرق: يدعم الأمطار</span><span><i class="ln red"></i>أحمر: يكبتها</span><span><i class="ar">➜</i>الرياح المتباعدة في الأعلى</span></div>
+          <div class="wv-key"><span><i class="ln lo"></i>أزرق: يدعم الأمطار</span><span><i class="ln red"></i>برتقالي: يكبتها</span><span><i class="ar">➜</i>الرياح المتباعدة في الأعلى</span></div>
           <p class="hint">إذا كان الأزرق فوق المملكة في اليوم المختار فالموجة تساعد على الأمطار، وإذا كان الأحمر فهي تكبتها. روسبي تتحرك غربًا وكلفن شرقًا، فحرّك الشريط لترى متى يصل الأزرق أو يرحل. الأيام من أسبوع مضى إلى ١٥ يومًا قادمة، وآخرها أقل ثقة.</p>
         </div>
         <div data-sec="warm" class="card" id="beltCard" hidden>
@@ -234,19 +247,6 @@
           </div>
           <div id="mjofChart" hidden></div>
           <p class="hint">الأزرق يدعم الأمطار والأحمر يكبتها. انظر إلى لون المملكة في اليوم المختار، وحرّك الشريط لترى تقدّم التذبذب شرقًا خلال الأيام القادمة. وفي «الأمطار المرتبطة به» الأخضر زيادة في الأمطار بسبب التذبذب والبني نقص. آخر أيام التوقع أقل ثقة.</p>
-        </div>
-        <div data-sec="waves" class="card">
-          <h3>موجات روسبي في الطبقة الوسطى</h3>
-          <div class="mapv" id="waveV" hidden></div>
-          <div class="figwrap" id="waveWrap" dir="ltr"><a id="waveLink" target="_blank" rel="noopener"><div class="wv-stage"><img loading="lazy" id="waveFig" alt="خريطة موجات روسبي"><img loading="lazy" alt=""></div></a></div>
-          <div class="legend mjo-legend" id="waveLegend" hidden></div>
-          <div class="mjo-time">
-            <input type="range" id="waveDay" min="0" max="15" value="0" dir="ltr" aria-label="اليوم">
-            <span id="waveDayLabel"></span>
-          </div>
-          <div class="wv-key"><span><i class="ln lo"></i>منخفض موجي (أخدود)</span><span><i class="ln hi"></i>مرتفع موجي</span><span><i class="ln zero"></i>خط الصفر</span><span><i class="ar">➜</i>اتجاه الرياح حول المراكز</span></div>
-          <div id="waveList"></div>
-          <p class="hint">ارتفاعات ٥٠٠ هكتوباسكال (٥٫٥ كم) بعد إبقاء الموجات السينوبتيكية فقط (الأرقام الموجية ٤ إلى ٨) من توقع جي إف إس. الخطوط الزرقاء منخفضات وأخاديد، والذهبية مرتفعات، كل خط عشرة أمتار وعليه قيمته، والخط الأبيض المتقطع خط الصفر. وتحت كل مركز قيمته بالمتر. الأسهم المنحنية تتبع دوران الرياح حول كل مركز: عكس عقارب الساعة حول المنخفض ومعها حول المرتفع. اسحب الخريطة يمينًا ويسارًا، أو المس أي موضع فيها لترى خط العرض وخط الطول.</p>
         </div>
         <div data-sec="pw" class="card">
           <h3>الرطوبة فوق المملكة</h3>
