@@ -694,7 +694,8 @@ def check6(report, st, img=None):
     return sorted(set(err), key=err.index)
 
 HEAD7 = ("خلاصة اليوم", "أقرب موجة خصب قادمة", "التشخيص السينوبتيكي للصورة الكبرى", "العوامل الجوية المؤثرة",
-         "التوزيع المكاني وقابلية الهطول", "التحقق من التوقعات السابقة", "ما قد يغير التوقع")
+         "التوزيع المكاني وقابلية الهطول", "التحقق من التوقعات السابقة", "ما قد يغير التوقع",
+         "الرصد الاستباقي للموجات الباردة والحارة القادمة على السعودية")
 GRADE = ((1.5, "ضعيفة"), (3.0, "متوسطة"), (9.9, "قوية"))
 # the English equivalents the charter allows beside the Arabic term (3 Dec 2026 09:05, part 5)
 LATIN7 = ("SBCAPE", "MUCAPE", "MLCAPE", "CAPE", "CIN", "LCL", "LFC", "IVT", "MJO")
@@ -816,7 +817,42 @@ def check7(report, st, img=None):
         if len(secs) > i and re.search(r"[٠-٩]\s*ملم", sec_text(i)):
             err.append(f"review 9: millimetres in section {i + 1} (model rain is never our call)")
     err += _review13(report, st, secs, T, blk, tabs, sec_text)
+    err += _thermal8(secs, blk, tabs)
     return sorted(set(err), key=err.index)
+
+
+def _thermal8(secs, blk, tabs):
+    """section 8, the early warning of cold and heat waves (Fahad 3 Dec 2026 10:40): the fixed table with its eleven
+    rows in order, the charter's words for level, severity and confidence, a reading that names no wave said
+    explicitly, and the evolution log"""
+    import thermalreport as TR
+    if len(secs) < 8:
+        return ["thermal: section 8 (early warning of cold and heat waves) is missing"]
+    err = []
+    t = next((x for x in tabs(7) if x["head"] == TR.TABLE_HEAD), None)
+    if not t:
+        return ["thermal: the fixed table «العنصر | التحليل» is missing"]
+    if [r[0] for r in t["rows"]] != list(TR.ROWS):
+        err.append("thermal: the table rows are not the charter's eleven in order")
+    v = {r[0]: r[1] for r in t["rows"]}
+    if v.get("مستوى الإنذار") not in TR.LEVELS:
+        err.append("thermal: the warning level is not one of the five")
+    if v.get("درجة الثقة") not in TR.CONF:
+        err.append("thermal: the confidence is not منخفضة / متوسطة / مرتفعة")
+    lv = v.get("مستوى الإنذار")
+    sv = v.get("شدة الحالة") or ""
+    if lv != TR.LEVELS[0] and not any(sv.startswith(x) for x in TR.SEVERITY):
+        err.append("thermal: the severity is not محدودة / ملحوظة / قوية / شديدة")
+    ps = " ".join(b.get("p") or "" for b in blk(7))
+    if lv == TR.LEVELS[0] and "لا توجد موجة" not in ps:
+        err.append("thermal: no wave, but the section does not say so explicitly")
+    if "علامات بعيدة" not in ps and "العلامات البعيدة" not in ps:
+        err.append("thermal: the long-range signs are not stated")
+    if not any(x["head"] == TR.LOG_HEAD and x["rows"] for x in tabs(7)):
+        err.append("thermal: the evolution log is missing")
+    if not any("المصدر" in (b.get("note") or "") for b in blk(7)):
+        err.append("thermal: the data provenance is missing")
+    return err
 
 
 def _review13(report, st, secs, T, blk, tabs, sec_text):
