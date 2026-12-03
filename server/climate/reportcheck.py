@@ -683,7 +683,9 @@ def check6(report, st, img=None):
         err.append(f"wave focus not checked: {e!r}")
     # an Arabian Sea system near Oman, Yemen or Jazan is never dropped (Fahad 2 Dec 2026)
     tca = (st.get("tc") or {}).get("alert")
-    if tca and secs and not any((b.get("p") or "") == tca for b in secs[0].get("blocks") or []):
+    has_tc = lambda bs: any((b.get("p") or "") == tca or any(tca.rstrip(".") in x for x in b.get("ul") or [])
+                            for b in bs)   # the summary's «الحالات القادمة» list carries it since 4 Dec 2026
+    if tca and secs and not has_tc(secs[0].get("blocks") or []):
         err.append("today: the Arabian Sea tropical system near the Peninsula is not stated")
     if len(secs) > 6:
         vt = " ".join(b.get("p") or "" for b in secs[6]["blocks"])
@@ -727,7 +729,8 @@ def check7(report, st, img=None):
             and not any("لا موجة" in (b.get("p") or "") for b in blk(1)):
         err.append("wave: a strength out of 5 without its components and weights")
     tca = (st.get("tc") or {}).get("alert")
-    if tca and not any((b.get("p") or "") == tca for b in blk(0)):
+    if tca and not any((b.get("p") or "") == tca or any(tca.rstrip(".") in x for x in b.get("ul") or [])
+                       for b in blk(0)):
         err.append("today: the Arabian Sea tropical system near the Peninsula is not stated")
     try:
         day0 = date.fromisoformat(report.get("day") or "")

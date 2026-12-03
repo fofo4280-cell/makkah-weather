@@ -148,22 +148,148 @@ def _limits(C):
     return out
 
 
+# ------------------------------------------------------------------ the weather summary (Fahad 4 Dec 2026, 02:04: he wrote
+# the summary of that night's report himself, «وتعلم منها كيفية كتابة الخلاصة»): four labelled parts in plain prose —
+# الوضع الراهن (the day's character, and whether a wide or organised case exists), العوامل الجوية (the leading factor,
+# then the secondary ones, then why the outcome stays short and what it would need), الحالات القادمة (one line per wave:
+# dates, strength in words and of 5, confidence with its reason, how much it deserves following), التقييم النهائي.
+# No codes, no area percentages, no stacked clauses; numbers only where they carry the meaning.
+def _strength_word(v):
+    return ("ضعيفة جدًا" if v < 1 else "ضعيفة" if v < 2 else "متوسطة القوة" if v < 3 else "قوية" if v < 4
+            else "قوية جدًا")
+
+
+def _trough_today(C):
+    d0 = C["day0"].isoformat()
+    w = next((x for x in C["st"].get("waves") or [] if x.get("d") == d0), None)
+    t = (w or {}).get("trough")
+    if not t:
+        return None
+    depth = "ضحل" if t["v"] > -40 else "متوسط العمق" if t["v"] > -80 else "عميق"
+    return f"أخدود علوي {depth} يمتد من {t.get('area') or 'الشمال الغربي'}"
+
+
+def _pw_today(C):
+    """the region whose precipitable water stands highest over its normal today (ECMWF, pw_reg)"""
+    P = C["st"].get("pw_reg") or {}
+    d0 = C["day0"].isoformat()
+    row = next((r for r in P.get("rows") or [] if r.get("d") == d0), None)
+    if not row:
+        return None
+    names = {k: n for k, n, _ in P.get("names") or []}
+    best = max(((names.get(k, k), v["pct"]) for k, v in row.items() if isinstance(v, dict) and v.get("pct")),
+               key=lambda x: x[1], default=None)
+    return best if best and best[1] >= 115 else None
+
+
+def summary(C, rows):
+    d0 = C["day0"]
+    B = [{"h": f"الخلاصة الجوية | {ar_date(d0)} {ar(d0.year)}"}]
+    land = [r for r in rows if "خلايا بحرية" not in r[4]]
+    rk = lambda r: next((v for k, v in (("متوقعة", 3), ("مرجحة", 2), ("محتملة", 1)) if k in r[3]), 0)
+    regs = list(dict.fromkeys(r[0] for r in sorted(land, key=lambda r: -rk(r))))
+    heavy = list(dict.fromkeys(r[1].split("، ")[0] for r in land if "غزيرة" in r[3]))
+    mech = list(dict.fromkeys(r[4].split(":")[0].split(" يسنده")[0] for r in rows))
+    wt = R6.wave_today(C)
+    # 1. the situation now
+    if not rows:
+        now = "لا تجتمع اليوم الرطوبة والرفع وعدم الاستقرار على أي منطقة، فالأجواء مستقرة دون مطر يُذكر"
+    else:
+        typ = "الحملي الحراري" if any("حمل" in m for m in mech) else ("الطبقي" if any("طبقي" in m for m in mech)
+                                                                   else mech[0])
+        now = f"يغلب على السحب اليوم الطابع {typ}، وأبرز فرصها على {jl(regs[:4])}" if regs else \
+            f"يقتصر النشاط اليوم على خلايا فوق البحر، طابعها {typ}"
+        if heavy:
+            now += f"، وقد تبلغ الزخات الغزارة محليًا على {jl(heavy[:2])}"
+    now += ("، واليوم ضمن موجة مطرية تمتد من " + ar_date(wt["start"]) + " إلى " + ar_date(wt["end"]) if wt
+            else "، ولا توجد مؤشرات على موجة مطرية واسعة أو حالة جوية منظمة")
+    B.append({"p": "الوضع الراهن: " + now + "."})
+    # 2. the factors, ranked
+    tr, pw = _trough_today(C), _pw_today(C)
+    sup = R6._supports(C)
+    lead = tr or (sup[0] if sup else None)
+    sec_ = []
+    if pw:
+        sec_.append(f"ارتفاع الرطوبة عن معدلها المعتاد، ولا سيما {pw[0]} ({ar(pw[1])}٪)")
+    sec_ += [x for x in sup if x != lead and "رطوب" not in x][:1]
+    if lead:
+        f = f"العامل الأبرز الداعم لفرص الهطول {lead}"
+        if sec_:
+            f += "، مع إسهام ثانوي " + ("ل" + sec_[0][1:] if sec_[0].startswith("ال") else "ل" + sec_[0]) + (f"، إلى جانب {sec_[1]}" if len(sec_) > 1 else "")
+        f += "."
+    else:
+        f = "لا يبرز اليوم عامل داعم واضح للهطول."
+    if not wt:
+        need = []
+        if not tr:
+            need.append("دعمًا ديناميكيًا من أخدود علوي")
+        if not pw or pw[1] < 150:
+            need.append("دعمًا رطوبيًا أكبر (١٥٠٪ فأكثر من المعدل)")
+        if tr:
+            need.append("تزامن الأخدود مع عامل ديناميكي داعم آخر")
+        lim = _limits(C)
+        f += (" ومع ذلك تبقى المحصلة دون المستوى الذي يسمح بترجيح حالة مطرية واسعة"
+              + (f"، إذ يحد منها {lim[0]}" if lim else "")
+              + (f"، ويتطلب اتساعها {' أو '.join(need[:2])}" if need else "") + ".")
+    B.append({"p": "العوامل الجوية: " + f})
+    # 3. the coming cases
+    wa = [x for x in C.get("wall") or [] if not x.get("sign") and x["end"] >= d0 and not (wt and x["start"] <= d0)]
+    top = max(wa, key=lambda x: x.get("top") or 0) if wa else None
+    items = []
+    for x in sorted(wa, key=lambda x: x["start"])[:3]:
+        v = x.get("top") or 0
+        per = ar_date(x["start"]) + ("" if x["end"] == x["start"] else " إلى " + ar_date(x["end"]))
+        lead_d = (x["start"] - d0).days
+        conf = ("ثقة مرتفعة نسبيًا لقرب موعدها" if lead_d <= 3 else "ثقة متوسطة" if lead_d <= 7
+                else "ثقة منخفضة لبعد موعدها")
+        pri = ("وهي الأبرز في المدى القادم، وتستحق أن تكون محور المتابعة" if x is top and v >= 1.5 else
+               "ولا تمثل أولوية للمتابعة حاليًا" if v < 1 else "وتُتابع مع كل تحديث")
+        items.append(f"{per}: موجة {_strength_word(v)} ({R2.n1(v)} من ٥)، مع {conf}، {pri}.")
+    tca = (C["st"].get("tc") or {}).get("alert")
+    if tca:
+        items.append(tca.rstrip(".") + ".")
+    B.append({"p": "الحالات القادمة:"})
+    B.append({"ul": items or ["لا تظهر موجة مطرية حتى نهاية مدى التوقع."]})
+    # 4. the final assessment
+    fin = ("اليوم ضمن موجة مطرية، وتفاصيل أماكنها وأوقاتها في الجدول التالي" if wt else
+           "لا توجد حالة مطرية واسعة مرجحة اليوم" + ("، والنشاط محلي على المرتفعات" if regs and any("تضاريس" in m for m in mech) else
+                 "، والنشاط محلي" if regs else ""))
+    if wa:
+        first = min(wa, key=lambda x: x["start"])
+        if first is not top or not top:
+            fin += f"، وموجة {ar_date(first['start'])} محدودة التأثير وفق المعطيات الحالية"
+        if top and (top.get("top") or 0) >= 1.5:
+            fin += (f"، وتبقى موجة {ar_date(top['start'])} الإشارة الأهم في التوقعات، مع مراقبة تطور العوامل "
+                    "الداعمة لها وتحديث التقييم مع اقتراب موعدها")
+    B.append({"p": "التقييم النهائي: " + fin + "."})
+    return B
+
+
 def s_today(C):
     rows = today_rows(C)
     C["t6"] = rows
+    C.pop("summary7", None)
     B = [{"note": R6.run_note(C) + " والأوقات بتوقيت مكة (غرينتش + ٣)."}]
-    tca = (C["st"].get("tc") or {}).get("alert")
-    if tca:
-        B.append({"p": tca})
+    try:
+        B += summary(C, rows)
+        C["summary7"] = True
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        print("report7: summary failed:", repr(e), flush=True)
+        tca = (C["st"].get("tc") or {}).get("alert")
+        if tca:
+            B.append({"p": tca})
     try:
         wf = R6.wave_focus(C)
     except Exception as e:  # noqa: BLE001
         print("report7: wave focus failed:", repr(e), flush=True)
         wf = []
     B += wf
-    if not rows:
+    if not rows and not C.get("summary7"):
         B.append({"p": "لا تجتمع الرطوبة الكافية وآلية الرفع وعدم الاستقرار في وقت واحد على أي منطقة اليوم، "
                        "فلا يُتوقع مطر يُذكر على المملكة بحرًا وساحلًا ويابسة."})
+    if not rows:
         return sec(HEAD[0], "today", B)
     land = [r for r in rows if "خلايا بحرية" not in r[4]]
     sea = [r for r in rows if "خلايا بحرية" in r[4]]
@@ -187,7 +313,7 @@ def s_today(C):
     sup, lim = R6._supports(C), _limits(C)
     t.append(f"آلياته {jl(mech[:3])}" + (f"، وأبرز ما يدعمه {sup[0]}" if sup else "")
              + (f"، وأبرز ما يحد منه {lim[0]}" if lim else "") + ".")
-    if not wf:
+    if not wf and not C.get("summary7"):
         B.append({"p": " ".join(t)})
     elif lim:
         B.append({"h": "تفصيل المطر اليوم على المناطق"})
