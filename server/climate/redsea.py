@@ -161,6 +161,8 @@ def inland(cape, m, thr=None):
 def draw_inland(path, lat, lon, u, v, cape, m, hgt, conn, width_px=1700, thr=INLAND_CAPE, card=None):
     """Dr. Khalid's colours (green, yellow, red, maroon, black, grey) over light terrain; dashed line round the
     sea-joined energy"""
+    if DARK_INLAND:
+        return draw_inland_dark(path, lat, lon, u, v, cape, m, hgt, conn, width_px=min(width_px, 1400), thr=thr)
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -229,6 +231,59 @@ def draw_inland(path, lat, lon, u, v, cape, m, hgt, conn, width_px=1700, thr=INL
         im.quantize(colors=220, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(path, optimize=True)
     except Exception:  # noqa: BLE001
         pass
+
+
+# the dark style of the oscillation page's maps (Fahad, 3 Dec 2026: «هل لديك أيضا تصميم جديد لهذه الخريطة»): the page
+# background and dark relief, Dr. Khalid's CAPE colours kept (the reading is the same), calm 10 m / 925 hPa streamlines
+# instead of the grid of arrows, a soft white dashed line round the sea-joined energy, no city names and no key inside
+# the picture (the page writes the verdict above and the colour key below)
+DARK_INLAND = True
+
+
+def draw_inland_dark(path, lat, lon, u, v, cape, m, hgt, conn, width_px=1400, thr=INLAND_CAPE, card=None):
+    import mapstyle
+    import cartopy.crs as ccrs
+    from matplotlib.colors import LightSource, LinearSegmentedColormap, to_rgba
+    from scipy.ndimage import zoom, gaussian_filter
+    W, E, S, N = IN_EXTENT
+    pc = ccrs.PlateCarree()
+    fig, ax = mapstyle.frame((W, E, S, N), width_px)
+    j = (lat >= S - .5) & (lat <= N + .5)
+    i = (lon >= W - .5) & (lon <= E + .5)
+    la, lo = lat[j], lon[i]
+    sb = lambda a: a[np.ix_(j, i)]
+    up = 6
+    ext = [lo[0], lo[-1], la[-1], la[0]]
+    h = gaussian_filter(zoom(np.clip(sb(hgt), 0, None), up, order=3), 2)
+    shade = LightSource(azdeg=315, altdeg=40).hillshade(h, vert_exag=0.02, dx=1, dy=1)
+    lf = gaussian_filter(zoom(sb(m["land"]).astype(float), up, order=1), 3)
+    terr = LinearSegmentedColormap.from_list("t", ["#24272b", "#2f3236", "#3b3d41", "#484a4e"])
+    rgb = terr(np.clip(h / 2500, 0, 1))[..., :3] * (0.7 + 0.45 * shade[..., None])
+    sea = np.array([0x16, 0x1b, 0x21]) / 255
+    ax.imshow(np.where((lf > 0.5)[..., None], np.clip(rgb, 0, 1), sea), extent=ext, interpolation="bilinear",
+              transform=pc, zorder=0.5)
+    cm = LinearSegmentedColormap.from_list("dr", [(p, to_rgba(c)) for p, c in DR_COLS], N=512)
+    ax.imshow(np.clip(gaussian_filter(zoom(sb(cape), up, order=1), 3), 0, None), extent=ext, cmap=cm, vmin=0,
+              vmax=DR_MAX, alpha=.85, interpolation="bilinear", transform=pc, zorder=1)
+    flo, fla = np.linspace(lo[0], lo[-1], h.shape[1]), np.linspace(la[0], la[-1], h.shape[0])
+    cf = gaussian_filter(zoom(sb(conn).astype(float), up, order=1), 2)
+    if cf.max() > .5:
+        ax.contour(flo, fla, cf, levels=[.5], colors=["#ffffff"], linewidths=[1.1], alpha=.75,
+                   linestyles=[(0, (4, 3))], transform=pc, zorder=3)
+    uu, vv = sb(u)[::-1], sb(v)[::-1]
+    spd = np.hypot(uu, vv)
+    lw = np.clip(.4 + 1.1 * spd / max(float(np.nanpercentile(spd, 98)), 1e-6), .4, 1.5)
+    ax.streamplot(lo, la[::-1], uu, vv, density=(1.2, 1.1), color=(1, 1, 1, .45), linewidth=lw, arrowsize=.8,
+                  minlength=.2, transform=pc, zorder=4)
+    mapstyle.overlay(ax)
+    mapstyle.save(fig, path)
+
+
+def legend_inland():
+    """the page's colour key of the inland map (Dr. Khalid's colours)"""
+    return {"label": "Convective energy, CAPE", "unit": "J/kg", "vmin": 0, "vmax": DR_MAX,
+            "ticks": [150, 600, 1050, 1650, 2250, 3000, 3600],
+            "stops": [{"p": p, "c": c[:7]} for p, c in DR_COLS if not c.endswith("00000000")] }
 
 
 def _cut(f):
