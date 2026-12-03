@@ -562,3 +562,5 @@ body.zoom-on { overflow: hidden; }
 /* Kelvin and Rossby maps in the dark style (3 Dec 2026): orange holds rain back */
 .wv-key .ln.red { border-color: #ef7a2c; }
 #twCard .tw-stage { background: #171717; }
+.tp-now { margin-bottom: 8px; }
+.tp-now.mapv-box { padding: 7px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: .88rem; line-height: 1.6; }
