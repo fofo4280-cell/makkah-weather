@@ -3031,6 +3031,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       : `<h3>${r.title}</h3>`) + (r.sections && r.sections.length
       ? r.sections.map((s, k) => `<details class="rsec${s.kind ? " " + s.kind : ""}" open><summary>${s.heading}</summary>${secHTML(s, k)}</details>`).join("")
       : (r.lines || []).map((l) => `<p>${l}</p>`).join("")) +
+      // the fixed methodology appendix (daily report charter, Fahad 3 Dec 2026): folded, never inside a section
+      (r.method && r.method.length ? `<details class="rsec appendix"><summary>الملحق المنهجي الثابت</summary>${r.method.map((l) => `<p class="src">${l}</p>`).join("")}</details>` : "") +
       `<p class="hint">يصدر التقرير مرة كل يوم عند منتصف الليل بتوقيت مكة من تشغيل المساء، وتتحدث خرائط هذه الصفحة مع كل تشغيلة للنموذجين الأمريكي والأوروبي${r.updated || r.issued ? ` · آخر تحديث ${fmtStamp.format(new Date(r.updated || r.issued))}` : ""}.</p>`;
     let html = "";
     if (now) {
