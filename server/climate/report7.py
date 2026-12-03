@@ -42,9 +42,10 @@ from report2 import ar, jl, sec, ar_date
 
 LAYOUT = 7
 HEAD = ("خلاصة اليوم", "أقرب موجة خصب قادمة", "التشخيص السينوبتيكي للصورة الكبرى", "العوامل الجوية المؤثرة",
-        "التوزيع المكاني وقابلية الهطول", "التحقق من التوقعات السابقة", "ما قد يغير التوقع")
-D = tuple(ar(k) for k in range(1, 8))
-MAX_WORDS = 3000        # the old (layout 6) report ran 2 600-3 500 words; 07:43 asked 30-40 % less, 09:05 added the
+        "التوزيع المكاني وقابلية الهطول", "التحقق من التوقعات السابقة", "ما قد يغير التوقع",
+        "الرصد الاستباقي للموجات الباردة والحارة القادمة على السعودية")   # 8: Fahad 3 Dec 2026 10:40
+D = tuple(ar(k) for k in range(1, 9))
+MAX_WORDS = 3400        # the old (layout 6) report ran 2 600-3 500 words; 07:43 asked 30-40 % less, 09:05 added the
                         # physical verdict, the region distribution and the areal verification: no padding, a hard cap
 L3 = ("منخفضة", "متوسطة", "عالية")
 # regions that are flat land: a terrain mechanism is never written there (3 Dec 2026: the Eastern Province rows were
@@ -790,6 +791,7 @@ METHOD_LINES = None
 def method():
     """the fixed methodology appendix (charter part 5): published once with the report, never inside a section"""
     import engine as E
+    import thermalreport as TR
     w = E.CWEIGHT
     return [
         "قوة الموجة من ٥ (المحرك المستقل): خمسة مكونات لكل منطقة تحليل من ثلاثين وكل ثلاث ساعات: الدعم الديناميكي "
@@ -816,6 +818,7 @@ def method():
         "الاصطلاحات: أوميغا بالباسكال/ث والسالب صعود؛ SBCAPE لجسيم السطح وMUCAPE لأكثر الجسيمات قابلية بالجول/كجم ولا "
         "يُقارن أحدهما بالآخر؛ CIN بالجول/كجم والسالب كبح؛ نقل بخار الماء المتكامل (IVT) بالكيلوجرام/م/ث، ولا يُسمى "
         "نهرًا جويًا إلا ببلوغه ٢٥٠ فأكثر على مسار متصل نحو ٢٠٠٠ كم فأكثر، وإلا فهو تدفق رطوبي.",
+        TR.METHOD,
     ]
 
 
@@ -1005,6 +1008,7 @@ def build(rep, st, out_dir=None):
     running-wave rules and the model-rain log); this module rearranges that reading into the charter's sections"""
     import report4 as R4
     import report5 as R5
+    import thermalreport as TR
     r6 = R6.build(rep, st, out_dir)        # sets R4.LAST_C with e0, cw, nw, wall, ew ...
     C = R4.LAST_C
     out_dir = out_dir or R4.OUT_DIR
@@ -1024,7 +1028,7 @@ def build(rep, st, out_dir=None):
     S6 = {x.get("kind"): x for x in r6.get("sections") or []}
     plan = (s_today, lambda c: s_wave(c, full, S6["wave"]), lambda c: s_syn(c, full), s_factors,
             lambda c: s_maps(c, S6["maps"]), lambda c: s_verif(c, S6["verif"]),
-            lambda c: R6_on_running(c, lambda cc: s_change(cc, full)))
+            lambda c: R6_on_running(c, lambda cc: s_change(cc, full)), lambda c: TR.section(c, out_dir))
     out = []
     for k, f in enumerate(plan):
         try:

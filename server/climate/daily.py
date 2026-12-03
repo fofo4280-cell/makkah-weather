@@ -1259,7 +1259,21 @@ def main():
         status["coldwaves"] = coldwave.cold_waves(om, state, day0)
     except Exception as e:
         print("cold waves unavailable:", repr(e), flush=True)
-        status["coldwaves"] = []
+        status["coldwaves"] = None      # None = not read (the early warning says so), [] = read, no wave
+    # the early warning of cold and heat waves (Fahad 3 Dec 2026): heat waves May-September, and the upstream
+    # reading (GFS 850 hPa, thickness, highs, GEFS mean and spread) that report7.s_thermal builds its section from
+    if 5 <= day0.month <= 9:
+        try:
+            status["heatwaves"] = coldwave.heat_waves(om, state, day0)
+        except Exception as e:  # noqa: BLE001
+            print("heat waves unavailable:", repr(e), flush=True)
+            status["heatwaves"] = None
+    try:
+        import thermalwave
+        status["thermal"] = thermalwave.scan(cycle)
+    except Exception as e:  # noqa: BLE001
+        print("thermal scan unavailable:", repr(e), flush=True)
+        status["thermal"] = None
     rain = None
     try:
         ours = ([os.environ.get("SA_DATA"), os.environ.get("WEST_DATA"), os.environ.get("KM1_DATA")]
