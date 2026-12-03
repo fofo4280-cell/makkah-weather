@@ -69,6 +69,12 @@ def main():
         covhist.attach(st, out, new, day)
     except Exception as e:  # noqa: BLE001
         print("cover history failed:", repr(e), flush=True)
+    try:   # the cold / heat wave upstream reading (Fahad 3 Dec 2026), when the nightly run did not save it
+        if (st.get("thermal") or {}).get("cycle") != str(st.get("cycle") or ""):
+            import thermalwave
+            st["thermal"] = thermalwave.scan(str(st.get("cycle")))
+    except Exception as e:  # noqa: BLE001
+        print("thermal scan failed:", repr(e), flush=True)
     try:   # the zone reading every 3 hours, again when it was saved before the surface collision was read (28 Nov 2026)
         T = st.get("timing") or {}
         if not any("cv" in v for x in T.get("days") or [] for hs in x["z"].values() for v in hs):
