@@ -29,7 +29,10 @@ from datetime import datetime, timedelta
 import numpy as np
 
 NEXT = 15         # same 16 days as the other maps of the page (Fahad, 20 Nov 2026)
-EXTENT = (30.0, 52.0, 11.0, 31.0)          # west, east, south, north of the map (widened 25 Nov 2026, Fahad)
+EXTENT = (32.5, 50.5, 12.0, 29.5)          # west, east, south, north of the map (25 Nov widened; 4 Dec 2026 cropped to
+#                                            the Red Sea and west Arabia, Fahad «أرني»: less empty desert)
+DARK_RSF = True   # 4 Dec 2026 (Fahad): sea slate not black, land arrows faint, bigger names, colour key on the page
+SIDE = {"جدة": "w", "مكة": "n", "الطائف": "e", "رابغ": "w", "ينبع": "w", "الليث": "w", "القنفذة": "w", "بورتسودان": "w"}
 CUT = (8.0, 38.0, 26.0, 62.0)              # south, north, west, east of the data
 FIELDS = [("u925", r":UGRD:925 mb:"), ("v925", r":VGRD:925 mb:"), ("u10", r":UGRD:10 m above ground:"),
           ("v10", r":VGRD:10 m above ground:"), ("v500", r":VGRD:500 mb:"), ("cape", r":CAPE:180-0 mb above ground:"),
@@ -414,8 +417,13 @@ def draw(path, lat, lon, u, v, cape, m, hgt, z, width_px=1600, cmax=CAPE_MAX, ca
     h = gaussian_filter(zoom(np.clip(sb(hgt), 0, None), up, order=3), 2)
     shade = LightSource(azdeg=315, altdeg=40).hillshade(h, vert_exag=0.02, dx=1, dy=1)
     lf = gaussian_filter(zoom(sb(m["land"]).astype(float), up, order=1), 3)
-    ax.imshow(np.where(lf > 0.5, 0.18 + 0.32 * shade, 0.07), extent=ext, cmap="gray", vmin=0, vmax=1,
-              interpolation="bilinear", zorder=0)
+    if DARK_RSF:   # land: soft relief grey; sea: dark slate blue, so the sea reads as sea and never as missing data
+        g = (0.17 + 0.22 * shade)[..., None] * np.array([1.0, 0.98, 0.95])
+        ax.imshow(np.clip(np.where((lf > 0.5)[..., None], g, np.array([0.13, 0.19, 0.25])), 0, 1), extent=ext,
+                  interpolation="bilinear", zorder=0)
+    else:
+        ax.imshow(np.where(lf > 0.5, 0.18 + 0.32 * shade, 0.07), extent=ext, cmap="gray", vmin=0, vmax=1,
+                  interpolation="bilinear", zorder=0)
     cm = LinearSegmentedColormap.from_list("cape", [(p, to_rgba(c)) for p, c in CAPE_COLS], N=256)
     cp = np.clip(gaussian_filter(zoom(sb(cape), up, order=1), 3), 0, None)
     ax.imshow(cp, extent=ext, cmap=cm, vmin=0, vmax=cmax, alpha=.8, interpolation="bilinear", zorder=1)
@@ -429,22 +437,80 @@ def draw(path, lat, lon, u, v, cape, m, hgt, z, width_px=1600, cmax=CAPE_MAX, ca
     near = gaussian_filter(sb(m["sea"]).astype(float), 3)[::st, ::st] > 0.05
     col = np.where(al > 1, "#ffc65c", np.where(al < -1, "#8ccfff", "#e8edf2"))
     col = np.where(near, col, "#9aa4ae")
-    ax.quiver(LO, LA, uu, vv, color=col.ravel(), scale=200, width=0.0040, headwidth=3.4, headlength=3.8, zorder=4,
-              edgecolor=BG, linewidth=0.3)
+    if DARK_RSF:   # the sea and its coasts carry the story: their arrows denser and clear, the land's few and faint
+        u2, v2 = sb(u)[::3, ::3], sb(v)[::3, ::3]
+        L2, A2 = np.meshgrid(lo[::3], la[::3])
+        a2 = -0.5 * u2 + 0.866 * v2
+        n2 = gaussian_filter(sb(m["sea"]).astype(float), 2)[::3, ::3] > 0.08
+        c2 = np.where(a2 > 1, "#ffc65c", np.where(a2 < -1, "#8ccfff", "#e8edf2"))
+        ax.quiver(L2[n2], A2[n2], u2[n2], v2[n2], color=list(c2[n2].ravel()), scale=190, width=0.0042, headwidth=3.4,
+                  headlength=3.8, zorder=4, edgecolor=BG, linewidth=0.3)
+        u3, v3 = sb(u)[::7, ::7], sb(v)[::7, ::7]
+        L3, A3 = np.meshgrid(lo[::7], la[::7])
+        f3 = gaussian_filter(sb(m["sea"]).astype(float), 2)[::7, ::7] <= 0.08
+        ax.quiver(L3[f3], A3[f3], u3[f3], v3[f3], color="#c9d0d6", alpha=.32, scale=260, width=0.0026, headwidth=3.6,
+                  headlength=4, zorder=3)
+    else:
+        ax.quiver(LO, LA, uu, vv, color=col.ravel(), scale=200, width=0.0040, headwidth=3.4, headlength=3.8, zorder=4,
+                  edgecolor=BG, linewidth=0.3)
     halo = [pe.withStroke(linewidth=2.4, foreground=BG)]
     jj = int(np.argmin(abs(lat - z)))
     xs = lon[m["sea"][jj]]
-    if len(xs) and 15 < z < 27:
+    if DARK_RSF and len(xs) and 15 < z < 27:   # the meeting zone as it really lies on the sea (4 Dec 2026, Fahad «لا
+        # تنسى أماكن الالتقاء في البحر»): a soft amber band where the southerly runs into the northerly, and the line
+        # where the along-sea wind turns, both on the sea only and near the verdict's latitude
+        A = gaussian_filter(zoom(-0.5 * sb(u) + 0.866 * sb(v), up, order=1), 6)
+        sea_f = gaussian_filter(zoom(sb(m["sea"]).astype(float), up, order=1), 3) > 0.5
+        FLA = np.linspace(la[0], la[-1], A.shape[0])[:, None] * np.ones((1, A.shape[1]))
+        conv = -np.gradient(A, axis=0) * np.sign(FLA[1, 0] - FLA[0, 0])   # southerly south of it, northerly north
+        near_z = np.abs(FLA - z) <= 2.2
+        band = np.where(sea_f & near_z & (np.abs(A) < 2.2) & (conv > 0), 1.0 - np.abs(A) / 2.2, 0.0)
+        band = gaussian_filter(band, 4)
+        ax.imshow(np.ma.masked_less(band, .05), extent=ext, cmap=LinearSegmentedColormap.from_list(
+            "meet", [(0, (1, 1, 1, 0)), (1, (1, .93, .85, .55))]), vmin=0, vmax=.8, interpolation="bilinear",
+            zorder=3.5)
+        Am = np.where(sea_f & near_z, A, np.nan)
+        ax.contour(flo, fla, Am, levels=[0], colors=["#fff1c9"], linewidths=[2.0], zorder=5,
+                   path_effects=[pe.withStroke(linewidth=4.5, foreground="#8a3b0c")])
+        x0, yl = xs.min() - .3, z - (.75 if abs(z - 19.62) < .8 else 0)   # clear of Port Sudan's name
+        ax.text(x0, yl, "Meeting zone", ha="right", va="center", fontsize=10, color="#ffd9a0", family=fam,
+                path_effects=[pe.withStroke(linewidth=3, foreground=BG)], zorder=6)
+    elif len(xs) and 15 < z < 27:
         x0, x1 = xs.min() - .2, xs.max() + .2
         ax.plot([x0, x1], [z, z], color="#fff6d8", lw=1.6, ls=(0, (4, 3)), zorder=5,
                 path_effects=[pe.withStroke(linewidth=3, foreground="#3a1606")])
         ax.text((x0 + x1) / 2, z + .12, "Southerly meets northerly", ha="center", va="bottom", fontsize=7.5,
                 color="#fff6d8", family=fam, path_effects=[pe.withStroke(linewidth=2.5, foreground=BG)], zorder=6)
     for nm, y, x in PLACES:
+        if DARK_RSF:   # bigger names, crowded ones moved apart: Jeddah left, Makkah above, Taif right (4 Dec 2026)
+            if not (W < x < E and S < y < N):
+                continue
+            dx, dy, ha, va = {"e": (.16, 0, "left", "center"), "w": (-.16, 0, "right", "center"),
+                              "n": (0, .16, "center", "bottom")}[SIDE.get(nm, "e")]
+            ax.plot(x, y, "o", ms=3.6, color="#ffffff", mec=BG, mew=.8, zorder=6)
+            ax.text(x + dx, y + dy, F.en(nm), ha=ha, va=va, fontsize=11, color="#f2f5f8", family=fam,
+                    path_effects=[pe.withStroke(linewidth=3.2, foreground=BG)], zorder=6)
+            continue
         ax.plot(x, y, "o", ms=2.6, color="#ffffff", mec=BG, mew=.6, zorder=6)
         ax.text(x + .12, y, F.en(nm), ha="left", va="center", fontsize=7, color="#cfd6de", family=fam, path_effects=halo,
                 zorder=6)
     lx, ly = [W + .4, W + 4.4], S + .55
+    if DARK_RSF:   # the colour key sits under the picture on the page (legend_rsf), not on the map
+        lx = None
+    for _ in ([0] if lx else []):
+        _key_on_map(ax, lx, ly, cm, cmax, fam, halo, W, S)
+    _finish(ax, fig, path, card, W, E, S, N, plt)
+
+
+def legend_rsf():
+    """the page's colour key of the Red Sea flow map (GFS scale, as the 3-hourly frames; 4 Dec 2026)"""
+    return {"label": "Instability, CAPE", "unit": "J/kg", "vmin": 0, "vmax": SRC["gfs"]["cmax"],
+            "ticks": [500, 1000, 1500, 2000, 2500, 3000],
+            "stops": [{"p": p, "c": c[:7]} for p, c in CAPE_COLS if not c.endswith("00000000")]}
+
+
+def _key_on_map(ax, lx, ly, cm, cmax, fam, halo, W, S):
+    """the colour key drawn on the map itself (before 4 Dec 2026)"""
     ax.imshow(np.linspace(0, 1, 200)[None, :], extent=[lx[0], lx[1], ly, ly + .28], cmap=cm, vmin=0, vmax=1,
               zorder=7, aspect="auto")
     for t in range(0, cmax + 1, 1000):
@@ -454,6 +520,9 @@ def draw(path, lat, lon, u, v, cape, m, hgt, z, width_px=1600, cmax=CAPE_MAX, ca
             color="#b9c3cd", family=fam, zorder=7, path_effects=halo)
     ax.text(W + .4, S + 1.3, "Arrows: near-surface wind  •  gold = southerly up the sea  •  blue = northerly",
             ha="left", va="center", fontsize=6.3, color="#b9c3cd", family=fam, zorder=7, path_effects=halo)
+
+
+def _finish(ax, fig, path, card, W, E, S, N, plt):
     ax.set_xlim(W, E)
     ax.set_ylim(S, N)
     ax.set_aspect(1 / math.cos(math.radians((S + N) / 2)))
