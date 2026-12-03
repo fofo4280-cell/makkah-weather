@@ -1,0 +1,40 @@
+# Surface pressure centres (L / H) for the satellite layer of the model page (Fahad 3 Dec 2026). Every hour: GFS sea
+# level pressure for every hour of the last 50 h and the next 3 h (.github/scripts/pressure_centres.py), one commit on
+# the pressure-centres branch, replaced each time (no history kept). Hours already read from the best cycle are kept.
+name: Pressure centres
+
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pressure-centres
+  cancel-in-progress: false
+
+jobs:
+  centres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Previous file
+        run: |
+          mkdir -p out
+          if git fetch -q --depth 1 origin pressure-centres 2>/dev/null; then git archive FETCH_HEAD | tar -x -C out; fi
+          ls out
+      - run: pip install -q numpy scipy pygrib
+      - name: Find the centres
+        run: python3 .github/scripts/pressure_centres.py out
+      - name: Publish
+        run: |
+          cd out
+          git init -q -b pressure-centres
+          git config user.name "pressure bot"; git config user.email "actions@users.noreply.github.com"
+          git add -A && git commit -q -m "Pressure centres $(date -u +%FT%H:%MZ)"
+          for k in 1 2 3; do git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pressure-centres && break; sleep 5; done
