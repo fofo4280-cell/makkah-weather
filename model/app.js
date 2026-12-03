@@ -1414,22 +1414,16 @@
   // golden over a dark blue ground), every 10 minutes for the last 3 hours, drawn as the service sends it (no
   // repainting). The rest of the globe: NOAA's GeoColour from GOES-East and GOES-West (NASA GIBS, newest picture),
   // and where no satellite has GeoColour (east Asia and Australia) the world infrared cloud map of EUMETSAT laid
-  // as white over the night lights. The cooling rings still read the infrared of Meteosat over the Indian Ocean.
-  const SAT_BOX = { s: 12, n: 34, w: 32, e: 60 };
-  const SAT_STEP = 10 * 60e3, SAT_BACK = 3 * 3600e3, SAT_IR_STEP = 15 * 60e3;
+  // as white over the night lights. The picture alone: the rings of fast-cooling tops were removed (Fahad 3 Dec 2026:
+  // «الدوائر الحمراء للخلية التي تبرد بسرعه لا فائدة منها»، then «اترك الخريطة كذا .. وبدون دوائر حمراء ايضا»).
+  const SAT_STEP = 10 * 60e3, SAT_BACK = 3 * 3600e3;
   // how far back the slider goes (Fahad 2 Dec 2026: «المهم عندي أتابع حركة الاخاديد لما تكون نشطة»): the last 3 hours
   // every 10 minutes, or the last 2 days every hour to follow a trough across the Mediterranean and the Kingdom
   const SAT_RANGES = { h3: [SAT_STEP, SAT_BACK, "آخر ٣ ساعات"], d2: [3600e3, 48 * 3600e3, "آخر يومين (كل ساعة)"] };
   const SAT_GEO = "mtg_fd:rgb_geocolour";
-  // a top cools when it is brighter than ANY pixel of the earlier picture within about 30 km (r pixels): a cloud
-  // that only moves does not count, a cloud that grows upward does
-  const SAT_COOL = { dg: 30, g: 175, cell: 0.25, n: 6, r: 8 };
   const SAT = { view: "geo", range: SAT_RANGES[store.get("satr")] ? store.get("satr") : "h3", times: [], img: new Map(), tiles: new Map(), busy: 0,
-    failed: false, end: 0, endAt: 0, layer: null, rings: null, cool: [] };
+    failed: false, end: 0, endAt: 0, layer: null };
   map.createPane("sat"); map.getPane("sat").style.zIndex = 610; map.getPane("sat").style.pointerEvents = "none";
-  // the detailed infrared picture over the Kingdom, read for the cooling rings only (not drawn)
-  const SAT_P0 = L.CRS.EPSG3857.project(L.latLng(SAT_BOX.s, SAT_BOX.w)), SAT_P1 = L.CRS.EPSG3857.project(L.latLng(SAT_BOX.n, SAT_BOX.e));
-  const SAT_W = 800, SAT_H = Math.round(SAT_W * (SAT_P1.y - SAT_P0.y) / (SAT_P1.x - SAT_P0.x));
   const satKey = (t, v) => v + t;
   async function satLatest() {
     const ac = new AbortController(), kill = setTimeout(() => ac.abort(), 25e3);
@@ -1441,27 +1435,6 @@
       const last = m[1].trim().split(",").pop();
       return Date.parse(last.includes("/") ? last.split("/")[1] : last) || 0;
     } catch (e) { return 0; } finally { clearTimeout(kill); }
-  }
-  // the infrared over the Kingdom (Indian Ocean Meteosat), read for the cooling rings only
-  function satUrl(t, bb = [SAT_P0.x, SAT_P0.y, SAT_P1.x, SAT_P1.y], w = SAT_W, h = SAT_H) {
-    return `${LI_WMS}?service=WMS&request=GetMap&version=1.3.0&layers=msg_iodc:ir108&styles=&crs=EPSG:3857` +
-      `&bbox=${bb.join(",")}&width=${w}&height=${h}&format=image/png&transparent=true&time=${liTimeISO(t)}`;
-  }
-  // the detailed infrared picture over the Kingdom -> {grey} for the cooling rings
-  async function satFetch(t) {
-    const ac = new AbortController(), kill = setTimeout(() => ac.abort(), 40e3);
-    let r;
-    try { r = await fetch(satUrl(t), { mode: "cors", cache: "no-store", signal: ac.signal }); } finally { clearTimeout(kill); }
-    if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/")) return null;
-    const blob = await r.blob();
-    if (blob.size < 2000) return null;   // an empty picture (not ready yet)
-    const bmp = await createImageBitmap(blob), cv = document.createElement("canvas");
-    cv.width = SAT_W; cv.height = SAT_H;
-    const cx = cv.getContext("2d", { willReadFrequently: true });
-    cx.drawImage(bmp, 0, 0, SAT_W, SAT_H);
-    const d = cx.getImageData(0, 0, SAT_W, SAT_H).data, grey = new Uint8Array(SAT_W * SAT_H);
-    for (let k = 0; k < grey.length; k++) grey[k] = d[4 * k + 3] < 8 ? 0 : d[4 * k];
-    return grey.some((g) => g > 0) ? { grey } : null;
   }
   // The whole globe in one picture per time, put together tile by tile on the page:
   //  1. under everything, for east Asia and Australia (no GeoColour satellite there in a free service): the day side
@@ -1594,66 +1567,11 @@
     SAT.times = times;
     for (const [k, l] of SAT.tiles) { const t = +k.replace(/^\D+/, ""); if (t < times[0]) { if (map.hasLayer(l)) map.removeLayer(l); SAT.tiles.delete(k); } }
     if (changed && LX.on && S.prod === "sat") liFrames();
-    // the cooling rings: the newest detailed infrared picture against the one 30 minutes before
-    const irTop = Math.floor((top - 5 * 60e3) / SAT_IR_STEP) * SAT_IR_STEP;
-    for (const t of [irTop, irTop - 30 * 60e3]) if (!SAT.img.has("ir" + t)) { try { const x = await satFetch(t); if (x) SAT.img.set("ir" + t, x); } catch (e) { /* not ready */ } }
-    for (const k of [...SAT.img.keys()]) if (+k.slice(2) < irTop - 45 * 60e3) SAT.img.delete(k);
-    satCooling();
     if (SAT.busy === run) SAT.busy = 0;
     if (LX.on && S.prod === "sat") { satNote(); const f = S.frames[S.idx]; if (f) satSync(f); }
   }
   function satTimes() {
     if (LX.on && S.prod === "sat") liFrames();
-  }
-  // tops cooling fast: the newest infrared picture against the one 30 minutes before
-  function satCooling() {
-    const ts = [...SAT.img.keys()].filter((k) => k.startsWith("ir")).map((k) => +k.slice(2)).sort((a, b) => a - b);
-    SAT.cool = [];
-    if (ts.length < 2) return;
-    const t1 = ts[ts.length - 1], t0 = ts.find((t) => t >= t1 - 30 * 60e3 - 1) ?? ts[0];
-    const a = SAT.img.get("ir" + t0), b = SAT.img.get("ir" + t1);
-    if (!a || !b || !a.grey || !b.grey || t1 - t0 < 25 * 60e3) return;
-    const pm = satMaxFilter(a.grey, SAT_COOL.r), cells = new Map();
-    for (let j = 0; j < SAT_H; j += 2) {
-      const y = SAT_P1.y - (j + 0.5) * (SAT_P1.y - SAT_P0.y) / SAT_H;
-      for (let i = 0; i < SAT_W; i += 2) {
-        const k = j * SAT_W + i, g = b.grey[k];
-        if (g < SAT_COOL.g || g - pm[k] < SAT_COOL.dg) continue;
-        const ll = L.CRS.EPSG3857.unproject(L.point(SAT_P0.x + (i + 0.5) * (SAT_P1.x - SAT_P0.x) / SAT_W, y));
-        const ck = Math.floor(ll.lat / SAT_COOL.cell) * 1000 + Math.floor(ll.lng / SAT_COOL.cell);
-        const c = cells.get(ck) || { n: 0, la: 0, lo: 0 };
-        c.n++; c.la += ll.lat; c.lo += ll.lng; cells.set(ck, c);
-      }
-    }
-    // neighbouring cells join into one ring per growing cloud cluster (within about 80 km)
-    const pts = [...cells.values()].filter((c) => c.n >= SAT_COOL.n).map((c) => [c.la / c.n, c.lo / c.n, c.n]).sort((x, y) => y[2] - x[2]);
-    for (const [la, lo, n] of pts) {
-      const g = SAT.cool.find((c) => Math.abs(c[0] - la) < 0.8 && Math.abs(c[1] - lo) < 0.8 / Math.cos(la * Math.PI / 180));
-      if (g) { g[0] = (g[0] * g[2] + la * n) / (g[2] + n); g[1] = (g[1] * g[2] + lo * n) / (g[2] + n); g[2] += n; }
-      else SAT.cool.push([la, lo, n]);
-    }
-    SAT.coolT = t1; SAT.coolAt = Date.now();
-  }
-  function satMaxFilter(g, r) {   // the largest grey within r pixels (separable square window)
-    const W = SAT_W, H = SAT_H, t = new Uint8Array(W * H), o = new Uint8Array(W * H);
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      let m = 0; for (let k = Math.max(0, i - r), e = Math.min(W - 1, i + r); k <= e; k++) if (g[j * W + k] > m) m = g[j * W + k];
-      t[j * W + i] = m;
-    }
-    for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) {
-      let m = 0; for (let k = Math.max(0, j - r), e = Math.min(H - 1, j + r); k <= e; k++) if (t[k * W + i] > m) m = t[k * W + i];
-      o[j * W + i] = m;
-    }
-    return o;
-  }
-  function satNear(la, lo) {   // the nearest named place of the map labels, for the cooling note
-    let best = null, bd = 1e9;
-    for (const [k, n, a, b] of NAMES) {
-      if (!k.startsWith("p")) continue;
-      const d = (a - la) ** 2 + ((b - lo) * Math.cos(la * Math.PI / 180)) ** 2;
-      if (d < bd) { bd = d; best = n; }
-    }
-    return bd < 1.2 ** 2 ? best : null;
   }
   function satSync(f) {
     if (!(LX.on && S.prod === "sat") || !f) return;
@@ -1669,11 +1587,6 @@
     if (SAT.pre && SAT.pre !== l && SAT.pre !== SAT.shown && map.hasLayer(SAT.pre)) map.removeLayer(SAT.pre);
     SAT.pre = null;
     if (nt) { const n = satTileLayer(nt); if (!map.hasLayer(n)) { n.setOpacity(0); n.addTo(map); } SAT.pre = n; }
-    if (SAT.rings) { map.removeLayer(SAT.rings); SAT.rings = null; }
-    if (SAT.cool.length && f.t >= (SAT.coolT || 0) - 1) {
-      SAT.rings = L.layerGroup(SAT.cool.map(([la, lo, n]) => L.circleMarker([la, lo], { pane: "sat", radius: 10 + Math.min(16, Math.sqrt(n) * 1.6),
-        color: "#ff3b6b", weight: 2.5, fill: false, dashArray: "4 3", interactive: false }))).addTo(map);
-    }
   }
   function satOff() {
     for (const l of SAT.tiles.values()) if (map.hasLayer(l)) map.removeLayer(l);
@@ -1682,23 +1595,17 @@
     document.body.classList.remove("sat-live");
     if (map.getMinZoom() < 4) { map.setMinZoom(4); if (map.getZoom() < 4) map.setZoom(4); }
     SAT.shown = SAT.pre = SAT.want = null;
-    if (SAT.rings) { map.removeLayer(SAT.rings); SAT.rings = null; }
   }
   function satNote() {
     const n = $("liCount");
     if (!n) return;
     const late = SAT.end && Date.now() - SAT.end > 60 * 60e3 ? `مصدر الصور متوقف منذ ${fmtClock.format(SAT.end)}، المعروض آخر ما أرسله. ` : "";
-    let t = "";
-    if (SAT.cool.length) {
-      const names = [...new Set(SAT.cool.sort((a, b) => b[2] - a[2]).map(([la, lo]) => satNear(la, lo)).filter(Boolean))].slice(0, 4);
-      t = `قمم تبرد بسرعة الآن (الدوائر): ${num(SAT.cool.length)}${names.length ? `، قرب ${names.join("، ")}` : ""}`;
-    } else if (SAT.coolT) t = "لا قمم تبرد بسرعة في آخر نصف ساعة";
-    n.textContent = late + t;
+    n.textContent = late;
   }
   function satLegend() {
     setMini("linear-gradient(to right, #1c2340, #3b4a78, #9fc3ef, #f2f2f2, #e8b45a)");
     const chips = Object.entries(SAT_RANGES).map(([k, [, , n]]) => `<button type="button" class="chip${k === SAT.range ? " active" : ""}" data-satr="${k}">${n}</button>`).join("");
-    $("legend").innerHTML = `<div class="legend-title"><span>الأقمار الصناعية بالألوان الطبيعية، والدوائر الحمراء قمم تبرد بسرعة</span><span id="liCount"></span></div>
+    $("legend").innerHTML = `<div class="legend-title"><span>الأقمار الصناعية بالألوان الطبيعية</span><span id="liCount"></span></div>
       <div class="sat-chips">${chips}</div>
       <div class="legend-title"><span>نهارًا كما تراها العين، وليلًا السحب العالية بيضاء والمنخفضة والضباب زرقاء فاتحة وأضواء المدن ذهبية</span></div>`;
     $("legend").querySelectorAll("[data-satr]").forEach((b) => b.addEventListener("click", (e) => {
