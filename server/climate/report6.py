@@ -35,6 +35,7 @@ HEAD = ("خلاصة اليوم", "أقرب موجة خصب قادمة", "الت�
         "خرائط التراكم المكاني لمؤشر قابلية الهطول", "ما قد يغير التوقع", "التحقق من التوقعات السابقة")
 D = tuple(ar(k) for k in range(1, 8))
 MAX_WORDS = 3500
+FOCUS_DAYS = 7
 # report5 system class -> the seven mechanism classes of the charter (part 3)
 MECH = {"حمل حراري محلي": "حمل حراري تضاريسي", "نشاط مداري ورطوبي": "هطول طبقي", "نظام أخدودي": "رفع أخدودي",
         "نظام مختلط (مداري وأخدودي)": "تفاعل عدة آليات", "حمل حراري تضاريسي": "حمل حراري تضاريسي",
@@ -946,8 +947,11 @@ def build(rep, st, out_dir=None):
                  and (not C["cw"] or x["start"] > C["cw"]["end"])]
     fert = [x for x in C["wall"] if not x.get("sign")]
     C["nw_near"] = C.get("nw")
-    if fert and C.get("nw") is not None and not C["nw"].get("cur"):
-        best = max(fert, key=lambda x: (x.get("top") or 0, x.get("cover") or 0))
+    # the strongest wave takes the focus only inside FOCUS_DAYS (daily report charter, Fahad 3 Dec 2026: «ركز على
+    # الموجات ذات القيمة التنبؤية»): a two-week-out wave with every confidence low stays a row of the waves table
+    near = [x for x in fert if (x["start"] - C["day0"]).days <= FOCUS_DAYS]
+    if near and C.get("nw") is not None and not C["nw"].get("cur"):
+        best = max(near, key=lambda x: (x.get("top") or 0, x.get("cover") or 0))
         if (best.get("top") or 0) >= (C["nw"].get("top") or 0) + 0.3:
             C["nw"] = best
     out = []

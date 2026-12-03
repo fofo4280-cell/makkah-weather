@@ -207,6 +207,15 @@ def patch(cd):
                 b["v"] = _dt.utcnow().strftime("%Y%m%d%H%M%S")
                 if k + 1 < len(bl) and "note" in bl[k + 1]:
                     bl[k + 1]["note"] = report6.obs_text(day, r)
+        for k, b in enumerate(bl):     # layout 7: our call by region against the now complete day (report7)
+            if "table" in b and (b["table"].get("head") or ["", ""])[1:2] == ["حكمنا"]:
+                try:
+                    import report7
+                    rows, _o = report7.yesterday_rows(st, day + timedelta(days=1))
+                    if rows:
+                        b["table"]["rows"] = rows
+                except Exception as e:  # noqa: BLE001
+                    print("yesterday table not refreshed:", repr(e), flush=True)
     json.dump(st, open(p, "w"), ensure_ascii=False, separators=(",", ":"))
     print("patched", r["window"], r["frames"]); return True
 
