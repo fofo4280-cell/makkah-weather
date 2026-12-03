@@ -500,7 +500,7 @@ def _core(report, st, img, P):
                 T.append((secs.index(s), j, x))
     alltext = "\n".join(t for *_, t in T)
     for i, j, t in T:
-        lat = re.findall(r"[A-Za-z]+", t)
+        lat = [x for x in re.findall(r"[A-Za-z]+", t) if x not in P.get("latin", ())]
         if lat:
             err.append(f"section {i + 1} block {j}: Latin letters {lat[:3]}")
         for bad in ("None", "nan", "{", "}", "،،", "، ،", "  ", "..", " ،", " .", "()"):
@@ -696,6 +696,8 @@ def check6(report, st, img=None):
 HEAD7 = ("خلاصة اليوم", "أقرب موجة خصب قادمة", "التشخيص السينوبتيكي للصورة الكبرى", "العوامل الجوية المؤثرة",
          "التوزيع المكاني وقابلية الهطول", "التحقق من التوقعات السابقة", "ما قد يغير التوقع")
 GRADE = ((1.5, "ضعيفة"), (3.0, "متوسطة"), (9.9, "قوية"))
+# the English equivalents the charter allows beside the Arabic term (3 Dec 2026 09:05, part 5)
+LATIN7 = ("SBCAPE", "MUCAPE", "MLCAPE", "CAPE", "CIN", "LCL", "LFC", "IVT", "MJO")
 
 
 def check7(report, st, img=None):
@@ -705,7 +707,8 @@ def check7(report, st, img=None):
     (run cycle, no percentage beside a confidence, the strength /5 with its components and weights, the running wave
     in section 1, the Arabian Sea alert), and the charter's own final ten-point review where a machine can check it"""
     import report7
-    P = {"heads": HEAD7, "cap": lambda r: report7.MAX_WORDS, "ncol": 6, "sent": 10, "maps": 4, "running": True}
+    P = {"heads": HEAD7, "cap": lambda r: report7.MAX_WORDS, "ncol": 6, "sent": 10, "maps": 4, "running": True,
+         "latin": LATIN7}
     err = _core(report, st, img, P)
     secs = report.get("sections") or []
     T = _texts(report)
@@ -766,7 +769,7 @@ def check7(report, st, img=None):
         err.append("synoptic: the changes table is not «change | effect | class» of substantive changes")
     if len(secs) > 5:
         hs = [b.get("h") or "" for b in blk(5)]
-        if "أ. توقع الأمس" not in hs or "ب. الأداء التراكمي" not in hs:
+        if not any(h.startswith("أ. توقع الأمس") for h in hs) or "ب. الأداء التراكمي" not in hs:
             err.append("verification: yesterday and the cumulative log are not kept apart")
         q = st.get("qpf_cmp") or {}
         if q.get("d") == report.get("day") and q.get("models") and "سجل الاستقلالية عن النماذج" not in hs:
@@ -807,12 +810,96 @@ def check7(report, st, img=None):
         s4 = sec_text(3)
         if "و. موجات كلفن" in s4 and "ليست دليل" not in s4:
             err.append("review 6: velocity potential given without its limit (not a lift by itself)")
-        if (st.get("river") or {}).get("rows") and "د. النهر الجوي" not in s4:
+        if (st.get("river") or {}).get("rows") and "د. نقل بخار الماء" not in s4:
             err.append("review 5: the active moisture feed (river) is missing beside the stored moisture")
     for i in (0, 1, 4):
         if len(secs) > i and re.search(r"[٠-٩]\s*ملم", sec_text(i)):
             err.append(f"review 9: millimetres in section {i + 1} (model rain is never our call)")
+    err += _review13(report, st, secs, T, blk, tabs, sec_text)
     return sorted(set(err), key=err.index)
+
+
+def _review13(report, st, secs, T, blk, tabs, sec_text):
+    """the expanded charter's final 13-point review (Fahad 3 Dec 2026 09:05, docs/REPORT.md) where a machine can
+    check it: the physical verdict, units and sign conventions, the word «نهر جوي», count vs area, the areal
+    verification, provenance, section 7's direction and no contradiction with section 2, no assertive «ستحدث»"""
+    import report7 as R7
+    err = []
+    allt = "\n".join(t for *_, t in T) + "\n" + "\n".join(x for i in range(len(secs)) for b in blk(i) for x in b.get("ul") or [])
+    # 4: the physical verdict closes section 3 with its five answers
+    hs3 = [b.get("h") for b in blk(2)]
+    if len(secs) > 2:
+        if "الحكم الفيزيائي النهائي للحالة" not in hs3:
+            err.append("review 4: the physical verdict «الحكم الفيزيائي النهائي للحالة» is missing from section 3")
+        else:
+            k = hs3.index("الحكم الفيزيائي النهائي للحالة")
+            ul = (blk(2)[k + 1].get("ul") if k + 1 < len(blk(2)) else None) or []
+            if [x[:2] for x in ul] != ["١.", "٢.", "٣.", "٤.", "٥."]:
+                err.append("review 4: the physical verdict does not answer its five questions in order")
+    # 6: units and sign conventions
+    for i in range(len(secs)):
+        t = sec_text(i) + " " + " ".join(" ".join(tb["head"]) for tb in tabs(i))
+        if ("باسكال/ث" in t or "أوميغا" in t) and "السالب صعود" not in t:
+            err.append(f"review 6: omega in section {i + 1} without its sign convention")
+        if "CIN" in t and "السالب كبح" not in t:
+            err.append(f"review 6: CIN in section {i + 1} without its sign convention")
+        for tb in tabs(i):
+            h = " ".join(tb["head"])
+            if "طاقة الحمل" in h and "CAPE" not in h:
+                err.append(f"review 6: a CAPE column in section {i + 1} without its type")
+    # 7: «نهر جوي» never without its criteria (the stored data cannot show them)
+    if re.search(r"نهر جوي|النهر الجوي|(?<!\w)النهر(?!\w)|(?<!\w)للنهر(?!\w)", allt):
+        err.append("review 7: «نهر جوي» used though its classification criteria cannot be shown; say «تدفق رطوبي»")
+    # 8: count, computed area and intensity kept apart; the area from the grid, never from a count
+    if len(secs) > 4 and not any(tb["head"][:3] == ["اليوم", "مناطق التحليل المرشحة", "المساحة المحسوبة"] for tb in tabs(4)):
+        err.append("review 8: section 5 does not keep the count, the computed area and the intensity apart")
+    if len(secs) > 4 and not any(tb["head"][:2] == ["المنطقة", "فرصة الهطول"] for tb in tabs(4)):
+        err.append("section 5: the region distribution table is missing")
+    try:
+        d0 = date.fromisoformat(report.get("day") or "")
+        want = R7.area_of(st, d0)
+        m = re.search(r"مساحته المحسوبة ([^؛.]+?من مساحة المملكة)", sec_text(0))
+        if m and want and m.group(1) != want:
+            err.append(f"review 8: today's area «{m.group(1)}» is not the computed «{want}»")
+    except Exception:  # noqa: BLE001
+        pass
+    if re.search(r"(?:انتشار|انتشاره)[^.؛]{0,12}(?:محدود|متوسط|واسع)، (?:أقل|أكثر|بين)", sec_text(0)):
+        err.append("review 8: a spread band from a count of regions in section 1")
+    # 10: yesterday on the whole region, never its wettest point
+    if len(secs) > 5:
+        yt = next((tb for tb in tabs(5) if tb["head"][:2] == ["المنطقة", "توقعنا"]), None)
+        if yt is None and any(tb["head"][:2] == ["المنطقة", "حكمنا"] for tb in tabs(5)):
+            err.append("review 10: yesterday is judged on its wettest points, not on the region's area")
+        if yt is not None:
+            if yt["head"] != R7.YHEAD:
+                err.append("review 10: yesterday's table is not «region | forecast | observed | match | error | lesson»")
+            if any(re.search(r"ملم في ", str(x)) for r in yt["rows"] for x in r):
+                err.append("review 10: a point reading judges a region")
+            if "جرى التحقق" not in sec_text(5):
+                err.append("review 10: the counts of verified and unverifiable cases are not given")
+    # provenance: the model and its run beside the important values
+    if len(secs) > 2 and any(tb["head"][0] == "الوقت" for tb in tabs(2)) and not any(
+            "دورة" in (b.get("h") or "") for b in blk(2)):
+        err.append("provenance: the 24-72 h table has no model run")
+    if len(secs) > 3 and any("SBCAPE" in tb["head"] for tb in tabs(3)) and "وقت التنبؤ" not in sec_text(3):
+        err.append("provenance: the sounding table has no run and valid time")
+    # 11: section 7 says strengthen / weaken / move, and never «no wave» beside a wave
+    ct = next(iter(tabs(6)), None) if len(secs) > 6 else None
+    if ct:
+        if any(not str(r[3]).startswith(("تعزيز", "إضعاف", "تغيير المناطق")) for r in ct["rows"]):
+            err.append("review 11: a variable of section 7 without its direction (strengthen / weaken / move)")
+        if any("لا موجة قريبة" in str(r[1]) for r in ct["rows"]) and any(
+                (b.get("p") or "").startswith("الموعد: ") for b in blk(1)):
+            err.append("review 11: section 7 says «لا موجة قريبة» while section 2 holds a wave")
+    if any((b.get("p") or "").startswith("الموعد: ") for b in blk(1)):
+        for need in ("مصدر الرطوبة وآلية وصولها: ", "اتجاهها: "):
+            if not any((b.get("p") or "").startswith(need) for b in blk(1)):
+                err.append(f"wave: «{need.strip(': ')}» missing")
+    # 13: no assertive wording the data cannot carry
+    m = re.search(r"(?<!\w)(?:ستحدث|سيحدث|ستهطل|سيهطل|ستمطر|حتمًا)(?!\w)", allt)
+    if m:
+        err.append(f"review 13: assertive «{m.group(0)}»")
+    return err
 
 
 OUT_DIR = None
