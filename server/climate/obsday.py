@@ -87,6 +87,15 @@ def run(day, out_dir):
     ksa = ri >= 0
     v = np.where(ksa, a, 0.0)
     cover = float((v >= 1).sum() / max(1, ksa.sum()))
+    # the areal verification (charter 3 Dec 2026 09:05): the share of each region with 1 mm or more and 5 mm or
+    # more, never its wettest point alone
+    regions = {}
+    for k, rg in enumerate(regs):
+        m = ri == k
+        if m.any():
+            x = np.nan_to_num(a[m])
+            regions[rg["name"].removeprefix("منطقة ")] = {"wet1": round(float((x >= 1).mean()), 4),
+                                                          "wet5": round(float((x >= 5).mean()), 4)}
     # a place reading = the mean of its 3 x 3 pixels (about 12 km): one hot pixel is not a station
     from scipy.ndimage import uniform_filter
     v = np.where(ksa, uniform_filter(np.nan_to_num(a), size=3, mode="nearest"), 0.0)
@@ -111,7 +120,7 @@ def run(day, out_dir):
     img = "obsrain.png"
     draw(os.path.join(out_dir, "fig", img), a, lat, lon, regs, top, t0, t1, cover, chk.get("used"))
     return {"img": img, "window": [t0.isoformat(), t1.isoformat()], "frames": n, "top": top, "cover": cover,
-            "mw": chk}
+            "mw": chk, "regions": regions}
 
 
 def draw(path, a, lat, lon, regs, top, t0, t1, cover, mw=False):
@@ -208,12 +217,15 @@ def patch(cd):
                 if k + 1 < len(bl) and "note" in bl[k + 1]:
                     bl[k + 1]["note"] = report6.obs_text(day, r)
         for k, b in enumerate(bl):     # layout 7: our call by region against the now complete day (report7)
-            if "table" in b and (b["table"].get("head") or ["", ""])[1:2] == ["حكمنا"]:
+            if "table" in b and (b["table"].get("head") or ["", ""])[1:2] in (["حكمنا"], ["توقعنا"]):
                 try:
                     import report7
-                    rows, _o = report7.yesterday_rows(st, day + timedelta(days=1))
+                    rows, _o, (ok, no) = report7.yesterday_rows(st, day + timedelta(days=1))
                     if rows:
-                        b["table"]["rows"] = rows
+                        b["table"] = {"head": report7.YHEAD, "rows": rows}
+                        fc = ((st.get("verif") or {}).get("fc") or {}).get(day.isoformat()) or {}
+                        if k + 1 < len(bl) and (bl[k + 1].get("note") or "").startswith("توقعنا من"):
+                            bl[k + 1]["note"] = report7.yesterday_note(fc, r, ok, no)
                 except Exception as e:  # noqa: BLE001
                     print("yesterday table not refreshed:", repr(e), flush=True)
     json.dump(st, open(p, "w"), ensure_ascii=False, separators=(",", ":"))
