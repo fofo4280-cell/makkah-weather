@@ -122,7 +122,7 @@ def ksa_geom():
     return _KSA[0]
 
 
-def overlay(ax, cities=True, grid=True, avoid=()):
+def overlay(ax, cities=False, grid=True, avoid=()):   # no city names (Fahad, 3 Dec 2026: «احذف اسماء المدن»)
     """coasts, borders, the Kingdom in white, a faint 10 degree grid with small labels, a few cities"""
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
