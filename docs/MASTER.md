@@ -1,5 +1,7 @@
 # The master charter (Fahad, 29 Nov 2026 01:14 Makkah, verbatim)
 
+**3 Dec 2026: the published report structure is now governed by `docs/REPORT.md` (Fahad's daily report charter), which replaces this charter's seven sections where they differ. The engine and its weights below stay unchanged.**
+
 Supersedes the 28 Nov short bulletin (`docs/BULLETIN.md`) where they differ; the 27 Nov charter (`docs/ANALYST.md`)
 still governs the internal ten-section analysis. Code (saudi-wrf branch, `server/climate/`): `engine.py` (independent
 ingredients engine, five weighted components, documented in its docstring), `report6.py` (the seven published
