@@ -380,8 +380,9 @@ def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=140
     for nm, y, x, side in [q for q in RV.PLACES if inside(q[1], q[2])]:
         # the main cities in the same soft hand as the Kingdom's towns (Fahad, 28 Nov 2026), a touch larger
         ax.plot(x, y, "o", ms=1.8, color="#7b8590", mec="none", zorder=6)
-        dx = .45 if side == "e" else -.45
-        ax.text(x + dx, y + .05, F.en(nm), ha="left" if side == "e" else "right", va="center", fontsize=6.2,
+        # Makkah's name above its dot, clear of Taif (Fahad, 3 Dec 2026: «مكة مزاحمه الطائف»)
+        dx, dy, ha = {"e": (.45, .05, "left"), "w": (-.45, .05, "right"), "n": (0, .5, "center"), "s": (0, -.5, "center")}[side]
+        ax.text(x + dx, y + dy, F.en(nm), ha=ha, va="center", fontsize=6.2,
                 color="#69737e", family=fam, path_effects=[pe.withStroke(linewidth=1.2, foreground=(1, 1, 1, 0.7))],
                 zorder=6, fontweight="normal", alpha=.95)
     # the Kingdom's regions and its towns in a soft hand (Fahad, 28 Nov 2026: «حسن الخريطة بتقسيمها إلى مناطق مع ذكر

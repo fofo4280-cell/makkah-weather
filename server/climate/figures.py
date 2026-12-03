@@ -124,7 +124,7 @@ SCALES = {
 # main cities of the Kingdom, drawn on the regional maps so the lines can be placed at a glance
 # main cities of the Kingdom, drawn on the regional maps so the lines can be placed at a glance:
 # (name, lat, lon, where the label goes: n/s/e/w, shown on the wide wave map too)
-SAUDI_CITIES = [("مكة", 21.42, 39.83, "e", True), ("جدة", 21.54, 39.17, "w", True), ("المدينة", 24.47, 39.61, "n", True),
+SAUDI_CITIES = [("مكة", 21.42, 39.83, "n", True), ("جدة", 21.54, 39.17, "w", True), ("المدينة", 24.47, 39.61, "n", True),
                 ("الرياض", 24.71, 46.68, "n", True), ("الدمام", 26.43, 50.10, "n", True), ("أبها", 18.22, 42.50, "e", True),
                 ("جازان", 16.89, 42.55, "w", True), ("تبوك", 28.38, 36.57, "n", True), ("حائل", 27.52, 41.69, "e", True),
                 ("سكاكا", 29.97, 40.21, "n", True), ("الطائف", 21.27, 40.42, "s", False), ("نجران", 17.49, 44.13, "e", False),

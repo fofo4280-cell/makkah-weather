@@ -41,7 +41,7 @@ GATES = {   # name, (south, north, west, east), "sea" / "land" / "low" (sea + la
     "sw": ("جازان وعسير", (16.3, 20.3, 41.3, 44.5), "land"),
     "hj": ("ساحل جدة ومكة", (20.0, 23.2, 38.3, 40.4), "low"),
 }
-PLACES = [("مكة", 21.42, 39.83, "e"), ("جدة", 21.54, 39.17, "w"), ("جازان", 16.89, 42.55, "e"), ("أبها", 18.22, 42.50, "e"),
+PLACES = [("مكة", 21.42, 39.83, "n"), ("جدة", 21.54, 39.17, "w"), ("جازان", 16.89, 42.55, "e"), ("أبها", 18.22, 42.50, "e"),
           ("عدن", 12.79, 45.03, "e"), ("صنعاء", 15.37, 44.19, "e"), ("سقطرى", 12.47, 53.87, "e"), ("مسقط", 23.59, 58.41, "e"),
           ("الرياض", 24.71, 46.68, "e"), ("مقديشو", 2.05, 45.32, "e"), ("مومباي", 19.08, 72.88, "e"), ("المدينة", 24.47, 39.61, "e"),
           ("نيروبي", -1.29, 36.82, "e"), ("دار السلام", -6.80, 39.28, "e"), ("أديس أبابا", 9.03, 38.74, "w"),
@@ -257,8 +257,9 @@ def draw(path, mag, lat, lon, land, hgt, width_px=1400, track=None):
                 path_effects=txt, fontweight="normal", alpha=0.9)
     for nm, y, x, side in PLACES:
         ax.plot(x, y, "o", ms=2.4, color="#5b6673", mec="#ffffff", mew=.4, zorder=6)
-        dx = .55 if side == "e" else -.55
-        ax.text(x + dx, y + .05, F.en(nm), ha="left" if side == "e" else "right", va="center", fontsize=7.6,
+        # Makkah's name above its dot, clear of Taif (Fahad, 3 Dec 2026: «مكة مزاحمه الطائف»)
+        dx, dy, ha = {"e": (.55, .05, "left"), "w": (-.55, .05, "right"), "n": (0, .6, "center"), "s": (0, -.6, "center")}[side]
+        ax.text(x + dx, y + dy, F.en(nm), ha=ha, va="center", fontsize=7.6,
                 color="#4a5562", family=fam, path_effects=txt, zorder=6, fontweight="normal")
     if track is not None:                         # the path of the river core (riverstorm.py), star on this day
         import riverstorm as RS
