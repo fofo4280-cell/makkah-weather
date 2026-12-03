@@ -837,10 +837,10 @@ def _rdbu_stops(n=11):
     return [(round(k / (n - 1), 3), to_hex(cm(k / (n - 1)))) for k in range(n)]
 
 
-SCALES["twr"] = {"vmin": -3.5, "vmax": 3.5, "cols": _rdbu_stops(), "step": 0.5,
+SCALES["twr"] = {"vmin": -3.5, "vmax": 3.5, "cols": __import__("mapstyle").stops(), "step": 0.5,
                  "label": "Rossby family (blue favours convection)", "unit": "10⁶ m²/s",
                  "ticks": [-3, -2, -1, 0, 1, 2, 3]}
-SCALES["twk"] = {"vmin": -6.5, "vmax": 6.5, "cols": _rdbu_stops(), "step": 1.0,
+SCALES["twk"] = {"vmin": -6.5, "vmax": 6.5, "cols": __import__("mapstyle").stops(), "step": 1.0,
                  "label": "Kelvin waves (blue favours convection)", "unit": "10⁶ m²/s",
                  "ticks": [-6, -4, -2, 0, 2, 4, 6]}
 WAVE_BOX = (0, 360, -35, 35)
@@ -874,25 +874,28 @@ def draw_wave(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400):
     fig_w = width_px / dpi
     fig_h = fig_w * (n - s) / (e - w)
     fig = plt.figure(figsize=(fig_w, fig_h), dpi=dpi)
-    fig.patch.set_facecolor("#3a3f45")
+    import mapstyle
+    from matplotlib.colors import LinearSegmentedColormap
+    # the dark style of the regional maps (Fahad, 3 Dec 2026: «كلفن وروسبي خرائطها حدث ألوانها»)
+    fig.patch.set_facecolor(mapstyle.BG)
     pc = ccrs.PlateCarree()
     ax = fig.add_axes([0, 0, 1, 1], projection=ccrs.PlateCarree(central_longitude=180))
     ax.set_extent([w, e - 0.001, s, n], crs=pc)
     try:
         from PIL import Image
         rel = np.asarray(Image.open(RELIEF_BELT).convert("L"))
-        ax.imshow(rel, extent=[-180, 180, -36, 36], origin="upper", cmap="gray", vmin=0, vmax=255,
-                  transform=ax.projection, interpolation="lanczos", zorder=0)
+        ax.imshow(rel, extent=[-180, 180, -36, 36], origin="upper",
+                  cmap=LinearSegmentedColormap.from_list("rel", ["#101317", "#15191e", "#2b2e33", "#3b3e43"]),
+                  vmin=40, vmax=230, transform=ax.projection, interpolation="lanczos", zorder=0)
     except Exception as ex:
         print("relief unavailable:", str(ex)[:80])
     if WAVE_SHADE:   # translucent red-blue shading of the field over the relief (blue = divergence aloft, supportive)
         o_ = np.argsort(lat)
         fs_ = np.hstack([field[o_], field[o_][:, :1]])
-        al_ = WAVE_SHADE * np.clip((np.abs(fs_) / sc["vmax"] - 0.1) / 0.6, 0, 1) ** 0.8   # stronger where the wave is
-        ax.imshow(np.clip(fs_, sc["vmin"], sc["vmax"]), extent=[-180, 180, lat[o_][0], lat[o_][-1]], origin="lower",
-                  cmap="RdBu_r", vmin=sc["vmin"], vmax=sc["vmax"], alpha=al_, transform=ax.projection,
+        ax.imshow(np.clip(zoom(fs_, 3, order=3), sc["vmin"], sc["vmax"]), extent=[-180, 180, lat[o_][0], lat[o_][-1]],
+                  origin="lower", cmap=mapstyle.cmap(), vmin=sc["vmin"], vmax=sc["vmax"], transform=ax.projection,
                   interpolation="bilinear", zorder=0.5)
-    ax.coastlines(resolution="50m", linewidth=0.45, color="#2b2b2b", alpha=0.75, zorder=1)
+    ax.coastlines(resolution="50m", linewidth=0.6, color=mapstyle.COAST, alpha=0.7, zorder=1)
     order = np.argsort(lat)                                         # ascending for the interpolators
     la = lat[order]
     f = field[order]
@@ -908,21 +911,12 @@ def draw_wave(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400):
     st = sc["step"]
     halo_l = [pe.withStroke(linewidth=2.2, foreground=(0.05, 0.08, 0.12, 0.5))]
     dig = (lambda x: f"{x:g}") if st >= 1 else (lambda x: f"{x:.1f}".rstrip("0").rstrip("."))
-    for sign, col in ((-1, "#6fd0f6"), (1, "#f2c14e")):
-        lv = sorted(sign * np.arange(st, 12 * st + st / 2, st))
-        cs = ax.contour(flo, fla, fz, levels=lv, colors=col, linewidths=1.0, linestyles="solid", transform=pc,
-                        zorder=3)
-        try:
-            cs.set_path_effects(halo_l)
-        except Exception:
-            pass
-        lab = ax.clabel(cs, levels=lv[1::2] if sign > 0 else lv[-2::-2], inline=True, inline_spacing=2, fontsize=6.2,
-                        fmt=lambda x: dig(x).replace("-", "−"))
-        for t in lab:
-            t.set_fontfamily(fam); t.set_fontweight("bold"); t.set_color(col)
-            t.set_path_effects([pe.withStroke(linewidth=2, foreground="#10161d")])
-    cz = ax.contour(flo, fla, fz, levels=[0], colors="#ffffff", linewidths=1.2, linestyles=[(0, (7, 3, 1.5, 3))],
-                    transform=pc, zorder=3)
+    for sign, col in ((-1, "#9fd0ff"), (1, "#ffb36b")):     # thin, every other step, no numbers on the lines
+        lv = sorted(sign * np.arange(2 * st, 12 * st + st / 2, 2 * st))
+        ax.contour(flo, fla, fz, levels=lv, colors=col, linewidths=0.6, alpha=0.5, linestyles="solid", transform=pc,
+                   zorder=3)
+    ax.contour(flo, fla, fz, levels=[0], colors="#ffffff", linewidths=0.7, alpha=0.4, linestyles=[(0, (5, 3))],
+               transform=pc, zorder=3)
     # the centres: the strongest highs and lows of the field, at least 15 degrees apart
     vmax = sc["vmax"]
     jj = (la >= s + 3) & (la <= n - 3)
@@ -958,32 +952,27 @@ def draw_wave(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400):
             if L < 4:
                 continue
             xs, ys = zip(*pts)
-            head = "#86ccef" if kd == "lo" else "#f3a06c"
-            ax.plot(xs, ys, color="#e9edf1", linewidth=3.2, alpha=0.4, transform=pc, zorder=4, solid_capstyle="round")
-            ax.plot(xs, ys, color="#2c333b", linewidth=1.6, transform=pc, zorder=4.1, solid_capstyle="round")
+            if q % 2:
+                continue                                   # three arrows around a centre, not six
+            head = "#bfe0ff" if kd == "lo" else "#ffd2a6"
+            ax.plot(xs, ys, color=head, linewidth=1.0, alpha=0.75, transform=pc, zorder=4, solid_capstyle="round")
             k = max(1, len(pts) // 6)
             ax.annotate("", xy=pts[-1], xytext=pts[-1 - k], xycoords=pc._as_mpl_transform(ax),
-                        arrowprops=dict(arrowstyle="-|>,head_length=0.8,head_width=0.42", color=head, lw=1.0,
-                                        mutation_scale=9, shrinkA=0, shrinkB=0,
-                                        path_effects=[pe.withStroke(linewidth=2.0, foreground="#2c333b")]), zorder=4.2)
+                        arrowprops=dict(arrowstyle="-|>,head_length=0.7,head_width=0.38", color=head, lw=1.0, alpha=0.9,
+                                        mutation_scale=9, shrinkA=0, shrinkB=0), zorder=4.2)
     for name, y, x in BELT_PLACES:
         # soft names (Fahad, 18 Nov 2026): regular weight, thin halo
         ax.text(x, y, en(name), transform=pc, ha="center", va="center", fontsize=6.5, fontfamily=fam,
                 fontweight="normal", color="#d9dde2", alpha=0.75,
                 path_effects=[pe.withStroke(linewidth=1.0, foreground=(0.23, 0.25, 0.27, 0.6))], zorder=5)
-    ax.plot([39.83], [21.42], marker="o", markersize=2.8, color="#ffffff", markeredgecolor="#111111",
-            markeredgewidth=0.7, transform=pc, zorder=5)
-    for kd, y, x, val in marks:
-        col = "#7cc6f2" if kd == "lo" else "#ffb36b"
-        word = "Divergence" if kd == "lo" else "Convergence"
-        ax.plot([x], [y], marker="o", markersize=4, color=col, markeredgecolor="#10161d", markeredgewidth=1.0,
+    for kd, y, x, val in marks:      # one label per centre, as on the mid-level wave map
+        col = "#7fc0ff" if kd == "lo" else "#ff9a4d"
+        word = "Div" if kd == "lo" else "Conv"
+        ax.plot([x], [y], marker="o", markersize=4, color=col, markeredgecolor="#0b0e12", markeredgewidth=1.0,
                 transform=pc, zorder=6)
-        ax.text(x, y + 0.9, word, transform=pc, ha="center", va="bottom", fontsize=8.5, fontfamily=fam,
-                fontweight="bold", color=col, path_effects=[pe.withStroke(linewidth=2.8, foreground="#10161d")],
-                zorder=6)
-        ax.text(x, y - 0.9, f"{val:+.1f}".replace("-", "−"), transform=pc, ha="center", va="top",
-                fontsize=7.5, fontfamily=fam, fontweight="bold", color="#ffffff",
-                path_effects=[pe.withStroke(linewidth=2.6, foreground="#10161d")], zorder=6)
+        ax.text(x, y + 1.0, f"{word}  {val:+.1f}".replace("-", "−"), transform=pc, ha="center", va="bottom",
+                fontsize=7.5, fontfamily=fam, fontweight="bold", color="#0b0e12", zorder=6,
+                bbox=dict(boxstyle="round,pad=0.28,rounding_size=0.6", fc=col, ec="none", alpha=0.95))
     ax.plot([w, e], [0, 0], color="#ffffff", alpha=0.25, linewidth=0.6, transform=pc, zorder=2)
     for x in range(30, 360, 30):
         ax.text(x, s + 0.6, lon_label(x), transform=pc, ha="center", va="bottom", fontsize=5.8,
@@ -996,7 +985,7 @@ def draw_wave(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400):
     _save_png(fig, path)
 
 
-WAVE_SHADE = 0.5          # opacity of the red-blue shading under the contours (0 = contours only)
+WAVE_SHADE = 1.0          # on/off (the see-through middle of mapstyle's scale does the fading); was opacity of the red-blue shading under the contours (0 = contours only)
 RELIEF_BELT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "relief_belt.png")
 BELT_PLACES = [("المحيط الهندي", -20, 72), ("المحيط الهادي", 2, 200), ("المحيط الأطلسي", 8, 325),
                ("الجزيرة العربية", 23, 46), ("أفريقيا", 3, 22), ("أستراليا", -24, 133), ("الهند", 21, 78),
