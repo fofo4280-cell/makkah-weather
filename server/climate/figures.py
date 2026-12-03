@@ -596,15 +596,37 @@ def mjo_scales(zmax, rmax):
         return next((v for v in steps if v >= x), steps[-1])
     z = nice(zmax, [5, 8, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100])
     r = nice(rmax, [1, 2, 3, 4, 5, 6, 8, 10, 15])
-    SCALES["mjoz"] = {"vmin": -z, "vmax": z, "cols": [(0, "#000a5c"), (.15, "#0a1fd1"), (.35, "#7f8ff0"), (.5, "#f6f6f6"),
-                                                      (.65, "#f58a8a"), (.85, "#e00f0f"), (1, "#5c0000")],
+    import mapstyle
+    # the colour key of the dark regional maps (Fahad, 3 Dec 2026): the same scale as the picture
+    SCALES["mjoz"] = {"vmin": -z, "vmax": z, "cols": mapstyle.stops(),
                       "label": "MJO component at 800 hPa (blue favours convection)", "unit": "m",
                       "ticks": [round(v, 1) for v in np.linspace(-z, z, 5)]}
-    SCALES["mjop"] = {"vmin": -r, "vmax": r, "cols": [(0, "#3d2508"), (.2, "#8a5a1e"), (.4, "#d8b07a"), (.5, "#f4f2ea"),
-                                                      (.6, "#9bd18a"), (.8, "#2e8b3c"), (1, "#08451a")],
+    SCALES["mjop"] = {"vmin": -r, "vmax": r, "cols": mapstyle.stops(mapstyle.DIV_RAIN),
                       "label": "MJO-related rain", "unit": "mm/day",
                       "ticks": [round(v, 1) for v in np.linspace(-r, r, 5)]}
 
+
+# the region of the MJO component maps on the page (Fahad, 3 Dec 2026: the whole of Africa was too wide; the
+# Arabian Peninsula and what is around it, the Kingdom outlined, the picture as wide as the phone)
+MJO_REGION = (5, 85, -10, 40)
+
+
+def draw_mjo_region(path, field, lat, lon, kind, width_px=1400):
+    """the isolated MJO component (mjoz, 800 hPa height, blue favours rain) or its rain (mjop, green more rain) over
+    the region, in the dark style of mapstyle.py, with faint contours of the component"""
+    import mapstyle
+    import cartopy.crs as ccrs
+    sc = SCALES[kind]
+    fig, ax = mapstyle.frame(MJO_REGION, width_px)
+    mapstyle.shade(ax, field, lat, lon, sc["vmax"], mapstyle.DIV if kind == "mjoz" else mapstyle.DIV_RAIN)
+    if kind == "mjoz":
+        la, f = (lat, field) if lat[0] > lat[-1] else (lat[::-1], field[::-1])
+        st = sc["vmax"] / 3
+        lv = [v for v in np.arange(-3, 4) * st if abs(v) > 1e-6]
+        ax.contour(lon, la, f, levels=lv, colors="#ffffff", linewidths=0.45, alpha=0.28, transform=ccrs.PlateCarree(),
+                   linestyles=["dashed" if v < 0 else "solid" for v in lv], zorder=2)
+    mapstyle.overlay(ax)
+    mapstyle.save(fig, path)
 
 # ------------------------------------------------------------------ the tropical belt panels (0-360, 35S-35N)
 # All the belt maps share one frame, so they line up when stacked: the same longitudes under each other and the
@@ -1027,7 +1049,7 @@ def _rtl(text):
     return " ".join(reversed(text.split(" ")))
 
 
-def _flow_arcs(zp, lat, lon, marks, extent):
+def _flow_arcs(zp, lat, lon, marks, extent, rings_of=None):
     """curved paths along the flow around each centre: [(kind, [(lon, lat), ...])]"""
     from scipy.interpolate import RegularGridInterpolator
     w, e, s, n = extent
@@ -1042,6 +1064,8 @@ def _flow_arcs(zp, lat, lon, marks, extent):
     out = []
     for kind, y0, x0, val in marks:
         rings = [(3.6, 3), (6.6, 4)] + ([(9.6, 5)] if abs(val) >= 35 else [])
+        if rings_of is not None:
+            rings = rings_of(val)
         for r, nseg in rings:
             for q in range(nseg):
                 a0 = 2 * np.pi * (q + (0.5 if r > 5 and r < 8 else 0.0)) / nseg
@@ -1069,8 +1093,8 @@ def _flow_arcs(zp, lat, lon, marks, extent):
     return out
 
 
-def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=2000):
-    """The mid-level wave map (see above). fx, fy (the wave-activity flux) are kept in the signature but not drawn."""
+def _draw_waves_relief(path, zp, fx, fy, lat, lon, extent, marks, width_px=2000):
+    """The mid-level wave map until 3 Dec 2026 (light relief, dense contours). fx, fy (the wave-activity flux) are kept in the signature but not drawn."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -1175,6 +1199,78 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=2000):
     ax.spines["geo"].set_visible(False)
     _save_png(fig, path)
 
+
+# the mid-level wave map since 3 Dec 2026 (Fahad: «الخطوط والأسهم كثيرة ومتراكبة، وأرقام المراكز فوق بعضها»): the
+# wave height shaded softly (blue trough, orange ridge, nothing in between) over the dark relief, thin contours every
+# 30 gpm only, one label per centre (centres closer than 8 degrees to a stronger one are not labelled), and the flow
+# shown by three arrows around the strong centres only. Region: the Kingdom and the troughs that reach it.
+WAVE_REGION = (10, 82, 8, 52)
+import mapstyle as _ms  # noqa: E402
+SCALES["wave"] = {"vmin": -100, "vmax": 100, "cols": _ms.stops(), "label": "Mid-level wave height (500 hPa, wavenumbers 4–8)",
+                  "unit": "gpm", "ticks": [-100, -50, 0, 50, 100]}
+
+
+def _wave_labels(marks, extent):
+    w, e, s, n = extent
+    ins = [m for m in marks if w + 1 < m[2] < e - 1 and s + 1 < m[1] < n - 1]
+    ins.sort(key=lambda m: -abs(m[3]))
+    keep = []
+    for m in ins:
+        if all(np.hypot((m[2] - k[2]) * np.cos(np.radians(m[1])), m[1] - k[1]) >= 8 for k in keep):
+            keep.append(m)
+    return keep
+
+
+def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
+    """see above; extent is ignored (WAVE_REGION), fx, fy kept in the signature"""
+    import mapstyle
+    import cartopy.crs as ccrs
+    from scipy.ndimage import zoom
+    from matplotlib import patheffects as pe
+    ext = WAVE_REGION
+    w, e, s, n = ext
+    pc = ccrs.PlateCarree()
+    fig, ax = mapstyle.frame(ext, width_px, relief=True)
+    mapstyle.shade(ax, zp, lat, lon, 100.0)
+    j = (lat >= s - 3) & (lat <= n + 3)
+    i = (lon >= w - 3) & (lon <= e + 3)
+    la, lo = lat[j], lon[i]
+    z = zp[np.ix_(j, i)]
+    fz = zoom(z, 4, order=3)
+    flo = np.linspace(lo[0], lo[-1], fz.shape[1])
+    fla = np.linspace(la[0], la[-1], fz.shape[0])
+    for lv, col in (([-v for v in range(150, 0, -30)], "#9fd0ff"), (list(range(30, 151, 30)), "#ffb36b")):
+        ax.contour(flo, fla, fz, levels=lv, colors=col, linewidths=1.0, alpha=0.55, transform=pc, zorder=3)
+    ax.contour(flo, fla, fz, levels=[0], colors="#ffffff", linewidths=0.8, alpha=0.45, linestyles=[(0, (5, 3))],
+               transform=pc, zorder=3)
+    labs = _wave_labels(marks, ext)
+    mapstyle.overlay(ax, avoid=[(m[2], m[1] + 1.6) for m in labs])
+    # the flow around the strong centres: one ring of three arrows each
+    strong = [m for m in marks if abs(m[3]) >= 35]
+    for kind, pts in _flow_arcs(zp, lat, lon, strong, ext, rings_of=lambda v: [(6.0, 3)]):
+        if len(pts) < 8:
+            continue
+        xs, ys = zip(*pts)
+        col = "#bfe0ff" if kind == "L" else "#ffd2a6"
+        ax.plot(xs, ys, color=col, linewidth=1.6, alpha=0.8, transform=pc, zorder=7, solid_capstyle="round")
+        k = max(1, len(pts) // 6)
+        ax.annotate("", xy=pts[-1], xytext=pts[-1 - k], xycoords=pc._as_mpl_transform(ax),
+                    arrowprops=dict(arrowstyle="-|>,head_length=0.7,head_width=0.38", color=col, lw=1.6, alpha=0.9,
+                                    mutation_scale=14, shrinkA=0, shrinkB=0), zorder=7)
+    fp, fb = mapstyle.fonts()
+    for kind, y, x, val in labs:
+        col = "#7fc0ff" if kind == "L" else "#ff9a4d"
+        ax.plot([x], [y], marker="o", markersize=6, color=col, markeredgecolor="#0b0e12", markeredgewidth=1.2,
+                transform=pc, zorder=9)
+        ax.text(x, y + 1.0, f"{'L' if kind == 'L' else 'H'}  {val:+.0f}".replace("-", "−"), transform=pc, ha="center",
+                va="bottom", fontproperties=fb, fontsize=13, color="#0b0e12", zorder=9,
+                bbox=dict(boxstyle="round,pad=0.28,rounding_size=0.6", fc=col, ec="none", alpha=0.95))
+    for name, y, x, kd in WAVE_PLACES:
+        if kd != "sea" or not (w + 2 < x < e - 2 and s + 1 < y < n - 1):
+            continue
+        ax.text(x, y, en(name), transform=pc, ha="center", va="center", fontsize=9, fontproperties=fp,
+                color="#aeb7c1", alpha=0.6, zorder=4)
+    mapstyle.save(fig, path)
 
 # ------------------------------------------------------------------ the card style (Fahad, 19 Nov 2026: «الصور مع
 # الشرح جميلة جدا عملية اجعلها هكذا»): a dark box top right with the title, the model, the day and hour in Makkah time

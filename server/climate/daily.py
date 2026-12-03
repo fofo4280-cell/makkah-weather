@@ -549,8 +549,9 @@ def main():
             mjoz_by_d[ds[k].date()] = zf[i]
             for kind, arr in (("mjoz", zf[i]), ("mjop", rf[i])):
                 try:
-                    figures.draw_belt(os.path.join(out, "fig", f"{kind}_{k:02d}.png"), arr, mjofilt.LAT, mjofilt.LON,
-                                      kind, marks=mk)
+                    # the region around the Arabian Peninsula in the dark style (Fahad, 3 Dec 2026)
+                    figures.draw_mjo_region(os.path.join(out, "fig", f"{kind}_{k:02d}.png"), arr, mjofilt.LAT,
+                                            mjofilt.LON, kind)
                 except Exception as e:  # noqa: BLE001
                     print("figure failed", kind, k, repr(e), flush=True)
         print("mjo component episodes:", mjof["episodes"], flush=True)
@@ -1111,7 +1112,8 @@ def main():
         "bounds": {"pw": [[6, 25], [39, 65]]},
         "geo": dict(figures.GEO), "figs": {**{k: figures.legend(k) for k in ("pw", "wave", "conv", "mjoz", "mjop", "kel", "ros", "twr",
                                                    "twk") if k in figures.SCALES},
-                 **{k: ksa_legend(k) for k in ("krh7", "krh5", "kconv", "kt5", "kw7", "kw5")}},
+                 **{k: ksa_legend(k) for k in ("krh7", "krh5", "kconv", "kt5", "kw7", "kw5")},
+                 **(lowwarm.legends() if lw_out else {})},
         "marks": belt_marks, "tw": tw, "twf": twf, "ksa": ksa_out, "taifc": taifc_out, "taifc_gfs": taifc_gfs, "rsflow": rsflow_out, "river": river_out, "belt_stack": os.path.exists(os.path.join(out, "fig", "belt_00.png")),
     }
     try:
