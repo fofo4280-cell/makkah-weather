@@ -40,6 +40,8 @@ SECTORS = [("الشمال: ضباء والوجه وتبوك", (25.9, 29.6, 34.4,
            ("الوسط: أملج وينبع ورابغ", (22.5, 25.9, 36.6, 39.3), "#e0891c"),
            ("الجنوب: جدة ومكة والليث", (19.9, 22.5, 38.3, 40.2), "#d23a4b")]
 GATE_HJ = 200.0
+DARK_RST = True   # 4 Dec 2026 (Fahad «جهز معاينه»): dark ground, no chance under 10 %, a readable time panel
+BG_D = "#151b22"
 PANEL_DAYS = 8                            # the panel shows the first 8 days: the Hijaz storms are a short-range reading                           # river.GATE_IVT["hj"]: the river reaches the Jeddah-Makkah coast
 
 
@@ -259,6 +261,9 @@ def hijaz_panel(fig, rect, series, now, gate, fam, F):
     river reaches the Hijaz gate (IVT >= 200), the shown time marked"""
     from datetime import datetime, timedelta
     ax = fig.add_axes(rect)
+    ink, grid_, lw_ = ("#dfe5ea", "#2c3540", 2.4) if DARK_RST else ("#5b6673", "#eef1f4", 1.5)
+    if DARK_RST:
+        ax.set_facecolor(BG_D)
     t = series["t"]
     if not t:
         ax.axis("off")
@@ -275,34 +280,45 @@ def hijaz_panel(fig, rect, series, now, gate, fam, F):
             ax.axvspan(xd, xd + 1, ymin=0, ymax=1, color="#5ba6e8", alpha=a, lw=0, zorder=0)
     for i, (nm_, _b, c_) in enumerate(SECTORS):
         y = np.array([np.nan if v is None or v[i] is None else v[i] for v in series["v"]], float)
-        ax.plot(x, y, color=c_, lw=1.5, zorder=3)
+        ax.plot(x, y, color=c_, lw=lw_, zorder=3)
     if now is not None:
         xn = (now - t0).total_seconds() / 86400
-        ax.axvline(xn, color="#1d2530", lw=.9, alpha=.75, zorder=4)
+        ax.axvline(xn, color="#ffffff" if DARK_RST else "#1d2530", lw=.9, alpha=.75, zorder=4)
     ax.set_xlim(0, xmax)
-    ax.set_ylim(0, 100)
-    ax.set_yticks([0, 25, 50, 75, 100])
-    ax.set_yticklabels([str(v) for v in (0, 25, 50, 75, 100)], fontsize=6.5, color="#5b6673", family=fam)
+    if DARK_RST:   # the scale follows the values (Fahad 4 Dec 2026: flat lines on a 0-100 axis said nothing)
+        top = max([v for vv in series["v"] for v in (vv or []) if v is not None] + [0])
+        ym = int(min(100, max(20, np.ceil(top * 1.3 / 10) * 10)))
+        tk = [0, ym // 2, ym]
+    else:
+        ym, tk = 100, [0, 25, 50, 75, 100]
+    ax.set_ylim(0, ym)
+    ax.set_yticks(tk)
+    ax.set_yticklabels([f"{v}%" if DARK_RST else str(v) for v in tk], fontsize=8 if DARK_RST else 6.5, color=ink, family=fam)
     days_ = [t0 + timedelta(days=k) for k in range(int(xmax))]
     ax.set_xticks([k + .5 for k in range(len(days_))])
-    ax.set_xticklabels([str(d.day) for d in days_], fontsize=6.5, color="#5b6673", family=fam)
+    ax.set_xticklabels([str(d.day) for d in days_], fontsize=8 if DARK_RST else 6.5, color=ink, family=fam)
     ax.set_xticks(range(len(days_) + 1), minor=True)
     ax.tick_params(which="major", length=0)
     ax.tick_params(which="minor", length=3, color="#c5ccd3")
-    ax.grid(axis="x", which="minor", color="#eef1f4", lw=.6)
+    ax.grid(axis="x", which="minor", color=grid_, lw=.6)
     for s_ in ("top", "right"):
         ax.spines[s_].set_visible(False)
     for s_ in ("left", "bottom"):
-        ax.spines[s_].set_color("#c5ccd3")
+        ax.spines[s_].set_color("#4a5562" if DARK_RST else "#c5ccd3")
     # the key, right to left, above the panel
     items = [(nm_, c_) for nm_, _b, c_ in SECTORS] + [("النهر يبلغ الحجاز", "#5ba6e8")]
     xk = 1.0
+    rend = fig.canvas.get_renderer() if DARK_RST else None
     for nm_, c_ in items:
-        ax.text(xk, 1.08, F.en(nm_), transform=ax.transAxes, ha="right", va="bottom", fontsize=6.3, color="#33414f",
-                family=fam)
+        t_ = ax.text(xk, 1.08, F.en(nm_), transform=ax.transAxes, ha="right", va="bottom",
+                     fontsize=7.6 if DARK_RST else 6.3, color="#eef2f5" if DARK_RST else "#33414f", family=fam)
         ax.plot([xk + .006, xk + .026], [1.115, 1.115], transform=ax.transAxes, color=c_, lw=2.2 if c_ != "#5ba6e8" else 5,
                 alpha=1 if c_ != "#5ba6e8" else .35, clip_on=False)
-        xk -= .04 + .0098 * len(F.en(nm_))
+        if DARK_RST:   # measured width: the guessed one ran the last name off the picture
+            bb = t_.get_window_extent(rend).transformed(ax.transAxes.inverted())
+            xk -= .05 + (bb.x1 - bb.x0)
+        else:
+            xk -= .04 + .0098 * len(F.en(nm_))
 
 
 def draw_panel(fig, rect, days, peak, mean, k, fam, F):
@@ -359,29 +375,45 @@ def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=140
     key_h, pan_h = 0.12, 0.26                     # fractions of the map height: colour key, time panel
     tot = 1 + key_h + pan_h
     fig = plt.figure(figsize=(width_px / 200, width_px / 200 * asp * tot), dpi=200)
-    fig.patch.set_facecolor("#ffffff")
+    fig.patch.set_facecolor(BG_D if DARK_RST else "#ffffff")
     ax = fig.add_axes([0, (key_h + pan_h) / tot, 1, 1 / tot])
     up = 4
     ext = [lo[0], lo[-1], la[-1], la[0]]
     lf = np.clip(gaussian_filter(zoom(sb(land).astype(float), up, order=1), 1.0), 0, 1)
     sea, ground = np.array(to_rgb(RV.SEA)), np.array(to_rgb(RV.LAND))
+    if DARK_RST:
+        sea, ground = np.array([0.12, 0.16, 0.21]), np.array([0.22, 0.22, 0.21])
     rgb = sea[None, None, :] * (1 - lf[..., None]) + ground[None, None, :] * lf[..., None]
     ax.imshow(rgb, extent=ext, interpolation="bilinear", zorder=0)
     if p is not None:
         pp = np.clip(gaussian_filter(zoom(np.nan_to_num(sb(p)), up, order=1), 1.0), 0, 100)
+        if DARK_RST:   # under 10 % says nothing and only stains the sea
+            pp = np.where(pp < 10, 0, pp)
         ax.imshow(colour(pp), extent=ext, interpolation="bilinear", zorder=1)
     flo, fla = np.linspace(lo[0], lo[-1], lf.shape[1]), np.linspace(la[0], la[-1], lf.shape[0])
     if mag is not None:                       # the river itself: its 260 and 480 outlines (the ARIP yellow and coral)
         mm = gaussian_filter(zoom(sb(mag), up, order=1), 1.2)
-        ax.contour(flo, fla, mm, levels=[260, 480], colors=["#2b5f93", "#17324f"], linewidths=[1.0, 1.4], alpha=.9,
-                   zorder=4)
-    ax.contour(flo, fla, lf, levels=[0.5], colors=["#5d6670"], linewidths=[.5], zorder=3)
+        if DARK_RST:   # one white dashed edge of the river
+            ax.contour(flo, fla, mm, levels=[260], colors=["#ffffff"], linewidths=[1.2], linestyles=[(0, (5, 3))],
+                       alpha=.85, zorder=4)
+        else:
+            ax.contour(flo, fla, mm, levels=[260, 480], colors=["#2b5f93", "#17324f"], linewidths=[1.0, 1.4], alpha=.9,
+                       zorder=4)
+    ax.contour(flo, fla, lf, levels=[0.5], colors=["#8a96a3" if DARK_RST else "#5d6670"], linewidths=[.5], zorder=3)
     txt = [pe.withStroke(linewidth=1.4, foreground=(1, 1, 1, 0.75))]
+    dk = [pe.withStroke(linewidth=2.6, foreground=BG_D)]
     inside = lambda y, x: S + 1 < y < N - 1 and W + 1 < x < E - 1  # noqa: E731
     for nm, y, x in [q for q in RV.SEAS if inside(q[1], q[2])]:
-        ax.text(x, y, F.en(nm), ha="center", va="center", fontsize=8, color="#7a93ab", family=fam, zorder=5,
-                path_effects=txt, fontweight="normal", alpha=0.9)
+        ax.text(x, y, F.en(nm), ha="center", va="center", fontsize=8.5 if DARK_RST else 8,
+                color="#7f93a8" if DARK_RST else "#7a93ab", family=fam, zorder=5,
+                path_effects=dk if DARK_RST else txt, fontweight="normal", alpha=0.9)
     for nm, y, x, side in [q for q in RV.PLACES if inside(q[1], q[2])]:
+        if DARK_RST:
+            dx, dy, ha = {"e": (.4, .05, "left"), "w": (-.4, .05, "right"), "n": (.15, .5, "center"), "s": (0, -.5, "center")}[side]
+            ax.plot(x, y, "o", ms=3, color="#ffffff", mec=BG_D, mew=.5, zorder=6)
+            ax.text(x + dx, y + dy, F.en(nm), ha=ha, va="center", fontsize=9, color="#f2f5f8", family=fam,
+                    path_effects=dk, zorder=6)
+            continue
         # the main cities in the same soft hand as the Kingdom's towns (Fahad, 28 Nov 2026), a touch larger
         ax.plot(x, y, "o", ms=1.8, color="#7b8590", mec="none", zorder=6)
         # Makkah's name above its dot, clear of Taif (Fahad, 3 Dec 2026: «مكة مزاحمه الطائف»)
@@ -397,11 +429,17 @@ def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=140
             g_ = r_["geom"]
             for poly in getattr(g_, "geoms", [g_]):
                 xs, ys = poly.exterior.xy
-                ax.plot(xs, ys, color="#8b949e", lw=.35, alpha=.75, zorder=3)
+                ax.plot(xs, ys, color="#8b949e", lw=.35, alpha=.45 if DARK_RST else .75, zorder=3)
     except Exception as e:  # noqa: BLE001
         print("storm map regions failed", repr(e)[:100], flush=True)
     soft = [pe.withStroke(linewidth=1.2, foreground=(1, 1, 1, 0.7))]
     for nm, y, x, side in KSA_TOWNS:
+        if DARK_RST:
+            dx, dy, ha = {"e": (.35, 0, "left"), "w": (-.35, 0, "right"), "s": (0, -.5, "center"), "n": (0, .5, "center")}[side]
+            ax.plot(x, y, "o", ms=2.4, color="#cfd6dd", mec="none", zorder=6)
+            ax.text(x + dx, y + dy, F.en(nm), ha=ha, va="center", fontsize=7.6, color="#cfd6dd", family=fam,
+                    path_effects=dk, zorder=6)
+            continue
         ax.plot(x, y, "o", ms=1.6, color="#7b8590", mec="none", zorder=6)
         dx, dy, ha = {"e": (.4, 0, "left"), "w": (-.4, 0, "right"), "s": (0, -.55, "center"), "n": (0, .55, "center")}[side]
         ax.text(x + dx, y + dy, F.en(nm), ha=ha, va="center", fontsize=5.6, color="#69737e", family=fam,
@@ -413,24 +451,30 @@ def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=140
     # colour key strip
     y0 = (pan_h + 0.42 * key_h) / tot
     bx = fig.add_axes([0.12, y0, 0.76, 0.2 * key_h / tot])
-    vv = np.linspace(2, 90, 400)[None, :]
+    k0 = 10 if DARK_RST else 2   # the dark map hides under 10 %, so the key starts there
+    vv = np.linspace(k0, 90, 400)[None, :]
     c = colour(vv)
     c[..., 3] = np.maximum(c[..., 3], 0.25)
-    bx.imshow(c, aspect="auto", extent=[2, 90, 0, 1])
+    if DARK_RST:
+        c[..., 3] = 1.0
+    bx.imshow(c, aspect="auto", extent=[k0, 90, 0, 1])
+    bx.set_xlim(k0, 90)
     bx.set_yticks([])
     bx.set_xticks([10, 20, 30, 40, 50, 60, 70, 80])
-    bx.set_xticklabels([str(v) for v in (10, 20, 30, 40, 50, 60, 70, 80)], fontsize=6.5, color="#5b6673",
-                       family=fam)
+    bx.set_xticklabels([str(v) for v in (10, 20, 30, 40, 50, 60, 70, 80)], fontsize=8 if DARK_RST else 6.5,
+                       color="#dfe5ea" if DARK_RST else "#5b6673", family=fam)
     bx.tick_params(length=2, color="#c5ccd3")
     for s in bx.spines.values():
         s.set_visible(False)
-    fig.text(0.5, (pan_h + 0.83 * key_h) / tot, "Chance of a severe thunderstorm (%)", ha="center",
-             va="center", fontsize=7.5, color="#33414f", family=fam)
-    fig.text(0.5, (pan_h + 0.06 * key_h) / tot, "Blue lines: atmospheric river edge, 260 and 480",
-             ha="center", va="center", fontsize=6.8, color="#5b6673", family=fam)
+    fig.text(0.5, (pan_h + 0.83 * key_h) / tot, "Chance of a severe thunderstorm (%)   ·   white dashed line: "
+             "edge of the atmospheric river" if DARK_RST else "Chance of a severe thunderstorm (%)", ha="center",
+             va="center", fontsize=8.5 if DARK_RST else 7.5, color="#eef2f5" if DARK_RST else "#33414f", family=fam)
+    if not DARK_RST:
+        fig.text(0.5, (pan_h + 0.06 * key_h) / tot, "Blue lines: atmospheric river edge, 260 and 480",
+                 ha="center", va="center", fontsize=6.8, color="#5b6673", family=fam)
     hijaz_panel(fig, [0.07, 0.17 * pan_h / tot, 0.88, 0.6 * pan_h / tot], series, now, gate, fam, F)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    fig.savefig(path, dpi=200, facecolor="#ffffff")
+    fig.savefig(path, dpi=200, facecolor=BG_D if DARK_RST else "#ffffff")
     b = ax.get_position()        # the map's place in the picture, for tap-a-point coordinates on the page (both the
     pan = [round(float(v), 5) for v in (b.x0, b.x1, b.y0, b.y1)] + [W, E, S, N]   # day maps and the 3-hourly ones)
     F.GEO["rst.png"] = F.GEO["rsth.png"] = [pan]
