@@ -3793,7 +3793,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       if (o) {
         $("rsHint").textContent = "خريطة ساحلية من النموذج الأمريكي في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا لتظهر الخلايا الليلية فوق البحر: الأسهم الرياح القريبة من السطح، الذهبي منها جنوبية تصعد مع البحر والأزرق شمالية، والألوان طاقة عدم الاستقرار في تلك الساعة. الخط الأبيض وهالته حيث تلتقي الجنوبية بالشمالية فوق البحر. اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر. وحكم اليوم تحت الخريطة محسوب على ساعات العصر.";
         const line = o.z >= 27 ? "الجنوبية تعم البحر كله" : o.z <= 15 ? "الشمالية تعم البحر حتى جنوبه" : `تلتقي الجنوبية بالشمالية فوق البحر عند محاذاة ${o.at}`;
-        $("rsNow").innerHTML = `<div><b>في هذه الساعة${fut}: ${line}، وطاقة جنوب البحر وأوسطه نحو ${num(o.sc)} جول/كجم.</b></div>`
+        $("rsNow").innerHTML = `<div><b>في هذه الساعة${fut}: ${line}، ${(o.sc || 0) >= 50 ? `وطاقة جنوب البحر وأوسطه نحو ${num(Math.round(o.sc / 10) * 10)} جول/كجم` : "ولا طاقة تُذكر فوق جنوب البحر وأوسطه"}.</b></div>`
           + (r.text ? `<div>حكم اليوم: ${r.text[0]}.</div>` : "");
         return;
       }
@@ -3884,7 +3884,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       // the three Hijaz coast stretches of the panel (28 Nov 2026; the Arabian Sea core line was removed, Fahad)
       const z = f ? f.z : r.hijaz, s = f ? f.s : r.storm, c = r.core;
       const SECT = ["الشمال (ضباء والوجه وتبوك)", "الوسط (أملج وينبع ورابغ)", "الجنوب (جدة ومكة والليث)"];
-      $("rstNow").innerHTML = z ? `<div><b>أعلى احتمال لعاصفة شديدة${f ? " في هذه الساعة" : ""}: ${z.map((v, i) => `${SECT[i]} ${AR(v == null ? 0 : v)}٪`).join("، ")}.</b></div>`
+      $("rstNow").innerHTML = z ? `<div><b>أعلى احتمال لعاصفة شديدة${f ? " في هذه الساعة" : ""}: ${z.map((v, i) => `${SECT[i]} ${(v || 0) < 1 ? "دون ١٪" : AR(v) + "٪"}`).join("، ")}.</b></div>`
         : s ? `<div><b>حول قلب النهر: أعلى احتمال لعاصفة شديدة ${AR(s[0])}٪، ومتوسطه ${AR(s[1])}٪.</b></div>`
         : (c ? "<div>قلب النهر خارج منطقة الحساب في هذا الوقت.</div>" : "<div>لا نهر واضحًا في هذا اليوم.</div>");
     };
@@ -3922,19 +3922,22 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("tpLegend").hidden = !dkTp;
     if (dkTp) $("tpLegend").innerHTML = legendHTML(st.figs.rsc);
     $("tpNow").classList.toggle("mapv-box", dkTp);
+    // a zero share in words, not «٠٪» (4 Dec 2026: «تغطي ٠٪» and «نحو ٠ جول/كجم» read as a missing number)
+    const insTxt = (v) => (v || 0) >= 0.5 ? `الطاقة المتصلة بالبحر تغطي ${num(v, 1)}٪ من نجد والقصيم والوسطى`
+      : "لا تتصل طاقة البحر بنجد والقصيم والوسطى";
     const show = () => convTimeline("tp", "rsc", R, rows, ver, (k, r, o) => {
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
       const mdl = r.src === "gfs" ? "من النموذج الأمريكي" : "من النموذج الأوروبي";
       if (o) {
         $("tpHint").textContent = H0.replace("من النموذج الأوروبي، أعلى قيمها بين ١٢ ظهرًا و٦ مساءً", "من النموذج الأمريكي في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا")
           + " اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر. وحكم اليوم محسوب على ساعات العصر.";
-        $("tpNow").innerHTML = `<div><b>في هذه الساعة${fut}: الطاقة المتصلة بالبحر تغطي ${num(o.ins, 1)}٪ من نجد والقصيم والوسطى.</b></div>`
-          + (r.inland ? `<div>حكم اليوم (العصر): ${LV[r.inland] || ""}، ${num(r.inland_share, 1)}٪.</div>` : "");
+        $("tpNow").innerHTML = `<div><b>في هذه الساعة${fut}: ${insTxt(o.ins)}.</b></div>`
+          + (r.inland ? `<div>حكم اليوم (العصر): ${LV[r.inland] || ""}${(r.inland_share || 0) >= 0.5 ? `، وتغطي ${num(r.inland_share, 1)}٪ من الداخل` : ""}.</div>` : "");
         return;
       }
       $("tpHint").textContent = H0.replace("من النموذج الأوروبي", mdl);
       $("tpNow").innerHTML = r.inland_share == null ? "<div>لا تتوفر خريطة لهذا اليوم.</div>"
-        : `<div><b>${LV[r.inland] || ""}${fut}.</b></div><div>الطاقة المتصلة بالبحر تغطي ${num(r.inland_share, 1)}٪ من نجد والقصيم والوسطى.</div>`;
+        : `<div><b>${LV[r.inland] || ""}${fut}.</b></div><div>${insTxt(r.inland_share)}.</div>`;
     });
     if (!tpCard.done) {
       tpCard.done = true;
