@@ -63,11 +63,16 @@ SEC8_WORDS = 700        # section 8 (cold / heat waves) came after the cap and h
                         # report with the storm environment ran 33 words over and the night's report was blocked
 
 
+WX_MARGIN = 300         # weather-dependent parts (the storm environment from the server, a wider rain table on a wet day)
+                        # vary night to night: 4 Dec 2026 the 5 Dec report was blocked for 14 words over (3 935 / 3 921),
+                        # the 4 Dec one for 33. A few words over must never cost the night's report; the target stays.
+
+
 def word_cap(r):
     """MAX_WORDS for sections 1-7 (the 3 Dec charter) plus section 8, which counts up to its own cap"""
     import report5 as R5
     s8 = [s for s in r.get("sections") or [] if str(s.get("heading", "")).startswith(D[7])]
-    return MAX_WORDS + min(R5.report_words({"sections": s8}), SEC8_WORDS) if s8 else MAX_WORDS
+    return MAX_WORDS + WX_MARGIN + (min(R5.report_words({"sections": s8}), SEC8_WORDS) if s8 else 0)
 
 
 L3 = ("منخفضة", "متوسطة", "عالية")
