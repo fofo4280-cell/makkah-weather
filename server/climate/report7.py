@@ -47,6 +47,17 @@ HEAD = ("خلاصة اليوم", "أقرب موجة خصب قادمة", "الت�
 D = tuple(ar(k) for k in range(1, 9))
 MAX_WORDS = 3400        # the old (layout 6) report ran 2 600-3 500 words; 07:43 asked 30-40 % less, 09:05 added the
                         # physical verdict, the region distribution and the areal verification: no padding, a hard cap
+SEC8_WORDS = 700        # section 8 (cold / heat waves) came after the cap and has its own: 4 Dec 2026 the server
+                        # report with the storm environment ran 33 words over and the night's report was blocked
+
+
+def word_cap(r):
+    """MAX_WORDS for sections 1-7 (the 3 Dec charter) plus section 8, which counts up to its own cap"""
+    import report5 as R5
+    s8 = [s for s in r.get("sections") or [] if str(s.get("heading", "")).startswith(D[7])]
+    return MAX_WORDS + min(R5.report_words({"sections": s8}), SEC8_WORDS) if s8 else MAX_WORDS
+
+
 L3 = ("منخفضة", "متوسطة", "عالية")
 # regions that are flat land: a terrain mechanism is never written there (3 Dec 2026: the Eastern Province rows were
 # labelled «حمل حراري تضاريسي» on a night of large-scale ascent over a moist layer)

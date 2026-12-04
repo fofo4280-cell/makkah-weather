@@ -710,7 +710,7 @@ def check7(report, st, img=None):
     (run cycle, no percentage beside a confidence, the strength /5 with its components and weights, the running wave
     in section 1, the Arabian Sea alert), and the charter's own final ten-point review where a machine can check it"""
     import report7
-    P = {"heads": HEAD7, "cap": lambda r: report7.MAX_WORDS, "ncol": 6, "sent": 10, "maps": 4, "running": True,
+    P = {"heads": HEAD7, "cap": report7.word_cap, "ncol": 6, "sent": 10, "maps": 4, "running": True,
          "latin": LATIN7}
     err = _core(report, st, img, P)
     secs = report.get("sections") or []
