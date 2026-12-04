@@ -2447,9 +2447,29 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       <div>${arDigits((s.message || "").replace(/\s*\d{10}\s*/, " "))}</div><div class="muted" style="font-size:.8rem">${what} · آخر تحديث ${ago(s.updated)}</div>
       <ul class="steps">${steps}</ul>`;
   }
+  // status.json is written by the western grid alone: it says "complete" while the other regions are still running
+  // (Fahad 4 Dec 2026: «التشغيل يكتمل في الحالة ... وتكتشف انه لم ينتهي في جميع المناطق»). A run is complete only
+  // when every regional grid and the 9 km background have published the same cycle to hour 33.
+  const GRID_AR = [["nw", "الشمال الغربي"], ["n", "الشمال"], ["c", "الوسط"], ["e", "الشرق"], ["se", "الجنوب الشرقي"], ["sa", "الخلفية ٩ كم"]];
+  async function gridsDone(s, pre) {
+    if (!s || s.phase !== "idle" || (s.cycle || "").length !== 10) return s;
+    const rows = await Promise.all(GRID_AR.map(([id]) =>
+      getJSON(DATA0.replace("/model-data/", `/model-data-${pre}${id}/`) + "runs.json").catch(() => null)));
+    const left = [];
+    GRID_AR.forEach(([id, lab], i) => {
+      const r = ((rows[i] || {}).runs || []).find((x) => x.run === s.cycle);
+      if (r && r.status === "complete") return;
+      const h = r ? Object.values(r.hours || {})[0] || 0 : 0;
+      left.push({ label: lab, state: r ? "running" : "pending", note: r ? `الساعة ${h} من 33` : "", started: r ? s.updated : null });
+    });
+    if (!rows.some(Boolean) || !left.length) return s;
+    return Object.assign({}, s, { phase: "cycle", message: `اكتملت المرتفعات الغربية، ولم يكتمل بعد: ${left.map((x) => x.label).join("، ")}`,
+      steps: (s.steps || []).concat(left.map((x) => Object.assign(x, { started: null }))) });
+  }
   async function refreshStatus() {
     const GFS_DATA = DATA0, EC_DATA = DATA0.replace("/model-data/", "/model-data-ec/");
-    const [g, e] = await Promise.all([GFS_DATA, EC_DATA].map((d) => getJSON(d + "status.json").catch(() => null)));
+    let [g, e] = await Promise.all([GFS_DATA, EC_DATA].map((d) => getJSON(d + "status.json").catch(() => null)));
+    [g, e] = await Promise.all([gridsDone(g, ""), gridsDone(e, "ec-")]);
     const s = MODEL === "ec" ? e : g;
     if (!g && !e) { $("statusCard").innerHTML = `<p class="muted">لم تصل حالة الخادم بعد.</p>`; return; }
     const running = [g, e].some((x) => x && (x.phase === "cycle" || x.phase === "install"));
