@@ -814,7 +814,7 @@ def check7(report, st, img=None):
         s4 = sec_text(3)
         if "و. موجات كلفن" in s4 and "ليست دليل" not in s4:
             err.append("review 6: velocity potential given without its limit (not a lift by itself)")
-        if (st.get("river") or {}).get("rows") and "د. نقل بخار الماء" not in s4:
+        if (st.get("river") or {}).get("rows") and not re.search(r"(^|\s)(أ|ب|ج|د|هـ|و|ز)\. نقل بخار الماء", s4):
             err.append("review 5: the active moisture feed (river) is missing beside the stored moisture")
     for i in (0, 1, 4):
         if len(secs) > i and re.search(r"[٠-٩]\s*ملم", sec_text(i)):

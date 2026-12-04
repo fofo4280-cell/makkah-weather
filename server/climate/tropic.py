@@ -593,8 +593,8 @@ def verdict(tc):
     wet = {m: (mains[m] or {}).get("ksa") or [] for m in ("gfs", "ecmwf")}
     if near_min and (near_min[0] <= NEAR_KM or wet_any):
         dk, m, k, nr = near_min
-        alert = (f"في بحر العرب {SCALE[nr['cls']][1]} {'قد يبلغ سواحل' if dk <= CLOSE_KM else 'يقترب من'} {nr['name']}، "
-                 f"نحو {ar(nr['km'])} كم قرابة {ar_date(_mk(nr['t']), False)} بحسب {NAME[m]}")
+        alert = (f"في بحر العرب {SCALE[nr['cls']][1]} " + (f"قد يبلغ سواحل {nr['name']}، إذ يقترب منها إلى" if dk <= CLOSE_KM
+                 else f"يقترب من {nr['name']} إلى") + f" نحو {ar(nr['km'])} كم قرابة {ar_date(_mk(nr['t']), False)} بحسب {NAME[m]}")
         if near_min[0] > NEAR_KM:      # far from the coasts but its moisture reaches the Kingdom
             alert = (f"في بحر العرب {SCALE[nr['cls']][1]} على بعد نحو {ar(nr['km'])} كم من {nr['name']} "
                      f"قرابة {ar_date(_mk(nr['t']), False)} بحسب {NAME[m]}")
