@@ -42,7 +42,34 @@ PTS = {"makkah": (21.42, 39.83), "jeddah": (21.54, 39.17), "taif": (21.27, 40.42
        "riyadh": (24.71, 46.68), "kharj": (24.15, 47.31), "majmaah": (25.90, 45.35), "buraidah": (26.33, 43.97),
        "dawasir": (20.47, 44.78), "hail": (27.52, 41.69), "tabuk": (28.38, 36.57), "sakaka": (29.97, 40.21),
        "arar": (30.98, 41.04), "hafar": (28.43, 45.97), "dammam": (26.43, 50.10), "ahsa": (25.38, 49.59),
-       "najran": (17.49, 44.13), "sharurah": (17.47, 47.11)}
+       "najran": (17.49, 44.13), "sharurah": (17.47, 47.11),
+       # the southwest highlands and their coasts for the humidity column (Fahad, 4 Dec 2026: «ناقص الجنوب الغربي
+       # المرتفعات بسواحلها»), plus a second town where a region had one
+       "khamis": (18.30, 42.73), "namas": (19.12, 42.13), "muhayil": (18.55, 42.05), "rijal": (18.21, 42.27),
+       "birk": (18.21, 41.54), "bisha": (19.99, 42.60), "baljurashi": (19.86, 41.57), "mikhwah": (19.77, 41.44),
+       "sabya": (17.15, 42.63), "abuarish": (16.97, 42.83), "fifa": (17.26, 43.10), "ula": (26.61, 37.92),
+       "duba": (27.35, 35.69), "unaizah": (26.09, 43.99), "qurayyat": (31.33, 37.34), "rafha": (29.63, 43.50),
+       # Makkah region's high edges and valleys beside its cities (Fahad, 4 Dec 2026)
+       "hada": (21.36, 40.29), "shafa": (21.07, 40.35), "sail": (21.63, 40.42), "rahat": (22.03, 40.06),
+       "kamil": (22.23, 39.94)}
+# the humidity column's two-level picker (Fahad, 4 Dec 2026: «قسمها الى مناطق ... المناطق الى مدن»): the Kingdom's
+# administrative regions first, then the towns inside each, highlands and coasts together in their own region
+HUM_REG = [("مكة المكرمة", [("makkah", "مكة"), ("jeddah", "جدة"), ("taif", "الطائف"), ("rabigh", "رابغ"),
+                            ("khulais", "خليص"), ("lith", "الليث"), ("qunf", "القنفذة"), ("hada", "الهدا"),
+                            ("shafa", "الشفا"), ("sail", "السيل"), ("rahat", "رهاط"), ("kamil", "الكامل")]),
+           ("المدينة المنورة", [("madinah", "المدينة"), ("yanbu", "ينبع"), ("ula", "العلا")]),
+           ("الباحة", [("baha", "الباحة"), ("baljurashi", "بلجرشي"), ("mikhwah", "المخواة")]),
+           ("عسير", [("abha", "أبها"), ("khamis", "خميس مشيط"), ("namas", "النماص"), ("bisha", "بيشة"),
+                     ("rijal", "رجال ألمع"), ("muhayil", "محايل"), ("birk", "البرك")]),
+           ("جازان", [("jazan", "جازان"), ("sabya", "صبيا"), ("abuarish", "أبو عريش"), ("fifa", "فيفاء")]),
+           ("نجران", [("najran", "نجران"), ("sharurah", "شرورة")]),
+           ("الرياض", [("riyadh", "الرياض"), ("kharj", "الخرج"), ("majmaah", "المجمعة"), ("dawasir", "وادي الدواسر")]),
+           ("القصيم", [("buraidah", "بريدة"), ("unaizah", "عنيزة")]),
+           ("الشرقية", [("dammam", "الدمام"), ("ahsa", "الأحساء"), ("hafar", "حفر الباطن")]),
+           ("حائل", [("hail", "حائل")]),
+           ("تبوك", [("tabuk", "تبوك"), ("duba", "ضباء")]),
+           ("الجوف", [("sakaka", "سكاكا"), ("qurayyat", "القريات")]),
+           ("الحدود الشمالية", [("arar", "عرعر"), ("rafha", "رفحاء")])]
 HUM = ["1000", "925", "850", "700", "600", "500"]
 IVT_L = ["925", "850", "700", "500"]
 
@@ -176,9 +203,9 @@ def draw_humcol(C, path):
     fig.savefig(path, facecolor=BG)
     plt.close(fig)
     # the numbers for every city the ECMWF points cover, so the page draws the column itself with city buttons
-    # (Fahad, 2 Dec 2026): Makkah times, RH % per level from 1000 up (null = below the ground), and surface pressure
+    # (Fahad, 2 Dec 2026), grouped by region (4 Dec): Makkah times, RH % per level from 1000 up (null = below the ground), and surface pressure
     cs = []
-    for grp, cl in [("الغرب", RIV_CITY)] + RIV_MORE:
+    for grp, cl in HUM_REG:
         for k, name in cl:
             sp = [V[f"{s}|sp|"][k] / 100 for s in steps if f"{s}|sp|" in V and k in V[f"{s}|sp|"]]
             psfc = float(np.median(sp)) if sp else 1013.0
