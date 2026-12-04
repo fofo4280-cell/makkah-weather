@@ -51,6 +51,9 @@ PLACES = [("مكة", 21.42, 39.83, "n"), ("جدة", 21.54, 39.17, "w"), ("جاز
 SEAS = [("بحر العرب", 14.5, 63.0), ("البحر الأحمر", 19.3, 38.6), ("خليج عدن", 11.6, 48.6), ("المحيط الهندي", -8.0, 70.0),
         ("خليج البنغال", 15.0, 88.0), ("الخليج العربي", 27.0, 51.6),
         ("البحر المتوسط", 33.6, 24.5), ("بحر قزوين", 41.6, 50.9)]
+DARK_RIV = True   # 4 Dec 2026 (Fahad «ارني»): dark map like the other maps, framed on the way to Arabia, flow arrows
+DARK_EXTENT = (25.0, 80.0, -6.0, 38.0)
+DARK_BIG = {"مكة", "جدة", "جازان", "أبها", "الرياض", "المدينة", "عدن", "صنعاء", "مسقط", "سقطرى", "مقديشو", "كراتشي", "مومباي"}
 PAPER = "#ffffff"
 LAND = "#f3ecd3"
 SEA = "#dcebf7"
@@ -177,7 +180,9 @@ def lines(rows):
         else:
             near = max(("rs", "sw", "hj"), key=lambda k: (g.get(k) or 0) / GATE_IVT[k])
             share = (g.get(near) or 0) / GATE_IVT[near]
-            t = ("النهر يقترب من " + GATES[near][0] if share >= 0.75 else
+            # how near, so the line agrees with a map where the river still looks far (Fahad 4 Dec 2026)
+            t = (f"النهر يقترب من {GATES[near][0]}، ويبلغ {F.ar_num(round(100 * share))}٪ من حد وصوله إليها"
+                 if share >= 0.75 else
                  "لا يصل النهر إلى البحر الأحمر ولا إلى الجنوب الغربي")
         out.append(t)
     return out, first
@@ -213,7 +218,105 @@ def _blend(rgb, col, a):
     return rgb * (1 - a) + np.asarray(col, dtype=float)[None, None, :] * a
 
 
-def draw(path, mag, lat, lon, land, hgt, width_px=1400, track=None):
+def draw(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=None):
+    if DARK_RIV:
+        return draw_dark(path, mag, lat, lon, land, hgt, width_px, track, flow)
+    return draw_light(path, mag, lat, lon, land, hgt, width_px, track)
+
+
+def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=None):
+    """the dark river map (4 Dec 2026): the same six IVT bands on the dark ground of the other maps, framed from East
+    Africa to India so Arabia stays large, the transport direction as light arrows on the river only, bigger names"""
+    import math
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib import patheffects as pe
+    from matplotlib.colors import BoundaryNorm, ListedColormap
+    from scipy.ndimage import gaussian_filter, zoom
+    import figures as F
+    fam = _font()
+    W, E, S, N = DARK_EXTENT
+    j = (lat >= S) & (lat <= N)
+    i = (lon >= W) & (lon <= E)
+    la, lo = lat[j], lon[i]
+    sb = lambda a: a[np.ix_(j, i)]
+    kx = math.cos(math.radians((S + N) / 2))
+    asp = (N - S) / ((E - W) * kx)
+    leg_h = 0.10
+    bg = "#151b22"
+    fig = plt.figure(figsize=(width_px / 200, width_px / 200 * asp * (1 + leg_h)), dpi=200)
+    fig.patch.set_facecolor(bg)
+    ax = fig.add_axes([0, leg_h / (1 + leg_h), 1, 1 / (1 + leg_h)])
+    ax.set_facecolor(bg)
+    up = 4
+    ext = [lo[0], lo[-1], la[-1], la[0]]
+    lf = np.clip(gaussian_filter(zoom(sb(land).astype(float), up, order=1), 1.0), 0, 1)
+    sea, ground = np.array([0.12, 0.16, 0.21]), np.array([0.22, 0.22, 0.21])
+    rgb = sea[None, None, :] * (1 - lf[..., None]) + ground[None, None, :] * lf[..., None]
+    ax.imshow(rgb, extent=ext, interpolation="bilinear", zorder=0)
+    flo, fla = np.linspace(lo[0], lo[-1], lf.shape[1]), np.linspace(la[0], la[-1], lf.shape[0])
+    m = gaussian_filter(zoom(sb(mag), up, order=1), 1.2)
+    cm = ListedColormap(CAT_COLS[:-1] + ["#f2f2f2"])          # the top band white: navy vanishes on a dark ground
+    lv = CATS + [5000]
+    ax.contourf(flo, fla, m, levels=lv, cmap=cm, norm=BoundaryNorm(lv, cm.N), zorder=1, antialiased=True, alpha=.92)
+    ax.contour(flo, fla, lf, levels=[0.5], colors=["#8a96a3"], linewidths=[.55], zorder=3)
+    if flow is not None:   # the direction of the transport, on the river only
+        qu, qv = flow
+        st = 6
+        U, V, M = sb(qu)[::st, ::st], sb(qv)[::st, ::st], sb(mag)[::st, ::st]
+        LO, LA = np.meshgrid(lo[::st], la[::st])
+        k = M >= CATS[0]
+        if k.any():
+            nn = np.hypot(U, V) + 1e-6
+            ax.quiver(LO[k], LA[k], (U / nn)[k], (V / nn)[k], color="#ffffff", alpha=.8, scale=48, width=0.0022,
+                      headwidth=4, headlength=4.5, zorder=4)
+    halo = [pe.withStroke(linewidth=2.8, foreground=bg)]
+    for nm, y, x in SEAS:
+        if W < x < E and S < y < N:
+            ax.text(x, y, F.en(nm), ha="center", va="center", fontsize=8.5, color="#7f93a8", family=fam, zorder=5,
+                    path_effects=halo, alpha=.9)
+    for nm, y, x, side in PLACES:
+        if nm not in DARK_BIG or not (W < x < E and S < y < N):
+            continue
+        ax.plot(x, y, "o", ms=3.2, color="#ffffff", mec=bg, mew=.6, zorder=6)
+        dx, dy, ha = {"e": (.45, .05, "left"), "w": (-.45, -.35, "right"), "n": (.2, .95, "center"), "s": (0, -.55, "center")}[side]
+        ax.text(x + dx, y + dy, F.en(nm), ha=ha, va="center", fontsize=9.5, color="#f2f5f8", family=fam,
+                path_effects=halo, zorder=6)
+    if track is not None:
+        import riverstorm as RS
+        RS.draw_track(ax, *track, fam, F, dark=True)
+    ax.set_xlim(W, E)
+    ax.set_ylim(S, N)
+    ax.set_aspect(1 / kx)
+    ax.axis("off")
+    hh = leg_h / (1 + leg_h)
+    x0, wbar = 0.10, 0.80
+    n = len(CATS)
+    cols = CAT_COLS[:-1] + ["#f2f2f2"]
+    for k, (c, v) in enumerate(zip(cols, CATS)):
+        bx = fig.add_axes([x0 + wbar * k / n, 0.46 * hh, wbar / n, 0.18 * hh])
+        bx.set_facecolor(c)
+        bx.set_xticks([]); bx.set_yticks([])
+        for sp_ in bx.spines.values():
+            sp_.set_visible(False)
+        rng = f"{v}–{CATS[k + 1] - 1}" if k + 1 < n else f"{v}+"
+        fig.text(x0 + wbar * (k + .5) / n, 0.24 * hh, rng, ha="center", va="center", fontsize=8.5, color="#dfe5ea",
+                 family=fam)
+    fig.text(0.5, 0.84 * hh, "Water vapour transport, surface to 600 hPa (kg/m/s)  •  arrows: its direction",
+             ha="center", va="center", fontsize=8.5, color="#dfe5ea", family=fam)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    fig.savefig(path, dpi=200, facecolor=bg)
+    plt.close(fig)
+    try:
+        from PIL import Image
+        Image.open(path).convert("RGB").quantize(colors=128, method=Image.Quantize.MEDIANCUT,
+                                                 dither=Image.Dither.NONE).save(path, optimize=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def draw_light(path, mag, lat, lon, land, hgt, width_px=1400, track=None):
     """a light map with the river in the fixed regional IVT bands (Fahad, 23 Nov 2026: the glow was disturbing, «اجعلها
     بهذه الألوان» = the ICON ARIP chart: light blue 150, yellow 260, orange 370, coral 480, violet 560, navy 670);
     no box over the map (the page writes the day above it), the key in a strip under the map"""
@@ -306,7 +409,7 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
         return None
     t0 = datetime.strptime(cycle, "%Y%m%d%H")
     d0 = (t0 + timedelta(days=1)).date() if t0.hour >= 12 else t0.date()
-    rows, masks, land, hgt, mags, grid = [], None, None, None, [], None
+    rows, masks, land, hgt, mags, grid, flows = [], None, None, None, [], None, []
     days = [d0 + timedelta(days=k) for k in range(DAYS)]
     fhs = [int((datetime(d.year, d.month, d.day, 12) - t0).total_seconds() // 3600) for d in days]
     for d, fh in zip(days, fhs):
@@ -331,6 +434,7 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
             m = None
         rows.append(r)
         mags.append(m)
+        flows.append(None if m is None else (qu, qv))
     cores = RS.track(mags, *grid) if grid is not None else [None] * DAYS
     # the dated line on the maps: the branch over the Red Sea and Arabia (Fahad, 29 Nov 2026)
     path = RS.track(mags, *grid, box=RS.ARABIA_BOX, cmin=RS.ARABIA_MIN) if grid is not None else [None] * DAYS
@@ -366,7 +470,7 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
         if m is None:
             continue
         try:
-            draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k))
+            draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k), flow=flows[k])
             if probs[k] is not None:
                 RS.draw(os.path.join(out_fig, f"rst_{k:02d}.png"), probs[k], *grid, land, dser,
                         _dt(days[k].year, days[k].month, days[k].day, 15), mag=m, gate=gate)
@@ -383,7 +487,7 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
         r["text"] = t
     storm_days = sum(p is not None for p in probs)
     return {"days": [r["d"] for r in rows], "rows": rows, "first": first, "first_text": first_line(first, d0),
-            "extent": list(EXTENT), "gate": GATE_IVT, "model": "ecmwf", "storm_days": storm_days,
+            "extent": list(DARK_EXTENT if DARK_RIV else EXTENT), "gate": GATE_IVT, "model": "ecmwf", "storm_days": storm_days,
             "storm_box": list(RS.STORM_BOX), "storm_hrs": hrs}
 
 

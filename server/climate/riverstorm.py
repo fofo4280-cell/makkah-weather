@@ -213,7 +213,7 @@ def colour(p):
     return out
 
 
-def draw_track(ax, cores, days, k, fam, F, colour_="#1d2530"):
+def draw_track(ax, cores, days, k, fam, F, colour_="#1d2530", dark=False):
     """the path of the core up to the shown day (Fahad, 29 Nov 2026: the line grows day by day with its dates, like
     Dr. Khalid's "Atmospheric River Tracking" map): a dark line with a dot and an English date at every day it has
     passed, and a ringed dot where the core is on the shown day"""
@@ -222,6 +222,10 @@ def draw_track(ax, cores, days, k, fam, F, colour_="#1d2530"):
     if not pts:
         return
     halo = [pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, 0.85))]
+    ink = "#1d2530"
+    if dark:   # the dark river map (4 Dec 2026): a light line with a dark halo
+        colour_, ink = "#f4f6f8", "#f4f6f8"
+        halo = [pe.withStroke(linewidth=2.6, foreground=(0.07, 0.09, 0.11, 0.85))]
     seg = []
     for i, c in pts:
         if seg and (i - seg[-1][0] > 1 or (len(c) > 3 and c[3])):
@@ -235,19 +239,19 @@ def draw_track(ax, cores, days, k, fam, F, colour_="#1d2530"):
                 solid_capstyle="round", solid_joinstyle="round")
     now = cores[k] if 0 <= k < len(cores) else None
     placed = [now[:2]] if now is not None else []
-    lab = dict(fontsize=6.4, color="#1d2530", family=fam, path_effects=halo, zorder=8)
+    lab = dict(fontsize=7.4 if dark else 6.4, color=ink, family=fam, path_effects=halo, zorder=8)
     for i, c in reversed(pts):                    # the newest dates first, so they win the room
         if i == k:
             continue
-        ax.plot(c[1], c[0], "o", ms=3.0, color=colour_, mec="white", mew=0.6, zorder=8)
+        ax.plot(c[1], c[0], "o", ms=3.0, color=colour_, mec="#111" if dark else "white", mew=0.6, zorder=8)
         if all(abs(c[0] - p[0]) > 1.4 or abs(c[1] - p[1]) > 4.0 for p in placed):   # no piled-up dates
             placed.append(c[:2])
             ax.text(c[1] + 0.6, c[0], F.en_day(days[i]), ha="left", va="center", **lab)
     if now is not None:
         ax.plot(now[1], now[0], "o", ms=9, color="none", mec=colour_, mew=1.3, zorder=9)
         ax.plot(now[1], now[0], "o", ms=4.2, color="#e8423f", mec="white", mew=0.7, zorder=9)
-        ax.text(now[1] + 0.8, now[0] + 0.25, F.en_day(days[k]), ha="left", va="bottom", fontsize=7.2,
-                color="#1d2530", family=fam, fontweight="bold", path_effects=halo, zorder=9)
+        ax.text(now[1] + 0.8, now[0] + 0.25, F.en_day(days[k]), ha="left", va="bottom", fontsize=8.4 if dark else 7.2,
+                color=ink, family=fam, fontweight="bold", path_effects=halo, zorder=9)
 
 
 def hijaz_panel(fig, rect, series, now, gate, fam, F):
