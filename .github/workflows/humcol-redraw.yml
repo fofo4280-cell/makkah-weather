@@ -1,0 +1,57 @@
+# Redraw the humidity column card («عمود الرطوبة فوق المدن», tabx.py) by hand for the cycle already on the page, and
+# publish only humcol.png and mjo.json tabx.humcol / humcol_info. The nightly climate run does the same every night;
+# this is for redraws in the day (ECMWF open data is closed to the cloud container, not to the runners).
+name: Humidity column redraw
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref: {description: 'code branch', default: 'saudi-wrf'}
+      target: {description: 'data branch (climate-data is the page; another branch for a preview)', default: 'climate-data'}
+
+permissions:
+  contents: write
+
+concurrency: {group: humcol-redraw, cancel-in-progress: false}
+
+jobs:
+  redraw:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: code
+      - run: pip install -q numpy scipy pillow pygrib matplotlib cartopy arabic-reshaper python-bidi
+      - name: Draw
+        run: |
+          git clone -q --depth 1 --branch "${{ inputs.target || 'climate-data' }}" "https://github.com/${GITHUB_REPOSITORY}" out
+          cd code/server/climate
+          python3 - <<'PY'
+          import json, os, sys
+          from datetime import date, datetime
+          sys.path.insert(0, ".")
+          import ecmwf, tabx
+          out = os.path.abspath("../../../out")
+          m = json.load(open(f"{out}/mjo.json"))
+          cyc = m.get("cycle") or ""
+          ec = m.get("ec_cycle") or cyc
+          if ec != cyc:
+              ecmwf.ALIAS[cyc] = (ec, int((datetime.strptime(cyc, "%Y%m%d%H") - datetime.strptime(ec, "%Y%m%d%H")).total_seconds() // 3600))
+          day0 = date.fromisoformat(m["tabx"]["humcol_info"]["t"][0][:10])
+          print("cycle", cyc, "ECMWF", ec, "day", day0, flush=True)
+          C = tabx.ec_points(cyc, day0)
+          info = tabx.draw_humcol(C, f"{out}/fig/humcol.png")
+          m = json.load(open(f"{out}/mjo.json"))
+          m["tabx"]["humcol"] = datetime.utcnow().strftime("%Y%m%d%H%M")
+          m["tabx"]["humcol_info"] = info
+          json.dump(m, open(f"{out}/mjo.json", "w"), ensure_ascii=False, separators=(",", ":"))
+          print("cities", len(info["c"]), sorted({c["g"] for c in info["c"]}), flush=True)
+          PY
+      - name: Publish
+        run: |
+          cd out
+          git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" add -A fig/humcol.png mjo.json
+          git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" commit -q -m "humidity column redraw $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do git push -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:${{ inputs.target || 'climate-data' }} && break; sleep 20; git pull -q --rebase origin ${{ inputs.target || 'climate-data' }}; done
