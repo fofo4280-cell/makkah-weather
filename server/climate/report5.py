@@ -273,16 +273,18 @@ def s_wave(C):
     B = []
     d0 = C["day0"]
     t = ("الموعد: " + ("بدأت " if w["start"] < d0 else "تبدأ ") + R3.rel_day(max(w["start"], d0), d0)
-         + (f" وتنتهي {ar_date(w['end'])}" if w["end"] != max(w["start"], d0) else " وتنتهي في يومها"))
+         + f" وتنتهي {ar_date(w['end'])}" if w["end"] != max(w["start"], d0) else
+         "الموعد: موجة يوم واحد، " + R3.rel_day(max(w["start"], d0), d0))
     try:
         import timing
         b_ = timing.busiest(C["st"].get("timing"), w["start"], w["end"])
     except Exception as e:  # noqa: BLE001
         print("report5: busiest hour failed:", repr(e), flush=True)
         b_ = None
-    t += ("، وذروتها في يومها الأخير" if w["peak"] == w["end"] and w["end"] != w["start"] else f"، وذروتها {ar_date(w['peak'])}")
+    one = w["start"] == w["end"] or max(w["start"], d0) == w["end"]
+    t += ("، وذروتها في يومها الأخير" if w["peak"] == w["end"] and not one else "" if one else f"، وذروتها {ar_date(w['peak'])}")
     if b_ and b_[0] == w["peak"].isoformat():
-        t += f" نحو {timing.HOUR_W[b_[1]]}"
+        t += f"، وذروتها نحو {timing.HOUR_W[b_[1]]}" if one else f" نحو {timing.HOUR_W[b_[1]]}"
     elif b_:
         t += f"، وأوسع ساعاتها {timing.HOUR_W[b_[1]]} {ar_date(date.fromisoformat(b_[0]))}"
     B.append({"p": t + "."})

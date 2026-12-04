@@ -1012,7 +1012,7 @@ def scenarios(C):
         fav.append("مكونات الخلايا البحرية مرجحة")
     fav.append(f"انتشار مقدّر {cv}")
     rows.append(["الأساسي (الأرجح)", mech, areas + ("، ومكة والجموم على أطرافه" if west else ""),
-                 f"{span}، أوسعها {pk}", jl(fav)])
+                 (span if span == pk else f"{span}، أوسعها {pk}"), jl(fav)])
     # stronger
     cond = []
     if nb:

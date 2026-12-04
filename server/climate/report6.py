@@ -44,6 +44,17 @@ CONF_OF_PROB = {"متوقعة": "عالية", "مرجحة": "متوسطة", "م�
 L3 = ("منخفضة", "متوسطة", "عالية")
 
 
+def count_ar(n, one, few, many, two):
+    """Arabic counted noun: يوم واحد، يومان، ٣ أيام، ١١ يومًا (4 Dec 2026: «٦ يومًا»)"""
+    if n == 1:
+        return f"{one} واحد" if one != "حالة" else "حالة واحدة"
+    if n == 2:
+        return two
+    if 3 <= n % 100 <= 10:
+        return f"{ar(n)} {few}"
+    return f"{ar(n)} {many}"
+
+
 def _clean(t):
     """drop the cross references of the internal analysis («(القسم ٧)», «وتفصيله في القسم ٧»)"""
     t = re.sub(r"\s*\((?:[^()]*?)القسم [٠-٩]+(?:[^()]*?)\)", "", t)
@@ -155,8 +166,9 @@ def today_table(C):
             continue
         nm = z["name"].split(" (")[0]
         reg = R5.ZONE_REG.get(z["zone"], "")
-        if nm in have or (z["zone"].startswith("sea_") and "البحر الأحمر" in have):
-            continue
+        parts = [p_.strip() for p_ in re.split(r"، | و(?=\S)", nm) if p_.strip()]
+        if nm in have or all(p_ in have for p_ in parts) or (z["zone"].startswith("sea_") and "البحر الأحمر" in have):
+            continue   # 4 Dec 2026: «الباحة وعسير» was added again under عسير although both had their own rows
         import timing
         hs = z["hours"] or [z["peak"]]
         wh = "، ثم ".join(timing.ep_word(e) for e in timing.episodes(sorted(set(hs))))
@@ -573,7 +585,7 @@ def indicators(C):
                     + (f"، وغرب المملكة {ar(w_)}٪" if w_ and k != "west" else ""),
                     f"بعد ثلاثة أيام {ar(p3[k]['pct'])}٪ فوق {R2.BOX_NAME[k]}" if p3 and k in p3 else "—",
                     "مخزون الرطوبة في العمود، لا النقل النشط", "يرفع كفاءة الهطول حيث يوجد رفع فقط",
-                    "ارتفاعه في الشمال ليس دليلًا على تغذية البحر الأحمر والحجاز"])
+                    "وارتفاع الرطوبة في الشمال لا يدل على تغذية من البحر الأحمر والحجاز"])
     # النهر الجوي
     rv = st.get("river") or {}
     rr = next((x for x in rv.get("rows") or [] if x["d"] == d0.isoformat()), None)
@@ -791,7 +803,7 @@ def s_verif(C, out_dir):
             ["نسبة الإنذار الكاذب", f"{ar(int(round(100 * far)))}٪", "من توقعاتنا التي لم تمطر"],
             ["مؤشر النجاح الحرج", f"{ar(int(round(100 * csi)))}٪", "الإصابات من مجموع الإصابات والأخطاء"],
             ["الانحياز", R2.n1(bias), "فوق ١ يعني توقعًا زائدًا، ودونه توقعًا ناقصًا"]]}})
-        B.append({"note": f"الفترة: {ar(days)} يومًا، {ar(n)} حالة. مقياس المهارة الجزئية لا يُحسب بعد لأنه يحتاج حقل رصد "
+        B.append({"note": f"الفترة: {count_ar(days, 'يوم', 'أيام', 'يومًا', 'يومان')}، {count_ar(n, 'حالة', 'حالات', 'حالة', 'حالتان')}. مقياس المهارة الجزئية لا يُحسب بعد لأنه يحتاج حقل رصد "
                           "شبكيًا يقارن بحقل التوقع، وسيُضاف حين يُحفظ حقل الرصد اليومي."})
     else:
         B.append({"note": "مقياس المهارة الجزئية لا يُحسب بعد: يحتاج حقل رصد شبكيًا مع عينة كافية."})
@@ -808,8 +820,9 @@ def s_verif(C, out_dir):
                 parts.append(f"{nm}: اتفاق على {ar(len(x['both']))}، وانفردت قراءتنا بـ{ar(len(x['ours_only']))}، "
                              f"وانفرد النموذج بـ{ar(len(x['model_only']))}")
             elif x:  # second model in other words, so equal counts never repeat a 6-word run (3 Dec 2026 block)
-                parts.append(f"{nm}: {ar(len(x['both']))} مشتركة، و{ar(len(x['ours_only']))} لقراءتنا وحدها، "
-                             f"و{ar(len(x['model_only']))} له وحده")
+                z_ = lambda n, w: f"و{ar(n)} {w}" if n else f"ولا شيء {w}"  # noqa: E731
+                parts.append(f"{nm}: {ar(len(x['both']))} مشتركة، {z_(len(x['ours_only']), 'لقراءتنا وحدها')}، "
+                             f"{z_(len(x['model_only']), 'له وحده')}")
         if parts:
             B.append({"p": "سجل الاستقلالية: بعد تثبيت توقع اليوم من المكونات قورنت مناطقه الثلاثون بمطر النموذجين، ولم "
                            "يُعدَّل التوقع بها؛ " + "؛ و".join(parts) + ". ويُحفظ السجل لتقييم استقلالية التحليل بعد الرصد."})

@@ -47,6 +47,18 @@ HEAD = ("خلاصة اليوم", "أقرب موجة خصب قادمة", "الت�
 D = tuple(ar(k) for k in range(1, 9))
 MAX_WORDS = 3400        # the old (layout 6) report ran 2 600-3 500 words; 07:43 asked 30-40 % less, 09:05 added the
                         # physical verdict, the region distribution and the areal verification: no padding, a hard cap
+_SIDE = {"شمال": "شمالها", "جنوب": "جنوبها", "شرق": "شرقها", "غرب": "غربها", "وسط": "وسطها"}
+
+
+def regions_text(names):
+    """«شمال المملكة وشرقها ووسطها» instead of repeating «المملكة» after every side (4 Dec 2026 language review)"""
+    names = list(names)
+    sides = [n.removesuffix(" المملكة") for n in names]
+    if len(names) > 1 and all(n.endswith(" المملكة") and s in _SIDE for n, s in zip(names, sides)):
+        return names[0] + "".join(f" و{_SIDE[s]}" for s in sides[1:])
+    return jl(names)
+
+
 SEC8_WORDS = 700        # section 8 (cold / heat waves) came after the cap and has its own: 4 Dec 2026 the server
                         # report with the storm environment ran 33 words over and the night's report was blocked
 
@@ -149,7 +161,7 @@ def _limits(C):
     out = []
     cand = [z for z in e0 if z["best"]["I"] >= 0.5 and z["best"]["K"] < 0.8]
     if cand:
-        out.append(f"غياب الرفع عن طاقة {jl([z['name'] for z in cand][:3])}")
+        out.append(f"غياب رفع يطلق عدم الاستقرار فوق {jl([z['name'] for z in cand][:3])}")
     called = [z for z in e0 if z["call"]]
     if called:
         avg = {k: sum(z["comp"][k] for z in called) / len(called) for k in ("D", "M", "I", "T", "O")}
@@ -262,11 +274,12 @@ def summary(C, rows):
         if th.get("kind") and th.get("a"):
             lv = ("مؤشرات أولية", "مؤشرات أولية", "احتمال متزايد", "إنذار مبكر", "تأكيد الحالة")[min(th["level"], 4)]
             pk = th.get("peak")
-            items.append(f"{ar_date(th['a'])}" + (f" إلى {ar_date(th['end'])}" if th.get("end") else "") + f": {th['type']}"
-                         + f" على {jl(th['regions'][:4])}" + (f"، ذروته {'فجر' if th['kind'] == 'cold' else ''} {ar_date(pk)}"
+            kind_ = th["type"].replace(" دون موجة", " لا يرقى إلى موجة")
+            items.append(f"{ar_date(th['a'])}" + (f" إلى {ar_date(th['end'])}" if th.get("end") else "") + f": {kind_}"
+                         + f" يشمل {regions_text(th['regions'][:4])}" + (f"، وذروته {'فجر' if th['kind'] == 'cold' else ''} {ar_date(pk)}"
                                                                 .replace("  ", " ") if pk else "")
-                         + f"، ومستواه {lv}" + ("، ويدعمه متوسط المجموعة" if (th.get("ens") or {}).get("ok") else "")
-                         + "، وتفاصيله في القسم الثامن.")
+                         + f"؛ مستواه «{lv}»" + ("، ويسنده متوسط المجموعة" if (th.get("ens") or {}).get("ok") else "")
+                         + "، وتفصيله في القسم الثامن.")
     except Exception as e:  # noqa: BLE001
         print("report7: thermal line not written:", repr(e), flush=True)
     tca = (C["st"].get("tc") or {}).get("alert")
@@ -490,9 +503,8 @@ def moisture_src(C, keys, days, why=True):
             parts.append("وفوق البحر الأحمر: " + jl([x for x in fl[:3]]))
     rest = [TR.NAME.get(k, k) for k in keys if k not in WEST | SW]
     if rest:
-        parts.append(f"أما مسار وصول الرطوبة إلى {jl(rest[:3])} ف{NO_DATA}" + (
-            ": يلزم نقل رطوبي على بوابات الخليج والربع الخالي والشمال، ولا يُحفظ منها شيء في بيانات الليلة" if why
-            else " (بواباته لا تُحفظ)"))
+        parts.append(f"أما مسار وصول الرطوبة إلى {jl(rest[:3])} ف{NO_DATA}، إذ لا تُقرأ الليلة بوابات الخليج والربع "
+                     "الخالي والشمال" if why else f"أما مسار وصول الرطوبة إلى {jl(rest[:3])} ف{NO_DATA}")
     if not parts:
         return NO_DATA + ": لا تُحفظ بوابات النقل الرطوبي لهذه الأيام"
     return "؛ ".join(parts)
@@ -822,6 +834,12 @@ def s_factors(C):
                                   f"{NO_DATA}، إذ لا يُحفظان في بيانات الليلة."})
     if not B:
         B.append({"p": "تعذّرت قراءة العوامل الليلة."})
+    k = 0   # letters in the order they appear: two «د.» items stood side by side (4 Dec 2026 language review)
+    for b in B:
+        m = re.match(r"^(أ|ب|ج|د|هـ|و|ز|ح|ط)\. ", b.get("p") or "")
+        if m:
+            b["p"] = "أبجد"[k] + b["p"][len(m.group(1)):] if k < 4 else ("هـ", "و", "ز", "ح", "ط")[k - 4] + b["p"][len(m.group(1)):]
+            k += 1
     return sec(HEAD[3], "factors", B)
 
 
@@ -882,7 +900,7 @@ def region_rows(C, reads):
         n = len({dd for dd, zz in hit})
         tm = (f"أقواها {ar_date(d, False)}، " + "، ثم ".join(timing.ep_word(e) for e in timing.episodes(sorted(set(hs))))
               + (f"؛ ونشطة {ar(n)} أيام" if n >= 3 else "؛ ونشطة يومين" if n == 2 else ""))
-        rows.append([name, FEM[z["call"]], _rtype(z), tm, z.get("mech") or "—", f"يدعمها {E.CNAME[hi]}، و{lim}"])
+        rows.append([name, FEM[z["call"]], _rtype(z), tm, z.get("mech") or "—", f"تدعمها {E.CNAME[hi]}، و{lim}"])
     return rows
 
 
