@@ -23,7 +23,10 @@ def main():
         sys.exit("only the midnight report exists now")
     p = os.path.join(out, "mjo.json")
     st = json.load(open(p))
-    rep = st.get("report") or {}
+    import copy
+    prev = copy.deepcopy(st.get("report"))   # kept untouched: a blocked rewrite restores THIS, not the half-rewritten
+    # report (4 Dec 2026: rep is the same object and was restored in the old five-section shape)
+    rep = copy.deepcopy(st.get("report") or {})
     secs = rep.get("sections") or []
     ours = ([os.environ.get("SA_DATA"), os.environ.get("WEST_DATA"), os.environ.get("KM1_DATA")]
             + os.environ.get("REGION_DATA", "").split())
@@ -97,7 +100,6 @@ def main():
         report4.OUT_DIR = out
     except Exception as e:  # noqa: BLE001
         print("report4 import failed:", repr(e), flush=True)
-    prev = st.get("report")
     rep = report2.build(rep, st)
     try:   # the self-check before publishing (reportcheck.py, 27 Nov 2026)
         import reportcheck
