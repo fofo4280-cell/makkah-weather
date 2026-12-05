@@ -1,0 +1,42 @@
+# Past runs of the western highlands 3 km grid for the severe-storm test (Fahad, 5 Dec 2026: build «احتمال العاصفة
+# الشديدة» on our 3 km run, tested first against satellite rain). One cycle per dispatch, published to its own data
+# branch (model-data-hind-<cycle>) so parallel cases never overwrite each other; nothing on the site reads them.
+name: Severe storm hindcast
+
+on:
+  workflow_dispatch:
+    inputs:
+      cycle:
+        description: 'GFS cycle YYYYMMDDHH (12 UTC of the day before the Makkah day tested)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: svr-hind-${{ inputs.cycle }}
+  cancel-in-progress: false
+
+jobs:
+  west:
+    uses: ./.github/workflows/wrf-job.yml
+    with:
+      name: west
+      domains: domains_west.json
+      branch: model-data-hind-${{ inputs.cycle }}
+      code_ref: saudi-wrf
+      publish: true
+      stop_h: '15'
+      cycle: ${{ inputs.cycle }}
+
+  west2:
+    needs: west
+    if: always() && needs.west.outputs.handoff == 'yes'
+    uses: ./.github/workflows/wrf-job.yml
+    with:
+      name: west
+      domains: domains_west.json
+      branch: model-data-hind-${{ inputs.cycle }}
+      code_ref: saudi-wrf
+      publish: true
+      resume: true
