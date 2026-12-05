@@ -1,0 +1,4 @@
+[2026-12-05T16:53:00Z] === step netcdf: start
+[2026-12-05T16:53:01Z] === step netcdf: done
+[2026-12-05T16:53:01Z] === step python: start
+[2026-12-05T16:53:16Z] === step python: done
