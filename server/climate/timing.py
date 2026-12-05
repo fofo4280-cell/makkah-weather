@@ -29,6 +29,10 @@ CV_LIFT = 3.0
 # the collision of Jeddah forms over the sea in front of the city (the southerly and northerly coastal winds), so the
 # zone's collision is read from the coast's offshore strip as well
 CV_BOX = {"jeddah_makkah": (21.2, 21.9, 38.7, 40.1)}
+# display-only points read with the zones (Fahad, 5 Dec 2026: «لم تضف الجموم لخريطة عمود الرطوبة والحمل الحراري»):
+# the same values in the same frames, kept apart in day["x"] so the report, the engine's wave and the self-check still
+# read only troughreach.ZONES; the convection clock (tabx.draw_clock) shows them beside their region
+EXTRA = [("jumum", "الجموم", 21.45, 21.8, 39.45, 39.95)]
 DIRS = ["الشمال", "الشمال الشرقي", "الشرق", "الجنوب الشرقي", "الجنوب", "الجنوب الغربي", "الغرب", "الشمال الغربي"]
 
 
@@ -55,7 +59,7 @@ def _vals(g):
         import collide
         cv = collide.convergence(g["u10"], g["v10"], la, TR.RES)
     out = {}
-    for key, _n, a, b, c, d in TR.ZONES:
+    for key, _n, a, b, c, d in TR.ZONES + EXTRA:
         ix = np.ix_((la >= a) & (la <= b), (lo >= c) & (lo <= d))
         v = {"rh": round(float(g["rh700"][ix].mean())), "pw": round(float(g["pw"][ix].mean()), 1),
              "cape": round(float(np.quantile(g["cape"][ix], 0.9))), "w": round(float(w[ix].min()), 2),
@@ -101,7 +105,8 @@ def fetch(cycle, day0, ndays, get_fields, procs=3):
     days = []
     for d in sorted(res):
         z = {key: [dict(res[d][h][key], h=h) for h in HOURS if h in res[d]] for key in TR.NAME}
-        days.append({"d": d, "z": z})
+        x = {key: [dict(res[d][h][key], h=h) for h in HOURS if h in res[d] and key in res[d][h]] for key, *_ in EXTRA}
+        days.append({"d": d, "z": z, "x": x})
     return {"hours": list(HOURS), "days": days, "cycle": cycle}
 
 
