@@ -461,7 +461,9 @@ a { color: var(--sea); }
 .osc-chip { display: inline-block; font-weight: 600; font-size: 14px; padding: 7px 12px; border-radius: 10px; margin: 2px 0 10px; }
 .osc-chip.on { background: rgba(74, 134, 245, .16); color: #9cbcf9; }
 .osc-chip.off { background: rgba(255, 255, 255, .06); color: #c9c9c9; }
-#mjoPhase svg, #tbSvg svg { display: block; width: 100%; }
+#mjoPhase svg, #firMjo svg, #firOlr svg { display: block; width: 100%; }
+.fir-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fir-t { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .osc-key { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
 .osc-key i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-inline-end: 6px; }
 .osc-key i.dash { background: repeating-linear-gradient(90deg, #e3ad55 0 5px, transparent 5px 9px); }
