@@ -163,7 +163,7 @@ def maps_cycle():
 # it reads stay as the night run wrote them (Fahad: the report once a day at midnight)
 MAP_KEYS = ("rmm_now", "rmm_obs", "rmm_fc", "fit", "rmm_today", "waves", "rmm_jma", "tb", "tc", "olr", "lowwarm", "pw", "pw_ec",
             "pw_model", "pw_reg", "days", "legends", "bounds", "geo", "figs", "marks", "tw", "twf", "ksa", "taifc",
-            "rsflow", "river", "belt_stack", "mjof", "fig_count")
+            "rsflow", "river", "belt_stack", "mjof", "fig_count", "jet")
 
 
 # ------------------------------------------------------------------ helpers
@@ -867,6 +867,17 @@ def main():
         except Exception as e:  # noqa: BLE001
             print("red sea hourly failed:", repr(e), flush=True)
 
+    # 8a4c. the upper jet and where it lifts the air, every 3 hours, GFS 0.25 (jetmap.py; Fahad, 5 Dec 2026: «الرفع أمام
+    #       اللون الأخضر مباشرة»): jet speed 250 hPa, divergence 200-300 hPa, 500 hPa heights; fig/jet_KK_HH.webp
+    jet_out = None
+    try:
+        import jetmap
+        jet_out = jetmap.run(gfs_fields, cycle, os.path.join(out, "fig"), log=print)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        print("jet map failed:", repr(e), flush=True)
+
     # 8a5. the atmospheric river from the Arabian Sea toward the Red Sea and the south-west, ECMWF only (river.py;
     #      Fahad, 22 Nov 2026: «اعتمد ع الأوروبي فقط توضح فيها النهر المتدفق بلون مميز يتحرك بتقدم الأيام»)
     river_out = None
@@ -1115,8 +1126,9 @@ def main():
                  **{k: ksa_legend(k) for k in ("krh7", "krh5", "kconv", "kt5", "kw7", "kw5")},
                  **(lowwarm.legends() if lw_out else {}),
                  **({"rsc": __import__("redsea").legend_inland()} if getattr(__import__("redsea"), "DARK_INLAND", False) else {}),
-                 **({"rsf": __import__("redsea").legend_rsf()} if getattr(__import__("redsea"), "DARK_RSF", False) else {})},
-        "marks": belt_marks, "tw": tw, "twf": twf, "ksa": ksa_out, "taifc": taifc_out, "taifc_gfs": taifc_gfs, "rsflow": rsflow_out, "river": river_out, "belt_stack": os.path.exists(os.path.join(out, "fig", "belt_00.png")),
+                 **({"rsf": __import__("redsea").legend_rsf()} if getattr(__import__("redsea"), "DARK_RSF", False) else {})
+                 **(__import__("jetmap").legends() if jet_out else {})},
+        "marks": belt_marks, "tw": tw, "twf": twf, "ksa": ksa_out, "taifc": taifc_out, "taifc_gfs": taifc_gfs, "rsflow": rsflow_out, "jet": jet_out, "river": river_out, "belt_stack": os.path.exists(os.path.join(out, "fig", "belt_00.png")),
     }
     try:
         cnt = {}
