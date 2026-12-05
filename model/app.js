@@ -2124,16 +2124,12 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     v.style.cssText = "display:inline-flex;align-items:center;justify-content:center";
     $("btnNext").after(v);
     v.onclick = () => mapVideo();
-    const Shot = L.Control.extend({
-      onAdd() {
-        const d = L.DomUtil.create("div", "leaflet-bar leaflet-control me-ctl");
-        d.innerHTML = `<a href="#" role="button" id="mapShotBtn" aria-label="حفظ الخريطة صورة" title="حفظ الخريطة صورة"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></a>`;
-        L.DomEvent.disableClickPropagation(d);
-        d.firstChild.addEventListener("click", (e) => { e.preventDefault(); mapShot(); });
-        return d;
-      },
-    });
-    new Shot({ position: "topleft" }).addTo(map);
+    // the picture button sits under the map options button, top right (Fahad 5 Dec 2026: «اجعلها تحتها»)
+    const sb = document.createElement("button");
+    sb.type = "button"; sb.className = "map-menu-btn"; sb.id = "mapShotBtn"; sb.title = "حفظ الخريطة صورة"; sb.setAttribute("aria-label", "حفظ الخريطة صورة");
+    sb.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>';
+    $("mapMenu").after(sb);
+    sb.onclick = () => mapShot();
     const css = document.createElement("style");
     css.textContent = `#mapVidBtn[hidden]{display:none!important}
 .satv-card select{width:100%;height:38px;border-radius:10px;border:1px solid var(--line,#333);background:var(--surface-2,#1d1d1d);color:var(--ink,#fff);font:inherit;font-size:.86rem;padding:0 8px}`;
