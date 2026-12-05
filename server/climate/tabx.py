@@ -33,7 +33,7 @@ SHORT = {"jeddah_makkah": "جدة ومكة", "taif": "الطائف", "sea_s": "�
          "qassim": "القصيم", "jouf": "الجوف", "nb": "الحدود الشمالية", "bisha": "بيشة", "najran": "نجران",
          "khaybar": "خيبر", "c_tabuk": "ساحل تبوك", "sea_n": "شمال البحر الأحمر", "duba": "ضباء", "tayma": "تيماء",
          "hafr": "حفر الباطن", "ahsa": "الأحساء", "gulf": "الخليج", "kharj": "الخرج", "majmaah": "المجمعة",
-         "dawasir": "وادي الدواسر", "sharurah": "شرورة"}
+         "dawasir": "وادي الدواسر", "sharurah": "شرورة", "jumum": "الجموم"}
 PTS = {"makkah": (21.42, 39.83), "jeddah": (21.54, 39.17), "taif": (21.27, 40.42), "jazan": (16.89, 42.55),
        "abha": (18.22, 42.50), "baha": (20.01, 41.47), "qunf": (19.13, 41.08), "lith": (20.15, 40.27),
        "rabigh": (22.80, 39.03), "madinah": (24.47, 39.61), "yanbu": (24.09, 38.06), "khulais": (22.15, 39.32),
@@ -51,10 +51,12 @@ PTS = {"makkah": (21.42, 39.83), "jeddah": (21.54, 39.17), "taif": (21.27, 40.42
        "duba": (27.35, 35.69), "unaizah": (26.09, 43.99), "qurayyat": (31.33, 37.34), "rafha": (29.63, 43.50),
        # Makkah region's high edges and valleys beside its cities (Fahad, 4 Dec 2026)
        "hada": (21.36, 40.29), "shafa": (21.07, 40.35), "sail": (21.63, 40.42), "rahat": (22.03, 40.06),
-       "kamil": (22.23, 39.94)}
+       "kamil": (22.23, 39.94),
+       # Wadi Fatimah between Makkah and Jeddah (Fahad, 5 Dec 2026: «لم تضف الجموم لخريطة عمود الرطوبة»)
+       "jumum": (21.62, 39.70)}
 # the humidity column's two-level picker (Fahad, 4 Dec 2026: «قسمها الى مناطق ... المناطق الى مدن»): the Kingdom's
 # administrative regions first, then the towns inside each, highlands and coasts together in their own region
-HUM_REG = [("مكة المكرمة", [("makkah", "مكة"), ("jeddah", "جدة"), ("taif", "الطائف"), ("rabigh", "رابغ"),
+HUM_REG = [("مكة المكرمة", [("makkah", "مكة"), ("jeddah", "جدة"), ("jumum", "الجموم"), ("taif", "الطائف"), ("rabigh", "رابغ"),
                             ("khulais", "خليص"), ("lith", "الليث"), ("qunf", "القنفذة"), ("hada", "الهدا"),
                             ("shafa", "الشفا"), ("sail", "السيل"), ("rahat", "رهاط"), ("kamil", "الكامل")]),
            ("المدينة المنورة", [("madinah", "المدينة"), ("yanbu", "ينبع"), ("ula", "العلا")]),
@@ -314,10 +316,22 @@ def draw_rivtt(C, path):
 
 
 # ------------------------------------------------------------------ from the engine and the big picture
-CLOCK_GROUPS = [("الغرب", ["jeddah_makkah", "taif", "sea_s", "qunf", "c_madinah", "sea_m", "madinah", "asir", "jazan"]),
+CLOCK_GROUPS = [("الغرب", ["jeddah_makkah", "jumum", "taif", "sea_s", "qunf", "c_madinah", "sea_m", "madinah", "asir", "jazan"]),
                 ("الوسط", ["qassim", "majmaah", "riyadh", "kharj", "dawasir", "bisha"]),
                 ("الشمال", ["sea_n", "c_tabuk", "duba", "tabuk", "tayma", "khaybar", "hail", "jouf", "nb"]),
                 ("الشرق والجنوب", ["hafr", "eastern", "gulf", "ahsa", "najran", "sharurah"])]
+
+
+def extra_read(st, d, day0):
+    """the display-only points of timing.EXTRA (Al-Jumum) read by the engine as a zone of their own, for the clock
+    alone; [] when the night's reading has none (before 5 Dec 2026)"""
+    import engine
+    inp = engine.collect(st, d)
+    day = next((x for x in (st.get("timing") or {}).get("days") or [] if x["d"] == d.isoformat()), None)
+    if not inp or not day or not day.get("x"):
+        return []
+    inp = dict(inp, z=dict(day["x"]))
+    return [z for z in (engine.zone_day(st, k, d, day0, inp) for k in day["x"]) if z]
 
 
 def draw_clock(st, day0, path):
@@ -325,7 +339,7 @@ def draw_clock(st, day0, path):
     plt = _plt()
     from matplotlib.colors import LinearSegmentedColormap
     days = [day0 + timedelta(k) for k in range(5)]
-    rd = {d: {z["zone"]: z for z in engine.day_read(st, d, day0)} for d in days}
+    rd = {d: {z["zone"]: z for z in engine.day_read(st, d, day0) + extra_read(st, d, day0)} for d in days}
     days = [d for d in days if rd[d]]
     if not days:
         raise ValueError("no 3-hourly reading")

@@ -202,7 +202,7 @@ def zone_day(st, zk, d, day0, inp=None):
     inten = "غزير محليًا" if heavy else "متوسط" if best["I"] >= 0.25 else "خفيف"
     conf = ("عالية" if len(co) >= 4 and lead <= 2 else "متوسطة" if len(co) >= 2 else "منخفضة")
     hs = sorted(f["h"] for f in co)
-    return {"zone": zk, "name": TR.NAME[zk], "d": d.isoformat(), "S": round(S, 2), "call": call, "inten": inten,
+    return {"zone": zk, "name": TR.NAME.get(zk, zk), "d": d.isoformat(), "S": round(S, 2), "call": call, "inten": inten,
             "conf": conf, "mech": mech, "sup": sup, "O": round(O, 2),
             "comp": {k: round(base[k], 2) for k in ("D", "M", "I", "T", "K")} | {"O": round(O, 2)},
             "best": {k: best[k] for k in ("h", "D", "M", "I", "T", "K", "src", "w", "rh", "cape", "pw", "cv")},
