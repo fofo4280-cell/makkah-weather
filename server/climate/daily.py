@@ -163,7 +163,7 @@ def maps_cycle():
 # it reads stay as the night run wrote them (Fahad: the report once a day at midnight)
 MAP_KEYS = ("rmm_now", "rmm_obs", "rmm_fc", "fit", "rmm_today", "waves", "rmm_jma", "tb", "tc", "olr", "lowwarm", "pw", "pw_ec",
             "pw_model", "pw_reg", "days", "legends", "bounds", "geo", "figs", "marks", "tw", "twf", "ksa", "taifc",
-            "rsflow", "river", "belt_stack", "mjof", "fig_count", "jet")
+            "rsflow", "river", "belt_stack", "mjof", "fig_count", "jet", "fir")
 
 
 # ------------------------------------------------------------------ helpers
@@ -526,7 +526,8 @@ def main():
 
     # 7b. the MJO component of the 800 hPa height and of the rain (Wheeler-Kiladis filter, as in Dr Khalid's maps)
     mjof = None
-    mjoz_by_d = {}   # the MJO component of each day, for the stacked belt chart
+    mjoz_by_d = {}
+    fir_out = None   # the MJO component of each day, for the stacked belt chart
     try:
         mh = mjofilt.history(state, t0, mjofilt.HIST_DAYS, gfs_fields)
         ds = sorted(fc)
@@ -539,6 +540,14 @@ def main():
             fcl.append((dt.date(), mjofilt.band(fc[dt]["z800"]), rain))
         full, zf, rf, mjof = mjofilt.run(mh, fcl, t0.date())
         mjof["episodes"] = mjofilt.episodes(mjof, t0.date().isoformat())
+        # the MJO beat in four sectors, Dr. Khalid's new FIR method (firbeat.py; Fahad, 5 Dec 2026: «طبق المنهج الجديد»)
+        try:
+            import firbeat
+            fir_out = firbeat.run(mh, state, t0, gfs_fields)
+        except Exception as e:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+            print("fir beat failed:", repr(e), flush=True)
         idx = [full.index(dt.date()) for dt in ds]
         trop = (mjofilt.LAT >= -35) & (mjofilt.LAT <= 35)
         zmax = float(np.percentile(np.abs(zf[idx][:, trop]), 99.5))
@@ -1117,7 +1126,7 @@ def main():
         # the official index lags by two days; today's value is the calibrated GFS estimate
         "rmm_today": next((x for x in fc_rmm if x["d"] == t0.strftime("%Y-%m-%d")), None),
         "waves": wave_rows, "conv": conv_rows, "collide": collide_out, "plains": plains_out, "strat": strat_out, "pattern": pattern_out, "ar": ar_data,
-        "wet_season": wet_season, "enso": enso, "rmm_jma": rmm_jma, "tb": tb_out, "tc": tc_box.get("tc"), "olr": olr_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
+        "wet_season": wet_season, "enso": enso, "rmm_jma": rmm_jma, "tb": tb_out, "fir": fir_out, "tc": tc_box.get("tc"), "olr": olr_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
         "days": [dt.strftime("%Y-%m-%d") for dt in days],
         "legends": {"pw": legend(PWA, "الماء القابل للهطول نسبة إلى المعدل", "٪", -100, 300)},
         "bounds": {"pw": [[6, 25], [39, 65]]},
