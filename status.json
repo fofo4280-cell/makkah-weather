@@ -1,0 +1,81 @@
+{
+ "phase": "idle",
+ "steps": [
+  {
+   "id": "gfs",
+   "label": "تنزيل بيانات المركز الأوروبي",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-05T13:19:03Z",
+   "ended": "2026-12-05T13:23:20Z"
+  },
+  {
+   "id": "wps",
+   "label": "المعالجة المسبقة",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-05T13:23:20Z",
+   "ended": "2026-12-05T13:23:37Z"
+  },
+  {
+   "id": "real",
+   "label": "التهيئة",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-05T13:23:37Z",
+   "ended": "2026-12-05T13:23:52Z"
+  },
+  {
+   "id": "wrf",
+   "label": "تشغيل النموذج",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-05T13:23:56Z",
+   "note": "الساعة 33 من 33",
+   "ended": "2026-12-05T16:07:22Z"
+  },
+  {
+   "id": "post",
+   "label": "الخرائط والنشر",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-05T16:07:22Z",
+   "ended": "2026-12-05T16:07:23Z"
+  }
+ ],
+ "history": [
+  {
+   "cycle": "2026120512",
+   "ok": 1,
+   "minutes": 168,
+   "cores": 4,
+   "finished": "2026-12-05T16:07Z"
+  },
+  {
+   "cycle": "2026120412",
+   "ok": 1,
+   "minutes": 201,
+   "cores": 4,
+   "finished": "2026-12-04T16:41Z"
+  },
+  {
+   "cycle": "2026120312",
+   "ok": 1,
+   "minutes": 171,
+   "cores": 4,
+   "finished": "2026-12-03T16:08Z"
+  },
+  {
+   "cycle": "2026120212",
+   "ok": 1,
+   "minutes": 205,
+   "cores": 4,
+   "finished": "2026-12-02T15:54Z"
+  }
+ ],
+ "cycle": "2026120512",
+ "message": "اكتملت آخر دورة في 168 دقيقة",
+ "started": "2026-12-05T13:18:59Z",
+ "updated": "2026-12-05T16:07:23Z",
+ "finished": "2026-12-05T16:07:23Z"
+}
