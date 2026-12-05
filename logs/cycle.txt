@@ -1,0 +1,7 @@
+[2026-12-05T11:39:02Z] cycle 2026092112 on 4 cores
+[2026-12-05T11:39:04Z] === step wrf: start
+[2026-12-05T11:39:05Z] going on from the restart files of hour 15
+[2026-12-05T14:37:51Z] === step wrf: done
+[2026-12-05T14:37:51Z] === step post: start
+[2026-12-05T14:37:52Z] === step post: done
+[2026-12-05T14:37:52Z] cycle 2026092112 finished in 178 min
