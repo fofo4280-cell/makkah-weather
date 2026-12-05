@@ -951,7 +951,7 @@
     if (vec.url === url) return;
     vec.url = url;
     const all = await Promise.all(urls.map((u) => getJSON(u).then((j) => (vc.labels ? j.l : j.v) || []).catch(() => [])));
-    if (vec.url === url && vec.layer) vec.layer.setData(all.flat());
+    if (vec.url === url && vec.layer) { vec.layer.setData(all.flat()); vec.done = url; }
   }
 
   const svrURL = (x) => `${CL}fig/${x.file}?c=${SVR().j.cycle}`;
@@ -1832,6 +1832,315 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const mb = blob.size / 1048576;
     msg(`جاهز: ${num(n - skipped)} صورة، الحجم ${num(mb, mb < 10 ? 1 : 0)} ميغابايت. يظهر اسمك وشعارك في أعلى الفيديو.`);
   }
+
+  // ------------------------------------------------------------------ the model map as a picture or a video
+  // (Fahad 5 Dec 2026: «أحتاج احفظها بدون ما اصور الشاشة وتكون بعلامة مائية وشعاري ويذكر اليوم والتاريخ» and «علامة فيديو
+  // بحيث لو بغيت اشغل من الخريطة المطر كل ساعة اختار من كذا الى كذا»). The map is drawn again on one canvas as it is on
+  // screen: the basemap tiles, the model picture of the frame (fetched itself, so a fade between frames never shows), the
+  // borders, arrows, bolts and names, a soft diagonal watermark, the colour key under it, and the strip with his name and
+  // logo and the day and date on top (English, like the videos and map pictures: Fahad 29 Nov 2026).
+  const MX = { busy: false };
+  const MX_EN = { refl: "Composite radar reflectivity", rain1h: "Hourly rain", rh700: "Relative humidity at 700 hPa",
+    cape: "Instability energy (CAPE)", ivt: "Atmospheric rivers (water vapour transport)", refl_day: "Daily max reflectivity",
+    rain24: "Accumulated rain (12 to 12)", tsprob: "Thunderstorm probability (12 to 12)", svr: "Severe storm probability",
+    wind: "Wind", wup: "Updraft", radar: "Rain radar", sat: "Satellite", lightning: "Lightning" };
+  const MX_UNIT = { "٪": "%", "ملم": "mm", "ديسيبل": "dBZ", "جول/كغ": "J/kg", "كغ/م/ث": "kg/m/s", "م/ث": "m/s", "كم/س": "km/h", "°م": "°C" };
+  const fmtDayEN = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const fmtHourEN = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "numeric", hour12: true });
+  const fmtShortEN = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", hour12: true });
+  const mxModel = () => (MODEL === "ec" ? "ECMWF" : "GFS");
+  function mxTitle() {
+    if (LX.on) return MX_EN[S.prod] || "Live map";
+    if (S.prod === "svr") return `${MX_EN.svr} · ${mxModel()} 0.25°`;
+    const p = S.man && S.man.products[S.prod];
+    return `${MX_EN[S.prod] || (p && p.label) || "Model map"} · high-resolution model (${mxModel()})`;
+  }
+  function mxWhen(i) {   // the day and date (and hour) of frame i, in English
+    const f = S.frames[i];
+    if (!f) return "";
+    if (LX.on) return f.t ? `${fmtDayEN.format(new Date(+f.t))}, ${fmtEN.format(new Date(+f.t)).split(", ").pop()} Makkah time` : "";
+    if (S.prod === "svr") { const x = SVR().j && SVR().j.days[f.svr]; return x ? fmtDayEN.format(new Date(x.d + "T09:00:00Z")) : ""; }
+    const t0 = Date.parse(S.man.init);
+    if (f.single) return `From ${fmtShortEN.format(new Date(t0 + f.from * 3600e3))} to ${fmtShortEN.format(new Date(t0 + f.to * 3600e3))} Makkah time`;
+    if (f.date) return fmtDayEN.format(new Date(Date.UTC(+f.date.slice(0, 4), +f.date.slice(4, 6) - 1, +f.date.slice(6, 8), 9)));
+    const t = new Date(t0 + f.h * 3600e3);
+    return `${fmtDayEN.format(t)}, ${fmtHourEN.format(t)} Makkah time`;
+  }
+  // the model picture(s) of frame i, with their corners
+  async function mxPics(i) {
+    const f = S.frames[i];
+    if (!f || LX.on) return [];
+    if (S.prod === "svr") {
+      const x = SVR().j && SVR().j.days[f.svr], e = SVR().j && SVR().j.extent;
+      return x ? [{ url: svrURL(x), bounds: [[e[2], e[0]], [e[3], e[1]]] }] : [];
+    }
+    const d = S.man && S.man.domains[S.dom];
+    if (!d) return [];
+    let items = null;
+    if (d.members) items = memberItems(f).items;
+    else if (NEWPAL[S.prod] && d.points) items = [{ id: S.dom, url: frameURL(i), bounds: d.bounds }];
+    if (items) {
+      if (!items.length) return [];
+      const r = await mosaicURL(items).catch(() => null);
+      return r ? [{ url: r.url, bounds: r.bounds }] : items.filter((x) => x.url);
+    }
+    const u = frameURL(i);
+    return u ? [{ url: u, bounds: d.bounds }] : [];
+  }
+  const mxImg = (u) => (/^(blob|data):/.test(u) ? satImg(u) : satImg(u + (u.includes("?") ? "&" : "?") + "c=1"));
+  // the basemap tiles under the map (fetched again so the page may read them), each layer at its own strength
+  async function mxBase(size, mr) {
+    const cv = document.createElement("canvas"); cv.width = size.W; cv.height = size.mh;
+    const ctx = cv.getContext("2d", { willReadFrequently: true }), sc = size.s;
+    ctx.fillStyle = "#111"; ctx.fillRect(0, 0, cv.width, cv.height);
+    const layers = [...map.getPane("tilePane").querySelectorAll(".leaflet-layer")];
+    for (const lay of layers) {
+      const op = +getComputedStyle(lay).opacity;
+      if (op < 0.05 || getComputedStyle(lay).display === "none") continue;
+      const tone = lay.classList.contains("sat-dark");
+      const lc = document.createElement("canvas"); lc.width = cv.width; lc.height = cv.height;
+      const lx = lc.getContext("2d", { willReadFrequently: true }), jobs = [];
+      for (const im of lay.querySelectorAll("img.leaflet-tile-loaded")) {
+        const r = im.getBoundingClientRect();
+        if (!r.width || r.right < mr.left || r.left > mr.right || r.bottom < mr.top || r.top > mr.bottom) continue;
+        const cont = im.closest(".leaflet-tile-container");
+        if (cont && +getComputedStyle(cont).opacity < 0.05) continue;
+        jobs.push(satImg(im.src).then((b) => { if (b) lx.drawImage(b, (r.left - mr.left) * sc, (r.top - mr.top) * sc, r.width * sc + 0.5, r.height * sc + 0.5); }));
+      }
+      await Promise.all(jobs);
+      if (tone) { try { const d = lx.getImageData(0, 0, lc.width, lc.height); satvTone(d.data); lx.putImageData(d, 0, 0); } catch (e) { /* unreadable */ } }
+      ctx.globalAlpha = op; ctx.drawImage(lc, 0, 0); ctx.globalAlpha = 1;
+    }
+    return cv;
+  }
+  // canvases and drawings above the model picture: radar, borders, arrows and bolts, the towns' canvas
+  function mxPanes(mr) {
+    const out = [];
+    const vis = (e) => { for (let x = e; x && x !== map.getContainer(); x = x.parentElement) { const st = getComputedStyle(x); if (st.display === "none" || st.visibility === "hidden" || +st.opacity < 0.05) return false; } return true; };
+    const panes = LX.on && S.prod === "sat" && SAT.shown ? [SAT.shown.getContainer()] : [];
+    for (const pn of ["radar", "regions", "lightning", "labels"]) panes.push(map.getPane(pn));
+    for (const pane of panes) {
+      if (!pane) continue;
+      for (const e of pane.querySelectorAll("canvas, svg")) {
+        if (e.tagName.toLowerCase() === "svg" && e.closest("canvas")) continue;
+        if (!vis(e)) continue;
+        const r = e.getBoundingClientRect();
+        if (!r.width || !r.height || r.right < mr.left || r.left > mr.right || r.bottom < mr.top || r.top > mr.bottom) continue;
+        out.push({ e, r, op: +getComputedStyle(e).opacity || 1 });
+      }
+    }
+    return out;
+  }
+  // the Arabic names (page text, not pictures): written again with the same font, colour and soft dark halo
+  function mxNames(ctx, mr, sc, y0) {
+    const range = document.createRange();
+    for (const sp of map.getPane("labels").querySelectorAll(".map-name:not(.hid) span")) {
+      if (!sp.offsetParent) continue;
+      const tn = [...sp.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!tn) continue;
+      range.selectNodeContents(tn);
+      const tr = range.getBoundingClientRect(), sr = sp.getBoundingClientRect(), st = getComputedStyle(sp);
+      if (!tr.width || tr.right < mr.left || tr.left > mr.right || tr.bottom < mr.top || tr.top > mr.bottom) continue;
+      const X = (v) => (v - mr.left) * sc, Y = (v) => y0 + (v - mr.top) * sc;
+      ctx.save();
+      ctx.font = `${st.fontStyle} ${st.fontWeight} ${parseFloat(st.fontSize) * sc}px ${st.fontFamily}`;
+      ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(0,0,0,.85)"; ctx.shadowBlur = 3 * sc;
+      ctx.fillStyle = st.color;
+      ctx.fillText(tn.textContent.trim(), X((tr.left + tr.right) / 2), Y((tr.top + tr.bottom) / 2));
+      if (sp.parentElement.classList.contains("map-name-p")) {   // the town's dot
+        const dot = sp.parentElement.classList.contains("g") ? 3 : 4;
+        let cx = null, cy = (tr.top + tr.bottom) / 2;
+        if (sr.right - tr.right > 3) cx = sr.right - dot / 2;
+        else if (tr.left - sr.left > 3) cx = sr.left + dot / 2;
+        else if (tr.top - sr.top > 3) { cx = (tr.left + tr.right) / 2; cy = sr.top + dot / 2; }
+        if (cx != null) { ctx.shadowBlur = 2 * sc; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(X(cx), Y(cy), dot / 2 * sc, 0, Math.PI * 2); ctx.fill(); }
+      }
+      ctx.restore();
+    }
+  }
+  function mxWatermark(ctx, x0, y0, w, h, sc) {   // soft diagonal name across the map
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
+    const fam = getComputedStyle(document.body).fontFamily || "sans-serif", px = Math.round(Math.max(w, h) * 0.045);
+    ctx.font = `500 ${px}px ${fam}`; ctx.direction = "ltr"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(255,255,255,.055)";
+    ctx.translate(x0 + w / 2, y0 + h / 2); ctx.rotate(-Math.PI / 7);
+    const step = ctx.measureText("Fahad AlEissa").width * 1.9, row = px * 5.2, R = Math.hypot(w, h) / 2 + step;
+    for (let y = -R, k = 0; y <= R; y += row, k++) for (let x = -R + (k % 2) * step / 2; x <= R; x += step) ctx.fillText("Fahad AlEissa", x, y);
+    ctx.restore();
+  }
+  function mxLegend(ctx, W, y, HL, sc) {   // the colour key under the map
+    ctx.fillStyle = "#111111"; ctx.fillRect(0, y, W, HL);
+    const p = LX.on ? null : S.prod === "svr" ? SVR().j && { unit: "٪", legend: SVR().j.legend } : S.man && S.man.products[S.prod];
+    if (!p || !p.legend || !p.legend.stops) return;
+    const lg = p.legend, fam = getComputedStyle(document.body).fontFamily || "sans-serif";
+    const x0 = W * 0.06, x1 = W * 0.94, by = y + HL * 0.22, bh = HL * 0.24;
+    const g = ctx.createLinearGradient(x0, 0, x1, 0);
+    const col = (x) => rgba(x.c, x.a);
+    if (lg.bands) lg.stops.slice(0, -1).forEach((x, i) => { g.addColorStop(x.p, col(x)); g.addColorStop(Math.max(x.p, lg.stops[i + 1].p - 1e-4), col(x)); });
+    else lg.stops.forEach((x) => g.addColorStop(Math.max(0, Math.min(1, x.p)), col(x)));
+    ctx.fillStyle = g; ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x0, by, x1 - x0, bh, bh / 2); else ctx.rect(x0, by, x1 - x0, bh);
+    ctx.fill();
+    ctx.fillStyle = "#c8c8c8"; ctx.font = `500 ${Math.round(HL * 0.2)}px ${fam}`; ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.direction = "ltr";
+    const step = lg.stops.length > 7 ? 2 : 1;
+    lg.stops.forEach((x, i) => { if (i % step === 0 || i === lg.stops.length - 1) ctx.fillText(String(+x.v.toFixed(x.v < 1 ? 1 : 0)), x0 + (x1 - x0) * x.p, by + bh + HL * 0.08); });
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText(MX_UNIT[p.unit] || "", x1 + W * 0.012, by + bh / 2);
+  }
+  function mxSize(mr, maxSide, maxScale) {
+    const legend = !LX.on;
+    const r16 = (v) => Math.max(16, Math.ceil(v / 16) * 16);
+    const s = Math.min(maxScale, maxSide / Math.max(mr.width, mr.height * 1.2));
+    const W = r16(mr.width * s), H0 = Math.round(Math.max(70, W * 0.075) / 2) * 2, HL = legend ? Math.round(Math.max(56, W * 0.06) / 2) * 2 : 0;
+    const mh = Math.round(mr.height * s), H = r16(H0 + mh + HL);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    return { s, W, H0, HL, mh, H, cv };
+  }
+  async function mxFrame(size, i) {
+    const mp = map.getContainer(), mr = mp.getBoundingClientRect(), sc = size.s, ctx = size.cv.getContext("2d");
+    ctx.fillStyle = "#111"; ctx.fillRect(0, 0, size.W, size.H);
+    if (!size.base) size.base = await mxBase(size, mr);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, size.H0, size.W, size.mh); ctx.clip();
+    ctx.drawImage(size.base, 0, size.H0);
+    for (const { url, bounds } of await mxPics(i)) {   // the model picture of this frame
+      const im = await mxImg(url);
+      if (!im) continue;
+      const b = L.latLngBounds(bounds), p0 = map.latLngToContainerPoint(b.getSouthWest()), p1 = map.latLngToContainerPoint(b.getNorthEast());
+      ctx.drawImage(im, p0.x * sc, size.H0 + p1.y * sc, (p1.x - p0.x) * sc, (p0.y - p1.y) * sc);
+    }
+    for (const { e, r, op } of mxPanes(mr)) {
+      const src = e.tagName.toLowerCase() === "svg" ? await satvSvg(e).catch(() => null) : e;
+      if (!src) continue;
+      ctx.globalAlpha = Math.min(1, op);
+      try { ctx.drawImage(src, (r.left - mr.left) * sc, size.H0 + (r.top - mr.top) * sc, r.width * sc, r.height * sc); } catch (e2) { /* skipped */ }
+      ctx.globalAlpha = 1;
+    }
+    mxNames(ctx, mr, sc, size.H0);
+    mxWatermark(ctx, 0, size.H0, size.W, size.mh, sc);
+    ctx.restore();
+    if (size.HL) mxLegend(ctx, size.W, size.H0 + size.mh, size.H - size.H0 - size.mh, sc);
+    else { ctx.fillStyle = "#111"; ctx.fillRect(0, size.H0 + size.mh, size.W, size.H - size.H0 - size.mh); }
+    window.SWRF_VIDEO.strip(ctx, size.W, size.H0, mxTitle(), mxWhen(i));
+    return size.cv;
+  }
+  async function mxVecReady() {   // the arrows of the frame are drawn (or 15 s passed)
+    const t0 = Date.now();
+    while (VEC[S.prod] && vec.url && vec.done !== vec.url && Date.now() - t0 < 15e3) await new Promise((r) => setTimeout(r, 120));
+  }
+  function mxBox(title) {
+    const box = document.createElement("div");
+    box.className = "satv-box";
+    box.innerHTML = `<div class="satv-card"><h4>${title}</h4><p class="vid-msg">جارٍ التجهيز…</p><div class="vid-out"></div><div class="vid-row"><button type="button" class="vid-act alt satv-close">إغلاق</button></div></div>`;
+    document.body.appendChild(box);
+    const o = { box, closed: false, msg: (t) => { box.querySelector(".vid-msg").textContent = t; }, out: box.querySelector(".vid-out") };
+    box.querySelector(".satv-close").onclick = () => { o.closed = true; box.remove(); };
+    box.addEventListener("click", (e) => { if (e.target === box) { o.closed = true; box.remove(); } });
+    return o;
+  }
+  const mxStamp = (s) => s.replace(/[\\/:*?"<>|,]/g, " ").replace(/\s+/g, " ").trim();
+  function mxOffer(o, blob, name, type, what) {
+    const url = URL.createObjectURL(blob);
+    const file = (() => { try { return new File([blob], name, { type }); } catch (e) { return null; } })();
+    const canShare = file && navigator.canShare && navigator.canShare({ files: [file] });
+    const view = type.startsWith("video") ? `<video controls playsinline muted loop autoplay src="${url}"></video>` : `<img src="${url}" alt="" style="width:100%;border-radius:10px;display:block;margin-top:8px">`;
+    o.out.innerHTML = `${view}<div class="vid-row"><a class="vid-act" href="${url}" download="${name}">${what}</a>
+      ${canShare ? '<button type="button" class="vid-act alt mx-share">مشاركة</button>' : ""}</div>`;
+    if (canShare) o.out.querySelector(".mx-share").onclick = () => navigator.share({ files: [file], title: name.replace(/\.\w+$/, "") }).catch(() => {});
+  }
+  // the picture of the frame on screen
+  async function mapShot() {
+    if (MX.busy || !window.SWRF_VIDEO || !S.frames.length) return;
+    MX.busy = true; stop();
+    const o = mxBox("حفظ الخريطة صورة");
+    try {
+      await SWRF_VIDEO.logoReady;
+      const mr = map.getContainer().getBoundingClientRect();
+      const size = mxSize(mr, 2400, Math.max(2, Math.min(3, window.devicePixelRatio || 2)));
+      let cv;
+      if (LX.on && (S.prod === "sat" || S.prod === "radar")) {
+        const f = S.frames[S.idx];
+        size.H = size.H - size.HL; size.HL = 0; size.cv.height = size.H;
+        cv = await satvFrame(size, `${mxWhen(S.idx)}`, f && f.t, S.prod);
+      } else cv = await mxFrame(size, S.idx);
+      const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.93));
+      if (o.closed) return;
+      if (!blob) throw new Error("no picture");
+      const name = mxStamp(`${(LX.on ? MX_EN[S.prod] : (MX_EN[S.prod] || "map"))} ${mxWhen(S.idx).replace(" Makkah time", "")}`) + ".jpg";
+      mxOffer(o, blob, name, "image/jpeg", "حفظ الصورة");
+      o.msg("جاهزة: عليها اسمك وشعارك واليوم والتاريخ، وعلامة مائية خفيفة.");
+    } catch (e) { console.error("[mapshot]", e); if (!o.closed) o.msg("تعذّر حفظ الصورة، حاول مرة أخرى."); }
+    finally { MX.busy = false; }
+  }
+  // a video of the model map between two chosen frames (each hour half a second, each day one second)
+  async function mapVideo() {
+    if (MX.busy || !window.SWRF_VIDEO || LX.on || S.frames.length < 2) return;
+    MX.busy = true; stop();
+    const o = mxBox("فيديو الخريطة");
+    const idx0 = S.idx, all = S.frames.slice(), N = all.length;
+    const lab = (i) => (S.prod === "svr" ? (() => { const x = SVR().j.days[all[i].svr]; return fmtDay.format(new Date(x.d + "T09:00:00Z")); })() : frameLabel(all[i]));
+    const pick = await new Promise((done) => {
+      const opts = all.map((f, i) => `<option value="${i}">${lab(i)}</option>`).join("");
+      o.out.innerHTML = `<div class="vid-lab">من</div><select class="mx-a">${opts}</select>
+        <div class="vid-lab">إلى</div><select class="mx-b">${opts}</select>
+        <p class="muted vid-span mx-n"></p><div class="vid-row"><button type="button" class="vid-act mx-go">اصنع الفيديو</button></div>`;
+      const a = o.out.querySelector(".mx-a"), b = o.out.querySelector(".mx-b"), n = o.out.querySelector(".mx-n");
+      a.value = String(Math.min(idx0, N - 2)); b.value = String(Math.min(N - 1, +a.value + (S.prod === "svr" ? 7 : 24)));
+      const upd = () => { const k = Math.abs(+b.value - +a.value) + 1; n.textContent = `${num(k)} صورة، نحو ${num(Math.round(k * (S.prod === "svr" ? 1 : 0.5) + 1))} ثانية`; };
+      a.onchange = b.onchange = upd; upd();
+      o.msg("اختر البداية والنهاية.");
+      o.box.querySelector(".satv-close").addEventListener("click", () => done(null));
+      o.out.querySelector(".mx-go").onclick = () => { const x = +a.value, y = +b.value; o.out.innerHTML = ""; done([Math.min(x, y), Math.max(x, y)]); };
+    });
+    if (!pick || o.closed) { MX.busy = false; return; }
+    const [i0, i1] = pick, n = i1 - i0 + 1;
+    const size = mxSize(map.getContainer().getBoundingClientRect(), 1280, 3);
+    size.per = S.prod === "svr" ? 10 : 5;
+    let blob = null;
+    try {
+      await SWRF_VIDEO.logoReady;
+      blob = await SWRF_VIDEO.encode(size, n, async (k) => {
+        if (o.closed) throw new Error("closed");
+        o.msg(`جارٍ تجهيز الصورة ${num(k + 1)} من ${num(n)}…`);
+        S.idx = i0 + k; showFrame(); await mxVecReady();
+        return mxFrame(size, i0 + k);
+      }, o.msg);
+    } catch (e) { if (!o.closed) console.error("[mapvideo]", e); }
+    S.idx = Math.min(idx0, S.frames.length - 1); showFrame();
+    MX.busy = false;
+    if (o.closed) return;
+    if (!blob) { o.msg("تعذّر صنع الفيديو، حاول مرة أخرى."); return; }
+    const name = mxStamp(`${MX_EN[S.prod] || "map"} ${mxWhen(i0).replace(" Makkah time", "")} - ${mxWhen(i1).replace(" Makkah time", "")}`) + ".mp4";
+    mxOffer(o, blob, name, "video/mp4", "تنزيل الفيديو");
+    const mb = blob.size / 1048576;
+    o.msg(`جاهز: ${num(n)} صورة، الحجم ${num(mb, mb < 10 ? 1 : 0)} ميغابايت. اسمك وشعارك والتاريخ في أعلى الفيديو.`);
+  }
+  (function () {
+    // the video button beside ‹ ▶ › (model maps; the satellite and radar keep their own), the picture button under «موقعي»
+    const v = document.createElement("button");
+    v.className = "icon-btn"; v.id = "mapVidBtn"; v.title = "صنع فيديو"; v.setAttribute("aria-label", "صنع فيديو");
+    v.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3z"/></svg>';
+    v.style.cssText = "display:inline-flex;align-items:center;justify-content:center";
+    $("btnNext").after(v);
+    v.onclick = () => mapVideo();
+    const Shot = L.Control.extend({
+      onAdd() {
+        const d = L.DomUtil.create("div", "leaflet-bar leaflet-control me-ctl");
+        d.innerHTML = `<a href="#" role="button" id="mapShotBtn" aria-label="حفظ الخريطة صورة" title="حفظ الخريطة صورة"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></a>`;
+        L.DomEvent.disableClickPropagation(d);
+        d.firstChild.addEventListener("click", (e) => { e.preventDefault(); mapShot(); });
+        return d;
+      },
+    });
+    new Shot({ position: "topleft" }).addTo(map);
+    const css = document.createElement("style");
+    css.textContent = `#mapVidBtn[hidden]{display:none!important}
+.satv-card select{width:100%;height:38px;border-radius:10px;border:1px solid var(--line,#333);background:var(--surface-2,#1d1d1d);color:var(--ink,#fff);font:inherit;font-size:.86rem;padding:0 8px}`;
+    document.head.appendChild(css);
+    const sync = () => { v.hidden = LX.on || S.frames.length < 2; };
+    setInterval(sync, 700); sync();
+  })();
 
   // ------------------------------------------------------------------ live rain radar
   // Saudi weather radars (National Center for Meteorology) through the free RainViewer service:
