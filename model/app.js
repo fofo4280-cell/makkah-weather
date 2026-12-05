@@ -3200,7 +3200,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); tbCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); mjofCard(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); mjofCard(); twCard(); beltCard();
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "report", true);
   }
 
@@ -3352,30 +3352,20 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       return g + "</svg>";
     }
 
-    function tbChart(tb, size=560) {
-      const R = 1.5;
-      const L = [{a:45,r:1.3,t:"EAST 2",fs:11,w:600},{a:135,r:1.3,t:"WEST 1",fs:11,w:600,c:C.fertInk},{a:225,r:1.3,t:"WEST 2",fs:11,w:600,c:C.fertInk},{a:315,r:1.3,t:"EAST 1",fs:11,w:600},
-                 {a:45,r:1.12,t:"5 · 6",fs:10,c:"#5c5c5c"},{a:135,r:1.12,t:"7 · 8",fs:10,c:"#5c5c5c"},{a:225,r:1.12,t:"1 · 2",fs:10,c:"#5c5c5c"},{a:315,r:1.12,t:"3 · 4",fs:10,c:"#5c5c5c"}];
-      const f = frame(R, size, [[90,270]], L), {X,Y} = f; let g = f.g;
-      const P = tb.path, d0 = new Date(P.d0+"T00:00Z"), n = P.x.length;
-      const dt = (k)=> new Date(d0.getTime()+k*864e5).toISOString().slice(0,10);
-      const pts = P.x.map((x,i)=>[x,P.y[i]]);
-      // eastward white (fading), westward red
-      for (let i = 1; i < n; i++) {
-        const retro = P.sp[i] != null && P.sp[i] < -1;
-        g += `<line x1="${X(pts[i-1][0])}" y1="${Y(pts[i-1][1])}" x2="${X(pts[i][0])}" y2="${Y(pts[i][1])}" stroke="${retro?C.red:C.ink}" stroke-opacity="${retro?0.9:(0.18+0.82*i/n).toFixed(2)}" stroke-width="2.6" stroke-linecap="round"/>`;
-      }
-      for (const w of tb.dwell) g += `<circle cx="${X(w.x)}" cy="${Y(w.y)}" r="15" fill="none" stroke="${C.dwell}" stroke-width="1.6" stroke-opacity=".9"/>` + tag(X(w.x)+19,Y(w.y)+4,`${w.n} d`,C.dwell,"start",600);
-      for (let k = n-1-30; k >= 0; k -= 30) g += `<circle cx="${X(pts[k][0])}" cy="${Y(pts[k][1])}" r="2.6" fill="${C.muted}"/>` + tag(X(pts[k][0])-7,Y(pts[k][1])-7,dm(dt(k)),C.muted,"end");
-      // carried at 8 deg/day for 21 days
-      const g0 = Math.atan2(P.y[n-1],P.x[n-1]), r = Math.hypot(P.x[n-1],P.y[n-1]), last = dt(n-1);
-      const arc = []; for (let k = 0; k <= 21; k++) arc.push([r*Math.cos(g0+k*8*Math.PI/180), r*Math.sin(g0+k*8*Math.PI/180)]);
-      g += path(X,Y,arc,C.fc,2.2,"5 5");
-      for (const k of [7,14,21]) { const t = new Date(Date.parse(last+"T00:00Z")+k*864e5).toISOString().slice(0,10); g += dot(X(arc[k][0]),Y(arc[k][1]),3,C.fc) + tag(X(arc[k][0]),Y(arc[k][1])+17,dm(t),C.fc,"middle",600); }
-      g += dot(X(pts[n-1][0]),Y(pts[n-1][1]),5,C.ink,true) + tag(X(pts[n-1][0])+10,Y(pts[n-1][1])-8,dm(last),C.ink,"start",700,12);
+    // the MJO beat in four sectors, Dr. Khalid's new FIR method (5 Dec 2026): angle = longitude of the active centre - 90
+    function firChart(F, size=420) {
+      const tr = F.track, R = Math.max(...tr.map((p)=>Math.max(Math.abs(p.x),Math.abs(p.y)))) * 1.3 || 1;
+      const L = [{a:45,r:R*.86,t:"EAST 2",fs:12,w:600},{a:135,r:R*.86,t:"WEST 1",fs:12,w:600,c:C.fertInk},{a:225,r:R*.86,t:"WEST 2",fs:12,w:600,c:C.fertInk},{a:315,r:R*.86,t:"EAST 1",fs:12,w:600}];
+      const f = frame(R, size, [[90,270]], []), {X,Y} = f; let g = f.g.replace(/<circle[^>]*stroke-dasharray[^>]*\/>/g, "");
+      for (const l of L) g += `<text x="${X(l.r*Math.cos(l.a*Math.PI/180))}" y="${Y(l.r*Math.sin(l.a*Math.PI/180))}" text-anchor="middle" dominant-baseline="middle" font-size="${l.fs}" font-weight="${l.w}" fill="${l.c||C.muted}">${l.t}</text>`;
+      const pts = tr.map((p)=>[p.x,p.y,p.d]), n = pts.length;
+      g += fadePath(X,Y,pts,C.ink,2.6);
+      for (let i = n-1-10; i >= 0; i -= 10) g += `<circle cx="${X(pts[i][0])}" cy="${Y(pts[i][1])}" r="2.6" fill="${C.muted}"/>` + tag(X(pts[i][0])+7,Y(pts[i][1])+4,dm(pts[i][2]),C.muted);
+      const o = pts[n-1];
+      g += dot(X(o[0]),Y(o[1]),5,C.ink,true) + tag(X(o[0])+10,Y(o[1])-8,dm(o[2]),C.ink,"start",700,12);
       return g + "</svg>";
     }
-    return { phaseChart, tbChart };
+    return { phaseChart, firChart };
   })();
 
   function mjoPhase() {
@@ -4560,34 +4550,23 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     zoomOpen(img.currentSrc || img.src);
   });
 
-  function tbCard() {
-    const st = M.st || {}, t = st.tb;
-    $("tbCard").hidden = !t;
-    if (!t) return;
-    const url = `${CL}fig/tb_00.png?v=${encodeURIComponent(st.updated)}`;
-    const svg = !!(t.path && t.path.x);
-    $("tbSvg").hidden = !svg; $("tbFigWrap").hidden = svg; $("tbKey").hidden = !svg;
-    if (svg) $("tbSvg").innerHTML = OSC.tbChart(t);
-    else { $("tbFig").src = url; $("tbLink").href = url; }
-    const SEC = ["القطاع الشرقي الثاني (الطوران ٥ و٦)", "القطاع الغربي الأول (الطوران ٧ و٨)", "القطاع الغربي الثاني (الطوران ١ و٢)", "القطاع الشرقي الأول (الطوران ٣ و٤)"];
-    
-    let move;
+  function firCard() {
+    const st = M.st || {}, F = st.fir;
+    const ok = !!(F && F.mjo && F.mjo.track && F.mjo.track.length);
+    $("firCard").hidden = !ok;
+    if (!ok) return;
+    $("firMjo").innerHTML = OSC.firChart(F.mjo);
+    $("firOlr").innerHTML = F.olr && F.olr.track ? OSC.firChart(F.olr) : "";
+    const SEC = { E1: "القطاع الشرقي الأول (الطوران ٣ و٤)", E2: "القطاع الشرقي الثاني (الطوران ٥ و٦)", W1: "القطاع الغربي الأول (الطوران ٧ و٨)", W2: "القطاع الغربي الثاني (الطوران ١ و٢)" };
     const dd = (d) => fmtDayD.format(dOf(d));
-    if (t.dwell_now) move = `ماكث منذ ${num(t.dwell_now)} ${t.dwell_now <= 10 ? "أيام" : "يومًا"}`;
-    else if (t.retro) move = "يرتد غربًا";
-    else if (t.speed < 3) move = `بطيء الحركة (${num(t.speed, 1)} درجة يوميًا)`;
-    else move = `يتقدم شرقًا بنحو ${num(t.speed, 1)} درجة يوميًا`;
-    const nx = (t.next || []).slice(0, 2).map((x) => `${SEC[x.sec].split(" (")[0]} قرابة ${dd(x.d)}`).join("، ثم ");
-    // the window line (Fahad, 2 Dec 2026): the western sectors are a long, steady spell of support and moisture,
-    // and a trough passing inside it opens a fertile period
-    const w = t.window;
-    let wl = "";
-    if (w && w.open) wl = `النافذة مفتوحة${w.since ? " منذ " + dd(w.since) : ""}، ويُتوقع أن تبقى حتى قرابة ${dd(w.to)}. أي أخدود يمر خلالها فرصته أعلى من المعتاد.`;
-    else if (w) wl = `النافذة مغلقة الآن، ويُتوقع أن تُفتح قرابة ${dd(w.from)} وتبقى حتى قرابة ${dd(w.to)}.`;
-    $("tbWin").textContent = wl; $("tbWin").hidden = !wl;
-    if (w) $("tbWin").className = "osc-chip " + (w.open ? "on" : "off");
-    $("tbNow").textContent = `آخر رصد (${dd(t.d)}): ${SEC[t.sec]}، بسعة ${num(t.amp, 2)}، ${move}.` + (nx ? ` وبسرعته المعتادة يدخل ${nx}.` : "");
+    const lonT = (l) => l <= 180 ? `${num(Math.round(l))} شرقًا` : `${num(Math.round(360 - l))} غربًا`;
+    const line = (x, nm) => `<div><b>${nm}:</b> ${SEC[x.sector]} منذ ${dd(x.since)}، والنشاط عند نحو ${lonT(x.lon)}، بقوة ${x.amp >= x.median ? "فوق" : "دون"} المعتاد.</div>`;
+    $("firNow").innerHTML = line(F.mjo, "موجة التذبذب") + (F.olr && F.olr.sector ? line(F.olr, "السحب") : "") + `<div>آخر يوم محسوب: ${dd(F.mjo.edge)}.</div>`;
+    const sup = F.mjo.sector[0] === "W", hs = F.mjo.half_since || F.mjo.since;
+    $("firWin").textContent = sup ? `موجة التذبذب في القطاعين الغربيين الداعمين للمملكة منذ ${dd(hs)}. أي أخدود يمر خلاله فرصته أعلى من المعتاد.` : `موجة التذبذب في القطاعين الشرقيين الكابحين منذ ${dd(hs)}.`;
+    $("firWin").className = "osc-chip " + (sup ? "on" : "off"); $("firWin").hidden = false;
   }
+
 
   function olrCard() {
     const st = M.st || {};
