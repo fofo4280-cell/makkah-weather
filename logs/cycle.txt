@@ -1,0 +1,3 @@
+[2026-12-05T19:38:04Z] cycle 2026120512 on 4 cores
+[2026-12-05T19:38:08Z] === step wrf: start
+[2026-12-05T19:38:08Z] going on from the restart files of hour 15
