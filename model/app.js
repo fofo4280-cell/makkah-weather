@@ -3200,7 +3200,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); tbCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); mjofCard(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); tbCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); mjofCard(); twCard(); beltCard();
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "report", true);
   }
 
@@ -4105,6 +4105,29 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   }
   // the Red Sea flow toward the coasts in the «الحمل الحراري» tab (Fahad, 19 Nov 2026 night: «اجعل لها تبويب خاص الحمل
   // الحراري بعد الرطوبة»), maps fig/rsf_NN.png from redsea.py, every 3 hours since 27 Nov 2026 (convTimeline)
+  // the upper jet and where it lifts the air, «الرياح» tab (Fahad, 5 Dec 2026: «الرفع أمام اللون الأخضر مباشرة»),
+  // frames fig/jet_KK_HH.webp from jetmap.py every 3 hours, played like the Red Sea flow map (convTimeline)
+  function jetCard() {
+    const st = M.st, R = st.jet, rows = R && R.rows ? R.rows : [];
+    $("jetCard").hidden = !rows.some((r) => (r.hours || []).length);
+    if ($("jetCard").hidden) return;
+    const ver = encodeURIComponent((st.maps_updated || st.updated) + (R.cycle || ""));
+    for (const [id, k] of [["jetLegend", "jet"], ["jetdLegend", "jetd"]]) {
+      const lg = st.figs && st.figs[k];
+      $(id).hidden = !lg;
+      if (lg) $(id).innerHTML = legendHTML(lg);
+    }
+    const nm = (xs) => xs.map((x) => x[0]).join(" و");
+    convTimeline("jet", "jet", R, rows, ver, (k, r, o) => {
+      const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
+      if (!o) { $("jetNow").innerHTML = "<div>لا تتوفر بيانات لهذا الوقت.</div>"; return; }
+      const up = o.up || [], dn = o.dn || [];
+      const line = up.length ? `رفع علوي فوق ${nm(up)}` : "لا رفع علوي واضح فوق المملكة";
+      $("jetNow").innerHTML = `<div><b>في هذه الساعة${fut}: ${line}.</b></div>`
+        + (dn.length ? `<div>هبوط علوي فوق ${nm(dn)}.</div>` : "")
+        + (o.v ? `<div>أقوى التيار قرب الجزيرة نحو ${num(o.v)} م/ث.</div>` : "");
+    });
+  }
   function rsCard() {
     const st = M.st, R = st.rsflow, rows = R && R.rows ? R.rows : [];
     $("rsCard").hidden = !rows.length;
