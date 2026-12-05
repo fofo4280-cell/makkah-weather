@@ -1135,7 +1135,7 @@ def main():
                  **{k: ksa_legend(k) for k in ("krh7", "krh5", "kconv", "kt5", "kw7", "kw5")},
                  **(lowwarm.legends() if lw_out else {}),
                  **({"rsc": __import__("redsea").legend_inland()} if getattr(__import__("redsea"), "DARK_INLAND", False) else {}),
-                 **({"rsf": __import__("redsea").legend_rsf()} if getattr(__import__("redsea"), "DARK_RSF", False) else {})
+                 **({"rsf": __import__("redsea").legend_rsf()} if getattr(__import__("redsea"), "DARK_RSF", False) else {}),
                  **(__import__("jetmap").legends() if jet_out else {})},
         "marks": belt_marks, "tw": tw, "twf": twf, "ksa": ksa_out, "taifc": taifc_out, "taifc_gfs": taifc_gfs, "rsflow": rsflow_out, "jet": jet_out, "river": river_out, "belt_stack": os.path.exists(os.path.join(out, "fig", "belt_00.png")),
     }
