@@ -1,0 +1,43 @@
+{
+ "phase": "idle",
+ "steps": [
+  {
+   "id": "wrf",
+   "label": "تشغيل النموذج الجزء الثاني",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-06T06:54:40Z",
+   "note": "الساعة 33 من 33",
+   "ended": "2026-12-06T09:41:30Z"
+  },
+  {
+   "id": "post",
+   "label": "الخرائط والنشر",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-06T09:41:30Z",
+   "ended": "2026-12-06T09:41:30Z"
+  }
+ ],
+ "history": [
+  {
+   "cycle": "2026111712",
+   "ok": 1,
+   "minutes": 166,
+   "cores": 4,
+   "finished": "2026-12-06T09:41Z"
+  },
+  {
+   "cycle": "2026111712",
+   "ok": 1,
+   "minutes": 170,
+   "cores": 4,
+   "finished": "2026-12-06T06:52Z"
+  }
+ ],
+ "cycle": "2026111712",
+ "message": "اكتملت آخر دورة في 166 دقيقة",
+ "started": "2026-12-06T06:54:37Z",
+ "updated": "2026-12-06T09:41:30Z",
+ "finished": "2026-12-06T09:41:30Z"
+}
