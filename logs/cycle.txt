@@ -1,0 +1,9 @@
+[2026-12-06T15:52:50Z] cycle 2026120612 on 4 cores
+[2026-12-06T15:52:53Z] === step gfs: start
+[2026-12-06T15:58:46Z] === step gfs: done
+[2026-12-06T15:58:46Z] === step wps: start
+[2026-12-06T15:59:02Z] === step wps: done
+[2026-12-06T15:59:02Z] === step real: start
+[2026-12-06T15:59:03Z] metgrid levels: 34, soil levels: 4
+[2026-12-06T15:59:13Z] === step real: done
+[2026-12-06T15:59:17Z] === step wrf: start
