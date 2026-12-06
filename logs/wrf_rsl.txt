@@ -1,0 +1,80 @@
+Timing for main (dt= 54.00): time 2026-12-06_17:54:00 on domain   1:    7.07858 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:54:18 on domain   2:    1.81395 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:54:36 on domain   2:    1.74960 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:54:54 on domain   2:    1.78072 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_17:54:54 on domain   1:    8.58774 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:55:12 on domain   2:    1.80956 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:55:30 on domain   2:    1.76088 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:55:48 on domain   2:    1.74206 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_17:55:48 on domain   1:    6.91414 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:56:06 on domain   2:    1.72962 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:56:24 on domain   2:    1.78277 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:56:42 on domain   2:    1.78212 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_17:56:42 on domain   1:    6.90785 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:57:00 on domain   2:    1.74413 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:57:18 on domain   2:    1.76159 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:57:36 on domain   2:    1.76451 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_17:57:36 on domain   1:    6.91037 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:57:54 on domain   2:    1.76176 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:58:12 on domain   2:    1.76041 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_17:58:30 on domain   2:    1.81717 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_17:58:30 on domain   1:    6.98165 elapsed seconds
+Timing for main (dt= 15.00): time 2026-12-06_17:58:45 on domain   2:    1.76751 elapsed seconds
+Timing for main (dt= 15.00): time 2026-12-06_17:59:00 on domain   2:    1.76185 elapsed seconds
+Timing for main (dt= 15.00): time 2026-12-06_17:59:15 on domain   2:    1.73819 elapsed seconds
+Timing for main (dt= 45.00): time 2026-12-06_17:59:15 on domain   1:    6.87836 elapsed seconds
+Timing for main (dt= 15.00): time 2026-12-06_17:59:30 on domain   2:    1.74336 elapsed seconds
+Timing for main (dt= 15.00): time 2026-12-06_17:59:45 on domain   2:    1.75767 elapsed seconds
+Timing for main (dt= 15.00): time 2026-12-06_18:00:00 on domain   2:    1.86221 elapsed seconds
+Timing for main (dt= 45.00): time 2026-12-06_18:00:00 on domain   1:    6.97012 elapsed seconds
+ mediation_integrate.G        1249 DATASET=HISTORY
+ mediation_integrate.G        1250  grid%id            1  grid%oid            2
+Timing for Writing wrfout_d01_2026-12-06_18:00:00 for domain        1:    1.08498 elapsed seconds
+Timing for Writing restart for domain        1:    4.75916 elapsed seconds
+Timing for Writing restart for domain        2:   11.12125 elapsed seconds
+d01 2026-12-06_18:00:00  Input data is acceptable to use: wrfbdy_d01
+Timing for processing lateral boundary for domain        1:    0.14237 elapsed seconds
+ mediation_integrate.G        1249 DATASET=HISTORY
+ mediation_integrate.G        1250  grid%id            2  grid%oid            2
+Timing for Writing wrfout_d02_2026-12-06_18:00:00 for domain        2:    2.66699 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:00:18 on domain   2:    4.41134 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:00:36 on domain   2:    6.15703 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:00:54 on domain   2:    1.93805 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_18:00:54 on domain   1:   31.25488 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:01:12 on domain   2:    1.92453 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:01:30 on domain   2:    1.93865 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:01:48 on domain   2:    1.79257 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_18:01:48 on domain   1:    7.42129 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:02:06 on domain   2:    1.84573 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:02:24 on domain   2:    1.80751 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:02:42 on domain   2:    1.79731 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_18:02:42 on domain   1:    7.03408 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:03:00 on domain   2:    1.77518 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:03:18 on domain   2:    1.83543 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:03:36 on domain   2:    1.76871 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_18:03:36 on domain   1:    7.05706 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:03:54 on domain   2:    1.76604 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:04:12 on domain   2:    1.76486 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:04:30 on domain   2:    1.78525 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_18:04:30 on domain   1:    8.64776 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:04:48 on domain   2:    1.74056 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:05:06 on domain   2:    1.79680 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:05:24 on domain   2:    1.77170 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_18:05:24 on domain   1:    6.91721 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:05:42 on domain   2:    1.75015 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:06:00 on domain   2:    1.80023 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:06:18 on domain   2:    1.78300 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_18:06:18 on domain   1:    6.94041 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:06:36 on domain   2:    1.80642 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:06:54 on domain   2:    1.74715 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:07:12 on domain   2:    1.77762 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_18:07:12 on domain   1:    6.96070 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:07:30 on domain   2:    1.77446 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:07:48 on domain   2:    1.82806 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:08:06 on domain   2:    1.77904 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_18:08:06 on domain   1:    7.02243 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:08:24 on domain   2:    1.76929 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:08:42 on domain   2:    1.84432 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:09:00 on domain   2:    1.86497 elapsed seconds
+Timing for main (dt= 54.00): time 2026-12-06_18:09:00 on domain   1:    7.08921 elapsed seconds
+Timing for main (dt= 18.00): time 2026-12-06_18:09:18 on domain   2:    1.81773 elapsed seconds
