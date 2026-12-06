@@ -1,0 +1,15 @@
+[2026-12-06T15:52:04Z] cycle 2026120612 on 4 cores
+[2026-12-06T15:52:08Z] === step gfs: start
+[2026-12-06T15:58:00Z] === step gfs: done
+[2026-12-06T15:58:00Z] === step wps: start
+[2026-12-06T15:58:13Z] === step wps: done
+[2026-12-06T15:58:13Z] === step real: start
+[2026-12-06T15:58:13Z] metgrid levels: 34, soil levels: 4
+[2026-12-06T15:58:22Z] === step real: done
+[2026-12-06T15:58:26Z] === step wrf: start
+[2026-12-06T16:48:37Z] the model is stuck (1549 s without output): starting it again
+Timing for main (dt= 45.00): time 2026-12-06_15:00:00 on domain   1:    5.66119 elapsed seconds
+ mediation_integrate.G        1249 DATASET=HISTORY
+ mediation_integrate.G        1250  grid%id            1  grid%oid            2
+Timing for Writing wrfout_d01_2026-12-06_15:00:00 for domain        1:    0.99049 elapsed seconds
+Timing for Writing restart for domain        1:    4.36607 elapsed seconds
