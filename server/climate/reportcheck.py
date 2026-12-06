@@ -567,7 +567,7 @@ def _core(report, st, img, P):
         para = next((b["p"] for b in wb if b.get("p", "").startswith("الموعد: ")), "")
         a, b = _span(para.split("،")[0], day0) if para else (None, None)
         if P.get("running") and secs:   # layout 6: a running wave lives in section 1 (its heading carries its days)
-            hd = next((x["h"] for x in secs[0]["blocks"][:3] if (x.get("h") or "").startswith("اليوم") and "الموجة" in x["h"]), "")
+            hd = next((x["h"] for x in secs[0]["blocks"] if (x.get("h") or "").startswith("اليوم") and "موجة" in x["h"]), "")
             if hd:
                 if a and a <= day0:
                     err.append("wave: the running wave is shown again as the nearest fertile wave in section 2")
@@ -669,7 +669,7 @@ def check6(report, st, img=None):
     try:
         day0 = date.fromisoformat(report.get("day") or "")
         wb = secs[1]["blocks"] if len(secs) > 1 else []
-        hd = next((x["h"] for x in secs[0]["blocks"][:3] if (x.get("h") or "").startswith("اليوم") and "الموجة" in x["h"]), "")
+        hd = next((x["h"] for x in secs[0]["blocks"] if (x.get("h") or "").startswith("اليوم") and "موجة" in x["h"]), "")
         para = next((b["p"] for b in wb if (b.get("p") or "").startswith("الموعد: ")), "")
         a_, b2 = _span(hd[hd.find("("):] if hd else para.split("،")[0], day0) if (hd or para) else (None, None)
         if a_ and b2 and a_ <= day0 <= b2:
@@ -734,7 +734,7 @@ def check7(report, st, img=None):
         err.append("today: the Arabian Sea tropical system near the Peninsula is not stated")
     try:
         day0 = date.fromisoformat(report.get("day") or "")
-        hd = next((x["h"] for x in blk(0)[:3] if (x.get("h") or "").startswith("اليوم") and "الموجة" in x["h"]), "")
+        hd = next((x["h"] for x in blk(0) if (x.get("h") or "").startswith("اليوم") and "موجة" in x["h"]), "")
         para = next((b["p"] for b in blk(1) if (b.get("p") or "").startswith("الموعد: ")), "")
         a_, b2 = _span(hd[hd.find("("):] if hd else para.split("،")[0], day0) if (hd or para) else (None, None)
         if a_ and b2 and a_ <= day0 <= b2:

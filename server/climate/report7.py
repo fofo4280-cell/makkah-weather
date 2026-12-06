@@ -229,7 +229,8 @@ def summary(C, rows):
             f"يقتصر النشاط اليوم على خلايا فوق البحر، طابعها {typ}"
         if heavy:
             now += f"، وقد تبلغ الزخات الغزارة محليًا على {jl(heavy[:2])}"
-    now += ("، واليوم ضمن موجة مطرية تمتد من " + ar_date(wt["start"]) + " إلى " + ar_date(wt["end"]) if wt
+    now += (("، واليوم موجة مطرية قصيرة تقتصر عليه" if wt["start"] == wt["end"] else
+             "، واليوم ضمن موجة مطرية تمتد من " + ar_date(wt["start"]) + " إلى " + ar_date(wt["end"])) if wt
             else "، ولا توجد مؤشرات على موجة مطرية واسعة أو حالة جوية منظمة")
     B.append({"p": "الوضع الراهن: " + now + "."})
     # 2. the factors, ranked

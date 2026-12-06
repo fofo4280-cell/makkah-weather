@@ -30,6 +30,11 @@ from datetime import date, datetime, timedelta, timezone
 import report2 as R2
 from report2 import ar, jl, sec, ar_date
 
+
+def span(a, b):
+    """«الأحد ٢٩ نوفمبر إلى الثلاثاء ١ ديسمبر», or the day alone when the wave lasts one day (7 Dec 2026)"""
+    return ar_date(a) if a == b else f"{ar_date(a)} إلى {ar_date(b)}"
+
 LAYOUT = 6
 HEAD = ("خلاصة اليوم", "أقرب موجة خصب قادمة", "التشخيص السينوبتيكي للصورة الكبرى", "تحليل المؤشرات الجوية",
         "خرائط التراكم المكاني لمؤشر قابلية الهطول", "ما قد يغير التوقع", "التحقق من التوقعات السابقة")
@@ -226,7 +231,9 @@ def wave_focus(C):
     called = [z for z in C.get("e0") or [] if z["call"]]
     stage = ("اليوم بداية الموجة" if n == 0 else "اليوم ذروة الموجة" if d0 == w["peak"] else
              "اليوم آخر أيام الموجة" if d0 == w["end"] else f"اليوم {('الثاني', 'الثالث', 'الرابع')[min(n, 3) - 1]} من الموجة")
-    B = [{"h": stage + f" ({ar_date(w['start'])} إلى {ar_date(w['end'])})"}]
+    if w["start"] == w["end"]:   # a one-day wave: never «from Monday 7 to Monday 7» (7 Dec 2026)
+        stage = "اليوم موجة يوم واحد"
+    B = [{"h": stage + f" ({span(w['start'], w['end'])})"}]
     if called:
         top = called[:4]
         mech = list(dict.fromkeys(z["mech"] for z in top))
@@ -420,7 +427,7 @@ def s_wave(C):
     cw = C.get("cw")
     if not w:
         if cw:     # the wave of today is running (section 1); nothing fertile after it
-            t = (f"الموجة الجارية ({ar_date(cw['start'])} إلى {ar_date(cw['end'])}) مكانها خلاصة اليوم. وبعد نهايتها لا "
+            t = (f"الموجة الجارية ({span(cw['start'], cw['end'])}) مكانها خلاصة اليوم. وبعد نهايتها لا "
                  "تظهر في توقع الليلة موجة خصب حقيقية حتى نهاية مدى التوقع: لا يجتمع أخدود فعّال مع تغذية رطوبية كافية، "
                  "فلا يُصنع توقع لموجة غير موجودة.")
             sg = C.get("nsign")
@@ -434,7 +441,7 @@ def s_wave(C):
     base = R5.s_wave(C)          # date, stages, class, drivers, the change sentence (report5 wording, tested)
     if cw:     # the run-to-run change belongs to the running wave, not to the next one
         base["blocks"] = [b for b in base["blocks"] if not (b.get("p") or "").startswith("التغير عن التشغيل السابق")]
-        base["blocks"].insert(0, {"note": f"الموجة الجارية ({ar_date(cw['start'])} إلى {ar_date(cw['end'])}) في خلاصة "
+        base["blocks"].insert(0, {"note": f"الموجة الجارية ({span(cw['start'], cw['end'])}) في خلاصة "
                                           "اليوم؛ وهذه " + ("أقوى" if C.get("nw_near") not in (None, w) else "أقرب")
                                           + " موجة خصب بعدها."})
     EW = E.wave(C["st"], w["start"], w["end"], C["day0"])

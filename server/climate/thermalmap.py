@@ -175,7 +175,7 @@ def blocks(st, r, out_dir, log=print):
         return []
     base = fs.get(a - timedelta(days=1))
     fig = os.path.join(out_dir, "fig") if out_dir else None
-    B, lines = [], []
+    B, lines, said = [], [], set()
     for k, d in enumerate(d for d in days if d in fs):
         f = fs[d]
         tv = [(at(f, lat, lon, la, lo), nm) for nm, la, lo, _s in TOWNS]
@@ -184,11 +184,12 @@ def blocks(st, r, out_dir, log=print):
             f"{nm} {ar(round(v))}°" for v, nm in ext)
         if base is not None:
             ch = [((at(f, lat, lon, la, lo) - at(base, lat, lon, la, lo)), nm) for nm, la, lo, _s in TOWNS]
-            big = sorted(ch, reverse=not cold)[:2]
-            if (big[0][0] <= -3) if cold else (big[0][0] >= 3):
+            big = [x for x in sorted(ch, reverse=not cold)[:2] if (x[1], round(x[0])) not in said]
+            said.update((nm, round(v)) for v, nm in big)   # a drop said for one day is not said again (7 Dec 2026)
+            if big and (big[0][0] <= -3) if cold else (big[0][0] >= 3):
                 line += ((f"، وأكبر {'هبوط' if cold else 'ارتفاع'} عن اليوم السابق للحالة في " if not lines else
                           f"، و{'الهبوط' if cold else 'الارتفاع'} الأكبر في ")
-                         + " و".join(f"{nm} ({ar(abs(round(v)))} درجات)" for v, nm in big))
+                         + " و".join(f"{nm} ({ar(abs(round(v)))} {'درجات' if 3 <= abs(round(v)) <= 10 else 'درجة'})" for v, nm in big))
         lines.append(line)
         if fig:
             os.makedirs(fig, exist_ok=True)
