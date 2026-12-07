@@ -1371,6 +1371,7 @@ def main():
     ok = True
     try:
         import reportcheck
+        reportcheck.polish(status["report"])
         errs = reportcheck.check(status["report"], status, img=True)
     except Exception as e:  # noqa: BLE001
         errs = [f"self-check crashed: {e!r}"]

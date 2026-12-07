@@ -657,7 +657,7 @@ def verdict(C):
             k = next((v for key, v in MECH_KIND if key in r[4]), "مزيج")
             by.setdefault(k, []).append(r[0])
         q3 = "؛ ".join(f"{k} على {jl(v[:3])}" for k, v in sorted(by.items(), key=lambda kv: -len(kv[1])))
-        q3 = ("مزيج: " if len(by) > 1 else "") + q3
+        q3 = ("تتوزع الآليات: " if len(by) > 1 else "") + q3   # never «مزيج: مزيج على» (8 Dec 2026 block)
     else:
         q3 = "لا آلية رفع تعمل مع رطوبة كافية اليوم"
     called = called if t6 else []

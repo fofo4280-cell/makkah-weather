@@ -69,6 +69,19 @@ def _texts(report):
     return out
 
 
+def polish(o):
+    """Collapse a word typed twice with only a space between («في في») in every report text, in place (8 Dec 2026:
+    the nightly report was held again for one doubled word). Numbers are left alone."""
+    rx = re.compile(r"(?<![\w٪°])([^\W\d٠-٩][\w٪°]*)(\s+\1)+(?![\w٪°])")
+    if isinstance(o, dict):
+        for k, v in o.items():
+            o[k] = rx.sub(r"\1", v) if isinstance(v, str) else polish(v)
+    elif isinstance(o, list):
+        for k, v in enumerate(o):
+            o[k] = rx.sub(r"\1", v) if isinstance(v, str) else polish(v)
+    return o
+
+
 def check(report, st, img=None):
     if report.get("layout") == 7:      # the daily report charter (report7.py, Fahad 3 Dec 2026, docs/REPORT.md)
         return check7(report, st, img)
