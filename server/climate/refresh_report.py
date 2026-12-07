@@ -103,6 +103,7 @@ def main():
     rep = report2.build(rep, st)
     try:   # the self-check before publishing (reportcheck.py, 27 Nov 2026)
         import reportcheck
+        reportcheck.polish(rep)
         errs = reportcheck.check(rep, st)
     except Exception as e:  # noqa: BLE001
         errs = [f"self-check crashed: {e!r}"]
