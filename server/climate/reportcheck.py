@@ -83,6 +83,8 @@ def polish(o):
 
 
 def check(report, st, img=None):
+    if report.get("layout") == 8:      # the short report (report8.py, Fahad 9 Dec 2026)
+        return check8(report, st, img)
     if report.get("layout") == 7:      # the daily report charter (report7.py, Fahad 3 Dec 2026, docs/REPORT.md)
         return check7(report, st, img)
     if report.get("layout") == 6:      # the master charter's seven sections (report6.py, Fahad 29 Nov 2026)
@@ -961,3 +963,54 @@ def out_missing(imgs, st):
     import os
     d = OUT_DIR or ""
     return bool(d) and any(not os.path.exists(os.path.join(d, "fig", b["img"])) for b in imgs)
+
+
+def check8(report, st, img=None):
+    """the auditor of the short report (layout 8, report8.py, Fahad 9 Dec 2026): four sections in order, the run cycle,
+    Arabic only, the rain table «مرجحة»/«متوقعة» only, no trough credited to a region it does not reach, a glimpse
+    never called a wave, no repeated run of 8 words across sections, the word cap"""
+    import report8
+    err = []
+    secs = report.get("sections") or []
+    heads = list(report8.HEAD)
+    if len(secs) != 4:
+        err.append(f"sections: {len(secs)} instead of 4")
+    for i, s_ in enumerate(secs):
+        h = s_.get("heading") or ""
+        ok = h == f"{_ar(i + 1)}. {heads[i]}" or (i == 3 and h == f"{_ar(4)}. {report8.HEAD_HOT}")
+        if not ok:
+            err.append(f"section {i + 1}: heading {h!r}")
+        if not s_.get("blocks"):
+            err.append(f"section {i + 1}: empty")
+        if s_.get("kind") == "error":
+            err.append(f"section {i + 1}: failed to build")
+    T = _texts(report)
+    alltext = "\n".join(t for *_, t in T)
+    blk = lambda i: (secs[i].get("blocks") or []) if len(secs) > i else []
+    if secs and not any("دورة التشغيل" in (b.get("note") or "") for b in blk(0)):
+        err.append("today: the run cycle is not stated")
+    lat = sorted(set(x for x in re.findall(r"[A-Za-z]+", alltext) if x not in LATIN7))
+    if lat:
+        err.append(f"latin words: {lat[:5]}")
+    for b in blk(1):
+        for r in (b.get("table") or {}).get("rows") or []:
+            if not any(w in r[3] for w in ("مرجح", "متوقع")):
+                err.append(f"rain table: a row below «مرجحة»: {r[0]} {r[3]}")
+            if "أخدود" in r[4]:
+                err.append(f"rain table: trough credited without the reach test: {r[0]}")
+    for b in blk(0):
+        for x in b.get("ul") or []:
+            if x.startswith("لمحة") and "موجة" in x and "لا ترقى إلى موجة" not in x:
+                err.append("summary: a glimpse called a wave")
+    seen = {}
+    for k, _j, t in T:
+        w = re.findall(r"\S+", t)
+        for i in range(len(w) - 7):
+            g = " ".join(w[i:i + 8])
+            if g in seen and seen[g] != k:
+                err.append(f"repeated clause (sections {seen[g] + 1} and {k + 1}): {g[:60]}")
+                break
+            seen.setdefault(g, k)
+    if (report.get("words") or 0) > report8.MAX_WORDS:
+        err.append(f"words: {report.get('words')} > {report8.MAX_WORDS}")
+    return err

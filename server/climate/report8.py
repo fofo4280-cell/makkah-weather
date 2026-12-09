@@ -1,0 +1,385 @@
+"""The short nightly report (layout 8; Fahad 9 Dec 2026, 07:50 Makkah: «حسن التقرير نختصر شيء كبير منه. نبى نركز فقط
+على الخلاصة ...»). It REPLACES the published layout of the 3 Dec charter (report7) where they differ; report7 still builds
+every section and the internal analysis underneath, and stays the fallback.
+
+Four sections:
+  ١ الخلاصة          today's case region by region and WHAT its rain relies on: convection, the cold northern trough,
+                      or both together. A trough is credited to a region only when its axis really reaches it (an axis
+                      point within 4 degrees of longitude, at or south of the region's latitude + 2, at least 30 m below
+                      normal at 500 hPa) AND the 500 hPa ascent of the engine over that region is at least medium;
+                      «نادر جدًا أن يؤثر الأخدود البارد حتى جيزان ولا حتى عسير». Then what starts today or tomorrow
+                      («اليوم أول يوم ...» / «غدًا تبدأ ...»), and at the end the glimpses (one- or two-day local
+                      chances, never called a wave) with our confidence, occurrence chance and spread in percent.
+  ٢ أماكن الأمطار    regions with their cities and governorates, «مرجحة» and «متوقعة» only («محتملة» dropped).
+  ٣ أقرب موجة خصب   a fertile spell of several days; the MJO track read 40 days ahead (FIR beat, Dr. Khalid's method),
+                      the four warning stages and the five components (report7's section).
+  ٤ الموجات الباردة  (Nov-Apr; heat waves May-Sep): report7's section 8 plus the dry trough signs read as cold pushes:
+                      where the push comes from, the polar trough behind it, the cooling by region, northern rain.
+"""
+import re
+from datetime import date, timedelta
+
+import report2 as R2
+import report6 as R6
+import report7 as R7
+from report2 import ar, jl, sec, ar_date
+
+LAYOUT = 8
+HEAD = ("الخلاصة", "أماكن الأمطار المرجحة والمتوقعة اليوم", "أقرب موجة خصب قادمة", "الموجات الباردة القادمة على السعودية")
+HEAD_HOT = "الموجات الحارة القادمة على السعودية"
+D = tuple(ar(k) for k in range(1, 5))
+MAX_WORDS = 1800
+
+# region centres (lat, lon) for the trough-reach test
+REG_LL = {"جازان": (17.0, 42.7), "نجران": (17.8, 45.5), "عسير": (18.6, 42.6), "الباحة": (20.0, 41.5),
+          "مكة المكرمة": (21.4, 40.4), "المدينة المنورة": (24.5, 39.6), "الرياض": (24.7, 46.7),
+          "الشرقية": (25.5, 49.5), "القصيم": (26.3, 43.9), "حائل": (27.5, 41.7), "تبوك": (28.4, 36.6),
+          "الجوف": (29.9, 39.9), "الحدود الشمالية": (30.9, 41.1)}
+SOUTH = ("جازان", "نجران", "عسير", "الباحة", "مكة المكرمة")
+
+
+def _d(x):
+    return x if isinstance(x, date) else date.fromisoformat(str(x)[:10])
+
+
+def _reg_of(name):
+    return next((k for k in REG_LL if k in name), None)
+
+
+def trough_reach(C, region):
+    """True when a 500 hPa trough really acts on the region today: its axis reaches it and the ascent is there"""
+    ll = REG_LL.get(_reg_of(region) or "")
+    if not ll:
+        return False
+    d0 = C["day0"].isoformat()
+    hit = False
+    for t in C["st"].get("troughs") or []:
+        for x in t["days"]:
+            if x["d"] != d0:
+                continue
+            for la, lo, an in x.get("axis") or []:
+                if abs(lo - ll[1]) <= 4 and la <= ll[0] + 2 and an <= -30:
+                    hit = True
+    if not hit:
+        return False
+    try:
+        import report5 as R5
+        zs = [z for z in C.get("e0") or [] if R5.ZONE_REG.get(z["zone"], "") == _reg_of(region)]
+        if zs:
+            return max(z["comp"]["D"] for z in zs) >= 0.35
+    except Exception:  # noqa: BLE001
+        pass
+    return True
+
+
+def mech_class(m):
+    t = "أخدود" in m
+    c = "حمل" in m or "تضاريس" in m or "تسخين" in m
+    if t and c:
+        return "الحمل الحراري مع الأخدود البارد معًا"
+    if t:
+        return "الأخدود البارد القادم من الشمال"
+    if "طبقي" in m:
+        return "هطول طبقي فوق طبقة رطبة"
+    if "بحري" in m:
+        return "خلايا بحرية ليلية"
+    return "الحمل الحراري" + (" التضاريسي" if "تضاريس" in m else "")
+
+
+def verified_rows(C):
+    """today's rows at «مرجحة» or «متوقعة» only, the trough taken out of every region it does not really reach"""
+    out = []
+    for r in R7.today_rows(C):
+        if not any(w in r[3] for w in ("مرجح", "متوقع")):
+            continue
+        r = list(r)
+        if "أخدود" in r[4] and not trough_reach(C, r[0]):
+            r[4] = ("حمل حراري تضاريسي" if "تضاريس" in r[4] else "حمل حراري")
+            r.append("unverified")
+        out.append(r)
+    return out
+
+
+# ------------------------------------------------------------------ glimpses
+def glimpses(C):
+    """one- or two-day local chances: never a wave (Fahad 9 Dec 2026), each with our confidence, its occurrence chance
+    and its spread in percent. Operating figures, not calibrated: confidence by lead time; occurrence from the hourly
+    engine call inside 6 days, else from the big-picture strength; spread = the wave_rain cover"""
+    import engine as E
+    d0, out = C["day0"], []
+    for x in C.get("wall") or []:
+        if not x.get("glimpse") or _d(x["start"]) < d0:
+            continue
+        lead = (_d(x["start"]) - d0).days
+        conf = 70 if lead <= 2 else 55 if lead <= 5 else 40 if lead <= 9 else 25
+        occ = None
+        if lead <= 6:
+            try:
+                EW = E.wave(C["st"], _d(x["start"]), _d(x["end"]), d0)
+                calls = [z["call"] for _dd, zs in (EW or {}).get("days", []) for z in zs if z["call"]]
+                occ = 70 if "متوقع" in calls else 50 if "مرجح" in calls else 30 if calls else 15
+            except Exception:  # noqa: BLE001
+                occ = None
+        if occ is None:
+            occ = int(min(60, 10 + 15 * (x.get("top") or 0)))
+        cv = (x.get("cover") or 0) * 100
+        regs = list(dict.fromkeys((x.get("regions") or []) + (x.get("land") or [])))[:3]
+        per = ar_date(_d(x["start"])) + ("" if x["end"] == x["start"] else " و" + ar_date(_d(x["end"]), weekday=False))
+        out.append(f"لمحة {per}: فرصة محدودة" + (f" على {R7.regions_text(regs)}" if regs else "")
+                   + f"، لا ترقى إلى موجة؛ ثقتنا بها {ar(conf)}٪، واحتمال حدوثها {ar(occ)}٪، وانتشارها "
+                   + (f"نحو {ar(int(round(cv)))}٪" if cv >= 1 else "أقل من ١٪") + " من مساحة المملكة.")
+    return out[:3]
+
+
+def _starts(C):
+    """«اليوم أول يوم ...» / «غدًا تبدأ ...» for the fertile wave and the cold (or hot) push"""
+    d0, out = C["day0"], []
+    w = C.get("cw") or C.get("nw")
+    if w is not None:
+        lead = (_d(w["start"]) - d0).days
+        regs = list(dict.fromkeys((C.get("fav_e") or []) + (w.get("regions") or []) + (w.get("land") or [])))[:5]
+        heavy = (C.get("fav_e") or [])[:2]
+        if lead in (0, 1):
+            out.append(("اليوم أول يوم من موجة الخصب المطرية" if lead == 0 else "غدًا تبدأ موجة الخصب المطرية على المملكة")
+                       + f" وتمتد حتى {ar_date(_d(w['end']))}" + (f"، وتؤثر على {R7.regions_text(regs)}" if regs else "")
+                       + (f"، ونتوقع أشدها على {jl(heavy)}" if heavy else "") + ".")
+        elif C.get("cw") and (_d(w["start"]) < d0 <= _d(w["end"])):
+            out.append(f"اليوم ضمن موجة الخصب المطرية الممتدة حتى {ar_date(_d(w['end']))}.")
+    try:
+        import thermalreport as TR
+        th = TR.read(C["st"], d0)
+        if th.get("kind") and th.get("a"):
+            a = _d(th["a"])
+            word = "الموجة الباردة" if th["kind"] == "cold" else "الموجة الحارة"
+            if "دون موجة" in (th.get("type") or ""):
+                word = "الاندفاع البارد" if th["kind"] == "cold" else "الاندفاع الحار"
+            regs = R7.regions_text((th.get("regions") or [])[:4])
+            if a == d0:
+                out.append(f"اليوم أول يوم من {word}، ويشمل {regs}.")
+            elif a == d0 + timedelta(days=1):
+                out.append(f"غدًا يبدأ {word}" + (f" ويشمل {regs}" if regs else "")
+                           + (f"، وذروته فجر {ar_date(_d(th['peak']))}" if th.get("peak") and th["kind"] == "cold" else "")
+                           + "؛ وتفصيله في القسم الرابع.")
+    except Exception as e:  # noqa: BLE001
+        print("report8: thermal start not read:", repr(e), flush=True)
+    return out
+
+
+# ------------------------------------------------------------------ 1. the summary
+def s_summary(C, rows):
+    d0 = C["day0"]
+    B = [{"note": R6.run_note(C) + " والأوقات بتوقيت مكة (غرينتش + ٣)."},
+         {"h": f"الخلاصة الجوية | {ar_date(d0)} {ar(d0.year)}"}]
+    land = [r for r in rows if "خلايا بحرية" not in r[4]]
+    if not rows:
+        B.append({"p": "الوضع الراهن: لا مطر مرجح أو متوقع اليوم على أي منطقة؛ والفرص الضعيفة المحتملة لا تُذكر لندرة "
+                       "حدوثها."})
+    else:
+        by = {}
+        for r in rows:
+            by.setdefault(r[0], []).append(r)
+        lines = []
+        for reg, rs in by.items():
+            lv = "متوقعة" if any("متوقع" in r[3] for r in rs) else "مرجحة"
+            cls = list(dict.fromkeys(mech_class(r[4]) for r in rs))
+            heavy = any("غزيرة" in r[3] for r in rs)
+            lines.append(f"{reg}: أمطار {lv}" + (" قد تغزر محليًا" if heavy else "") + "، تعتمد على "
+                         + " و".join(cls) + (" وحده" if cls == ["الحمل الحراري"] or cls == ["الحمل الحراري التضاريسي"] else "")
+                         + ".")
+        B.append({"p": "الوضع الراهن:"})
+        B.append({"ul": lines})
+    tr = R7._trough_today(C)
+    south = [r[0] for r in land if _reg_of(r[0]) in SOUTH]
+    if tr:
+        reach = [k for k in REG_LL if trough_reach(C, k)]
+        if south and not any(_reg_of(s) in reach for s in south):
+            B.append({"p": f"الأخدود: {tr}، ويقتصر أثره على {R7.regions_text(reach) if reach else 'شمال المملكة'}؛ "
+                           f"ولم يثبت وصول محوره وصعوده إلى {jl(list(dict.fromkeys(south)))}، فلا يُنسب إليه مطرها."})
+        elif reach:
+            B.append({"p": f"الأخدود: {tr}، ويصل أثره الفعلي (محوره والصعود عند ٥٠٠ هكتوباسكال) إلى "
+                           f"{R7.regions_text(reach)}."})
+    st_ = _starts(C)
+    if st_:
+        B.append({"p": " ".join(st_)})
+    tca = (C["st"].get("tc") or {}).get("alert")
+    if tca:
+        B.append({"p": tca})
+    try:
+        wf = R6.wave_focus(C)
+    except Exception as e:  # noqa: BLE001
+        print("report8: wave focus failed:", repr(e), flush=True)
+        wf = []
+    B += wf
+    g = glimpses(C)
+    if g:
+        B.append({"p": "لمحات:"})
+        B.append({"ul": g})
+    return sec(HEAD[0], "today", B)
+
+
+# ------------------------------------------------------------------ 2. the rain table
+def s_table(C, rows):
+    if not rows:
+        return sec(HEAD[1], "rain", [{"p": "لا توجد اليوم أماكن بمطر مرجح أو متوقع."}])
+    head = ["المنطقة", "المدن والمحافظات", "التوقيت", "نوع الهطول وشدته", "يعتمد على"]
+    body = [[r[0], r[1], r[2], r[3], mech_class(r[4])] for r in rows]
+    return sec(HEAD[1], "rain", [{"table": {"head": head, "rows": body}}])
+
+
+# ------------------------------------------------------------------ 3. the nearest fertile wave
+SECT_W = ("W1", "W2")
+
+
+def mjo_track(C):
+    """the FIR beat projected 40 days at its present eastward speed: when the active centre sits over the western half
+    (W1/W2, the half that supports the Kingdom) and how strong it is. A projection, said so; the five components are
+    read only inside the model range"""
+    m = ((C["st"].get("fir") or {}).get("mjo") or {})
+    tr = m.get("track") or []
+    if len(tr) < 6:
+        return None
+    spd = ((tr[-1]["lon"] - tr[-6]["lon"]) % 360) / 5
+    if not 2 <= spd <= 15:
+        return (f"مسار التذبذب للأيام الأربعين القادمة: قلبه فوق {R7.SECT[m['sector']]} وحركته غير منتظمة الليلة "
+                f"({R2.n1(spd)} درجة يوميًا)، فلا يُسقط مساره.")
+    d0, edge = C["day0"], _d(m["edge"])
+    seg, cur = [], None
+    for k in range(0, 41):
+        lon = (m["lon"] + spd * ((d0 - edge).days + k)) % 360
+        w = ("E1", "E2", "W1", "W2")[int(lon // 90) % 4]        # firbeat.SECTORS
+        sup = w in SECT_W
+        if cur is None or cur[0] != sup:
+            cur = [sup, k, k]
+            seg.append(cur)
+        cur[2] = k
+    strong = m["amp"] >= m["median"]
+    dam = tr[-1]["a"] - tr[-6]["a"]
+    parts = []
+    for sup, a, b in seg:
+        da, db = d0 + timedelta(days=a), d0 + timedelta(days=b)
+        parts.append(f"{'داعم' if sup else 'غير داعم'} من {ar_date(da, weekday=False)} إلى {ar_date(db, weekday=False)}")
+    nxt = next(((a, b) for sup, a, b in seg if sup and a > 0), None)
+    t = (f"مسار التذبذب للأيام الأربعين القادمة (نبض التذبذب بمنهج فير، مُسقط بسرعته الحالية {ar(int(round(spd)))} "
+         f"درجات يوميًا): " + "، ثم ".join(parts) + ". ")
+    t += (f"والسعة {R2.n1(m['amp'])} {'فوق' if strong else 'دون'} وسيطها و{'تقوى' if dam > 0 else 'تضعف'}، ")
+    if seg[0][0]:
+        t += ("فالإشارة المدارية الحالية داعمة" + (" وقوية" if strong else " لكنها ضعيفة لا تكفي وحدها لموجة خصب")
+              + "؛ وأي موجة فيها تحتاج المكونات الخمسة داخل مدى النماذج.")
+    elif nxt:
+        t += (f"وأقرب عودة للنصف الداعم نحو {ar_date(d0 + timedelta(days=nxt[0]), weekday=False)}، وهي النافذة "
+              "المرشحة لموجة الخصب القادمة، وتُقرأ مكوناتها الخمسة حين تدخل مدى النماذج.")
+    else:
+        t += "ولا يعود القلب إلى النصف الداعم خلال الأيام الأربعين."
+    return t
+
+
+def s_wave(C, base):
+    B = list(base.get("blocks") or [])
+    lead = []
+    try:
+        t = mjo_track(C)
+        if t:
+            lead.append({"p": t})
+    except Exception as e:  # noqa: BLE001
+        print("report8: mjo track failed:", repr(e), flush=True)
+    # «غدًا تبدأ ...» is said once, in the summary (_starts)
+    return sec(HEAD[2], "wave", lead + B)
+
+
+# ------------------------------------------------------------------ 4. the cold waves
+def dry_troughs(C):
+    """trough signs with no moisture, read as cold pushes (Fahad 9 Dec 2026: «لا تجتمع معها الرطوبة ... المحتمل أنها موجة
+    قطبية باردة ... وإذا كان في مطر فهو مرتبط بتأثير الموجة الباردة على المناطق الشمالية»)"""
+    import troughs as TRG
+    st, d0 = C["st"], C["day0"]
+    th = st.get("thermal") or {}
+    days, box = th.get("days") or [], th.get("box") or {}
+    names = {"north": "الشمال", "centre": "الوسط", "east": "الشرق", "west": "الغرب", "south": "الجنوب"}
+    out = []
+    for x in C.get("wall") or []:
+        if not x.get("sign") or x.get("glimpse"):
+            continue
+        ds = _d(x["start"])
+        if (ds - d0).days < 2:
+            continue      # the push of the next days is section 8's own table
+        trk = next((t for t in st.get("troughs") or [] if any(abs((_d(y["d"]) - ds).days) <= 1 for y in t["days"])), None)
+        t = f"إشارة الأخدود {ar_date(ds)} بلا تغذية رطوبية: تُقرأ اندفاعًا باردًا محتملًا لا موجة خصب"
+        if trk:
+            f0 = trk["days"][0]
+            k = min(trk["days"], key=lambda y: y["depth"])
+            polar = f0["lat"] >= 45     # a trough born in the polar/sub-polar belt
+            t += (f"؛ مصدره {'أخدود قطبي ينحدر' if polar else 'أخدود يتقدم'} من {TRG.place(f0['lat'], f0['lon'])} "
+                  f"(مركزه عند {ar(int(f0['lat']))}° شمالًا) "
+                  f"ويتعمق إلى {R2.n1(abs(k['depth']))} ديكامتر دون المعدل، وبرودته عند ٥٠٠ هكتوباسكال "
+                  f"{R2.n1(abs(k.get('cold') or 0))}° دون المعدل، ويمتد محوره حتى {ar(int(k['tip'][0]))}° شمالًا")
+        drops = []
+        if ds.isoformat() in days:
+            i = days.index(ds.isoformat())
+            for key, nm in names.items():
+                v = box.get(key) or []
+                if i < len(v) and i - 1 >= 0:
+                    lo = min(v[i:i + 3]) if v[i:i + 3] else v[i]
+                    dr = v[i - 1] - lo
+                    if dr >= 3:
+                        drops.append((dr, nm, v[i - 1], lo))
+        if drops:
+            drops.sort(reverse=True)
+            t += ("؛ وتهبط حرارة ٨٥٠ هكتوباسكال " + "، و".join(
+                f"على {nm} من {R2.n1(a)} إلى {R2.n1(b)}°م" for _dr, nm, a, b in drops[:3]))
+            t += ("، وهو هبوط يبلغ حد الإنذار (٦ درجات في ثلاثة أيام)" if drops[0][0] >= 6 else "")
+        pw = next((r for r in st.get("pw") or [] if r["d"] == ds.isoformat()), None)
+        npw = ((pw or {}).get("north") or {}).get("pct")
+        t += ("؛ وأي مطر معها مرتبط بمرورها على الشمال، والرطوبة هناك " + (f"{ar(npw)}٪ من المعتاد" if npw else "غير مقروءة")
+              + ("، فلا يُتوقع مطر يُذكر" if npw and npw < 110 else "، فزخات خفيفة ممكنة على الشمال وحده" if npw else "") + ".")
+        out.append(t)
+    return out[:2]
+
+
+def s_cold(C, base):
+    hot = (C["st"].get("thermal") or {}).get("season") == "hot"
+    B = list(base.get("blocks") or [])
+    if not hot:
+        try:
+            dt = dry_troughs(C)
+            if dt:
+                B.append({"h": "قراءة إشارات الأخدود الجافة"})
+                B += [{"p": t} for t in dt]
+        except Exception as e:  # noqa: BLE001
+            print("report8: dry troughs failed:", repr(e), flush=True)
+    return sec(HEAD_HOT if hot else HEAD[3], "thermal", B)
+
+
+# ------------------------------------------------------------------ the whole report
+def build(rep, st, out_dir=None):
+    import report4 as R4
+    import report5 as R5
+    r7 = R7.build(rep, st, out_dir)          # every section of the 3 Dec charter, the analysis underneath
+    C = R4.LAST_C
+    S = {x.get("kind"): x for x in r7.get("sections") or []}
+    rows = verified_rows(C)
+    plan = (lambda c: s_summary(c, rows), lambda c: s_table(c, rows), lambda c: s_wave(c, S.get("wave") or {}),
+            lambda c: s_cold(c, S.get("thermal") or {}))
+    out = []
+    for k, f in enumerate(plan):
+        try:
+            out.append(f(C))
+        except Exception as e:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+            print("report8: section failed:", HEAD[k], repr(e), flush=True)
+            out.append(sec(HEAD[k], "error", [{"p": "تعذّر بناء هذا القسم الليلة، وسيُعاد بناؤه في التحديث القادم."}]))
+    for k, x in enumerate(out):
+        x["heading"] = re.sub(r"^[٠-٩]+\. ", "", x["heading"])
+        x["heading"] = f"{D[k]}. {x['heading']}"
+        R7.no_river(x)
+    new = dict(r7)
+    meth = list(r7.get("method") or [])
+    meth.append("نسب اللمحات تشغيلية غير معايرة: الثقة بحسب بعد الموعد (٧٠٪ حتى يومين، ٥٥٪ حتى خمسة، ٤٠٪ حتى تسعة، ثم "
+                "٢٥٪)، واحتمال الحدوث من حكم المحرك الساعي داخل ستة أيام (متوقع ٧٠٪، مرجح ٥٠٪، محتمل ٣٠٪، ودون ذلك ١٥٪) "
+                "ومن قوة الصورة الكبرى بعدها، والانتشار من نسبة المساحة التي يبلغ فيها مؤشر قابلية الهطول عتبته.")
+    meth.append("لا يُنسب مطر منطقة إلى الأخدود إلا إذا بلغها محوره فعلًا (نقطة منه في حدود ٤ درجات طولًا عند عرضها أو "
+                "جنوبه بدرجتين، و٣٠ مترًا فأكثر دون المعدل عند ٥٠٠ هكتوباسكال) وكان الصعود عند ٥٠٠ فوقها متوسطًا "
+                "فأكثر؛ وجود أخدود فوق الشمال لا يكفي لنسبة مطر الجنوب الغربي ومكة إليه.")
+    new.update({"layout": LAYOUT, "sections": out, "method": meth, "charter": "Fahad 9 Dec 2026 (report8.py)"})
+    new["words"] = R5.report_words(new)
+    return new
