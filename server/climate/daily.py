@@ -161,7 +161,7 @@ def maps_cycle():
 
 # the keys of mjo.json that the maps refresh replaces (the page's maps and their tables); the report and everything
 # it reads stay as the night run wrote them (Fahad: the report once a day at midnight)
-MAP_KEYS = ("rmm_now", "rmm_obs", "rmm_fc", "fit", "rmm_today", "waves", "rmm_jma", "tb", "tc", "olr", "lowwarm", "pw", "pw_ec",
+MAP_KEYS = ("rmm_now", "rmm_obs", "rmm_fc", "fit", "rmm_today", "waves", "rmm_jma", "tb", "tc", "olr", "tv", "lowwarm", "pw", "pw_ec",
             "pw_model", "pw_reg", "days", "legends", "bounds", "geo", "figs", "marks", "tw", "twf", "ksa", "taifc",
             "rsflow", "river", "belt_stack", "mjof", "fig_count", "jet", "fir")
 
@@ -1117,11 +1117,28 @@ def main():
     except Exception as e:  # noqa: BLE001
         print("rmm jma failed:", repr(e), flush=True)
     # tropical convection map with the MJO centre line (convmap.py; Fahad, 19 Nov 2026)
+    # «الحكم المداري»: our own MJO index from CFS clouds and winds, its forecast and the verdict (tropverdict.py;
+    # Fahad, 9 Dec 2026, «الحزمة كاملة»); its fields also draw the envelope line and wind arrows on the convection map
+    tv_out, tvf = None, None
+    try:
+        import tropverdict
+        try:
+            prev_tv = json.load(open(os.path.join(out, "mjo.json"))).get("tv")
+        except Exception:  # noqa: BLE001
+            prev_tv = None
+        tv_out = tropverdict.run(state, datetime.now(timezone.utc).date(), os.path.join(out, "fig"), prev=prev_tv,
+                                 log=lambda *a: print(*a, flush=True))
+        p_ = os.path.join(state, "tv_fields.npz")
+        if os.path.exists(p_):
+            tvf = dict(np.load(p_, allow_pickle=False))
+    except Exception as e:  # noqa: BLE001
+        print("tropical verdict failed:", repr(e), flush=True)
     olr_out = None
     try:
         import convmap
         olr_out = convmap.run(gfs_fields, cycle, os.path.join(out, "fig"), rmm_jma[-1] if rmm_jma else None,
-                              log=lambda *a: print(*a, flush=True))
+                              log=lambda *a: print(*a, flush=True), tvf=tvf,
+                              fir_lon=((fir_out or {}).get("mjo") or {}).get("lon"))
     except Exception as e:  # noqa: BLE001
         print("olr map failed:", repr(e), flush=True)
     # the low-level warm/cold event (2 m / 800 hPa) with its energy panel and 24 h change (lowwarm.py; Fahad, 19 Nov 2026)
@@ -1146,7 +1163,7 @@ def main():
         # the official index lags by two days; today's value is the calibrated GFS estimate
         "rmm_today": next((x for x in fc_rmm if x["d"] == t0.strftime("%Y-%m-%d")), None),
         "waves": wave_rows, "conv": conv_rows, "collide": collide_out, "plains": plains_out, "strat": strat_out, "pattern": pattern_out, "ar": ar_data,
-        "wet_season": wet_season, "enso": enso, "iod": bg.get("iod"), "qbo": bg.get("qbo"), "rmm_jma": rmm_jma, "tb": tb_out, "fir": fir_out, "tc": tc_box.get("tc"), "olr": olr_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
+        "wet_season": wet_season, "enso": enso, "iod": bg.get("iod"), "qbo": bg.get("qbo"), "rmm_jma": rmm_jma, "tb": tb_out, "fir": fir_out, "tc": tc_box.get("tc"), "olr": olr_out, "tv": tv_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
         "days": [dt.strftime("%Y-%m-%d") for dt in days],
         "legends": {"pw": legend(PWA, "الماء القابل للهطول نسبة إلى المعدل", "٪", -100, 300)},
         "bounds": {"pw": [[6, 25], [39, 65]]},
