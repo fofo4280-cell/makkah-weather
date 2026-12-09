@@ -3200,7 +3200,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); mjofCard(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); mjofCard(); twCard(); beltCard();
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "report", true);
   }
 
@@ -4567,6 +4567,33 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("firWin").className = "osc-chip " + (sup ? "on" : "off"); $("firWin").hidden = false;
   }
 
+
+  // «النوافذ الأسبوعية» (weekly.py; Fahad, 9 Dec 2026): weeks 2-4 of the GEFS 35-day run x the MJO projection
+  function wkCard() {
+    const W = (M.st || {}).weekly;
+    const ok = !!(W && W.weeks && W.weeks.length);
+    $("wkCard").hidden = !ok;
+    if (!ok) return;
+    const fD = new Intl.DateTimeFormat(LOC, { timeZone: "UTC", day: "numeric", month: "long" });
+    const dd = (s) => fD.format(dOf(s));
+    const NAME = { 2: "الأسبوع الثاني", 3: "الأسبوع الثالث", 4: "الأسبوع الرابع" };
+    const MJ = { sup: "داعم", supr: "كابح", mid: "انتقالي", weak: "ضعيف لا يرجّح" };
+    const bar = (l, v) => v == null ? "" : `<span>${l}</span><div class="bar"><b style="width:${Math.max(0, Math.min(100, v))}%"></b><i style="inset-inline-start:33.3%"></i></div><span>${num(v)}٪</span>`;
+    $("wkRows").innerHTML = W.weeks.map((x) => {
+      const lg = (x.log || []).map((y) => num(y.p) + "٪").concat([`<b>${num(x.p)}٪</b>`]).join(" ← ");
+      const stab = x.log && x.log.length ? (x.steady ? "ثابت بين التشغيلات" : "متذبذب بين التشغيلات، فالثقة أقل") : "";
+      return `<div class="wk-row"><h4><span>${NAME[x.w]} <span class="d">${dd(x.a)} – ${dd(x.b)}</span></span><span class="wk-tag ${x.cls}">${x.word}${x.weak ? "، إشارة ضعيفة" : ""}</span></h4>`
+        + `<div>فرصة أسبوع أكثر مطرًا من المعتاد: <b>${num(x.p)}٪</b> <span class="d" style="color:var(--muted)">(المعتاد ٣٣٪)</span></div>`
+        + `<div class="wk-m">${bar("أعضاء ممطرة", x.rain)}${bar("أعضاء رطبة", x.pw)}</div>`
+        + `<div class="wk-log">التذبذب في هذا الأسبوع: ${MJ[x.mjo] || "غير متاح"}${lg && x.log && x.log.length ? `. الفرصة في آخر التشغيلات: ${lg}، ${stab}` : ""}.</div></div>`;
+    }).join("");
+    const r = dOf(W.run);
+    $("wkNow").textContent = `تشغيل صباح ${fmtDayD.format(r)}. الخط الأبيض في الشريط حد الثلث، أي ما يعطيه المناخ المعتاد.`;
+    const best = W.weeks.reduce((a, b) => (b.p > a.p ? b : a));
+    const chip = best.p >= 45 ? `أقرب نافذة أكثر مطرًا من المعتاد: ${NAME[best.w]} (${dd(best.a)} – ${dd(best.b)}) بفرصة ${num(best.p)}٪.`
+      : W.weeks.every((x) => x.p <= 25) ? "لا نافذة ممطرة في الأسابيع الثاني إلى الرابع: كلها أقل من المعتاد." : "لا نافذة واضحة في الأسابيع الثاني إلى الرابع: الفرص قريبة من المعتاد.";
+    $("wkChip").textContent = chip; $("wkChip").className = "osc-chip " + (best.p >= 45 ? "on" : "off"); $("wkChip").hidden = false;
+  }
 
   function olrCard() {
     const st = M.st || {};
