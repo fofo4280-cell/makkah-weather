@@ -3382,19 +3382,27 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const CL_W = { sup: "يدعم أمطار المملكة", p2: "لا يدعم أمطار المملكة (الطور ٢)", supr: "يكبح أمطار المملكة", weak: "ضعيف لا يرجّح شيئًا" };
     const TO_W = { sup: "طور داعم", p2: "الطور ٢ غير الداعم", supr: "أطوار كابحة", weak: "حالة ضعيفة لا ترجّح" };
     const conf = (c) => c ? `، والثقة ${c}` : "";
-    const sup = v.now === "sup";
-    let chip = sup ? "الدعم المداري قائم الآن" : v.now === "weak" ? "التذبذب ضعيف الآن، فلا دعم مداري يُعتمد عليه" : "لا دعم مداري لأمطار المملكة الآن";
-    let rows = `<div class="mjo-big"><span>الطور <b>${num(v.phase)}</b></span><span>السعة ${num(v.amp, 2)} (${strength(v.amp)})</span></div>`;
-    rows += `<div class="mjo-row"><span>الآن</span><span class="${sup ? "wet" : "dry"}">الحمل في ${AR_AREA[v.phase]}، و${CL_W[v.now]}</span></div>`;
-    if (sup) {
+    // the state NOW from the official index (JMA RMM) when it is at most 3 days old; ours keeps the forecast
+    // (out-of-sample test 9 Dec 2026: the official index read the present better; Fahad «طبّقهما»)
+    const R = M.st.rmm_now, age = R && R.d ? Math.round((dOf(T.verdict.d) - dOf(R.d)) / 864e5) : 99;
+    const off = R && R.amp != null && age >= 0 && age <= 3;
+    const clsOf = (p) => p.amp < 1 ? "weak" : [7, 8, 1].includes(p.phase) ? "sup" : p.phase === 2 ? "p2" : "supr";
+    const N = off ? { phase: R.phase, amp: R.amp, cls: clsOf(R) } : { phase: v.phase, amp: v.amp, cls: v.now };
+    const sup = N.cls === "sup";
+    let chip = sup ? "الدعم المداري قائم الآن" : N.cls === "weak" ? "التذبذب ضعيف الآن، فلا دعم مداري يُعتمد عليه" : "لا دعم مداري لأمطار المملكة الآن";
+    let rows = `<div class="mjo-big">${N.cls === "weak" ? "<span>بلا طور مؤثر</span>" : `<span>الطور <b>${num(N.phase)}</b></span>`}<span>السعة ${N.amp < 0.1 ? "دون ٠٫١" : num(N.amp, 2)} (${strength(N.amp)})</span></div>`;
+    rows += `<div class="mjo-row"><span>الآن</span><span class="${sup ? "wet" : "dry"}">${N.cls === "weak" ? "" : `الحمل في ${AR_AREA[N.phase]}، و`}${CL_W[N.cls]}${off ? ` (المؤشر الرسمي، ${dd(R.d)})` : ""}</span></div>`;
+    if (off) rows += `<div class="mjo-row"><span>مؤشرنا</span><span>الطور ${num(v.phase)} بسعة ${num(v.amp, 2)}، ${CL_W[v.now]}؛ ومنه التنبؤ بالأسابيع القادمة</span></div>`;
+    if (v.now === "sup") {
       rows += `<div class="mjo-row"><span>متى ينتهي</span><span>${v.until ? `نحو ${dd(v.until)}، ثم ${TO_W[v.next] || ""}${conf(v.until_conf)}` : `مستمر إلى آخر مدى التوقع${conf(v.until_conf)}`}</span></div>`;
     } else if (v.change) {
-      rows += `<div class="mjo-row"><span>التغير القادم</span><span>نحو ${dd(v.change)} إلى ${TO_W[v.change_to] || ""}${conf(v.change_conf)}</span></div>`;
+      rows += `<div class="mjo-row"><span>${off && N.cls !== v.now ? "تغيّر مؤشرنا" : "التغير القادم"}</span><span>نحو ${dd(v.change)} إلى ${TO_W[v.change_to] || ""}${conf(v.change_conf)}</span></div>`;
     }
-    if (!sup) {
+    if (v.now !== "sup") {
       rows += `<div class="mjo-row"><span>متى يعود الدعم</span><span>${v.ret ? `نحو ${dd(v.ret)}${v.ret_end ? ` حتى ${dd(v.ret_end)}` : ""}${conf(v.ret_conf)}${v.ret_agree ? "، وأكده التشغيل السابق" : "، ولم يؤكده تشغيل سابق بعد"}` : `لا عودة في مدى التوقع الموثوق${v.ret_horizon ? ` (حتى ${dd(v.ret_horizon)})` : ""}`}</span></div>`;
-      if (v.ret) chip += `، وقد يعود نحو ${dd(v.ret)}`;
+      if (v.ret && !sup) chip += `، وقد يعود نحو ${dd(v.ret)}`;
     }
+    rows += `<div class="mjo-row"><span>ما يعنيه</span><span>الطور الداعم يجهّز الرطوبة قبل الحالة بسبعة إلى عشرة أيام، والمطر يحتاج أخدودًا يلتقي بها</span></div>`;
     const F = (M.st.fir || {}).mjo, W = (M.st.weekly || {}).weeks;
     const SECW = { E1: "القطاع الشرقي الأول", E2: "القطاع الشرقي الثاني", W1: "القطاع الغربي الأول", W2: "القطاع الغربي الثاني" };
     let cmp = [];
@@ -3402,7 +3410,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (W && W.length) cmp.push(`النوافذ الأسبوعية: ${W.map((x) => `${num(x.p)}٪`).join(" ثم ")} للأسابيع الثاني إلى الرابع (المعتاد ٣٣٪)`);
     if (cmp.length) rows += `<div class="mjo-row"><span>للمقارنة</span><span>${cmp.join("؛ ")}</span></div>`;
     const t = T.test || {};
-    rows += `<p class="hint">الحكم من مؤشرنا وحده: السحب والرياح عند ٨٥٠ و٢٠٠ على خط الاستواء من النظام الموسمي الأمريكي، بطريقة المؤشر الأسترالي، ويوافقه بارتباط ${num((t.bom || [0.91])[0], 2)}. اختبرناه على مواسم ${t.seasons ? "٢٠١٩ إلى ٢٠٢٦" : ""}: بعد يوم في الأطوار ٧ و٨ و١ كان الأسبوع ممطرًا فوق المعتاد في ${num(t.sup || 42)}٪ من المرات، وفي الأطوار ٣ إلى ٦ ${num(t.supr || 32)}٪، وفي الطور ٢ ${num(t.p2 || 16)}٪، والمعتاد ${num(t.base || 33)}٪. والتوقع من تشغيل ${fmtDayD.format(dOf(T.init))}؛ ولا يُعلن عن عودة الدعم بثقة حتى يتفق عليها تشغيلان متتاليان.</p>`;
+    rows += `<p class="hint">الحالة الآن من المؤشر الرسمي للوكالة اليابانية حين يكون حديثًا، لأنه قرأ الحاضر أدق في الاختبار خارج العينة؛ والتنبؤ من مؤشرنا: السحب والرياح عند ٨٥٠ و٢٠٠ على خط الاستواء من النظام الموسمي الأمريكي، بطريقة المؤشر الأسترالي، ويوافقه بارتباط ${num((t.bom || [0.91])[0], 2)}. اختبرناه على مواسم ${t.seasons ? "٢٠١٩ إلى ٢٠٢٦" : ""}: بعد يوم في الأطوار ٧ و٨ و١ كان الأسبوع ممطرًا فوق المعتاد في ${num(t.sup || 42)}٪ من المرات، وفي الأطوار ٣ إلى ٦ ${num(t.supr || 32)}٪، وفي الطور ٢ ${num(t.p2 || 16)}٪، والمعتاد ${num(t.base || 33)}٪. والتوقع من تشغيل ${fmtDayD.format(dOf(T.init))}؛ ولا يُعلن عن عودة الدعم بثقة حتى يتفق عليها تشغيلان متتاليان، وعودة بعد ثمانية أيام فأكثر ثقتها منخفضة لأنها صدقت في ٤٠٪ فقط من الاختبار.</p>`;
     $("mjoNow").innerHTML = `<h3>الحكم المداري</h3><p class="osc-chip ${sup ? "on" : "off"}">${chip}</p>` + rows;
   }
 
