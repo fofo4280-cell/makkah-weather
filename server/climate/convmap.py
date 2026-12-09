@@ -41,7 +41,19 @@ def _proj(jma, when):
             "phase": int(((a - 180) % 360) // 45) + 1, "proj": lead > 0, "on": when.isoformat()}
 
 
-def run(gfs_fields, cycle, fig_dir, jma_last, log=print):
+def _tv_row(tvf, d):
+    """our index on date d from state/tv_fields.npz (tropverdict.py): (envelope lon, amplitude, phase, u850 row) or None"""
+    if not tvf:
+        return None
+    s = d.isoformat()
+    days = [str(x) for x in tvf["days"]]
+    if s not in days:
+        return None
+    i = days.index(s)
+    return float(tvf["env"][i]), float(tvf["amp"][i]), int(tvf["phase"][i]), tvf["u8"][i] if i < len(tvf["u8"]) else None
+
+
+def run(gfs_fields, cycle, fig_dir, jma_last, log=print, tvf=None, fir_lon=None):
     """day 0: the last 24 h of analyses; days 1-15 (Fahad, 19 Nov 2026: «زر الأيام المستقبلية لها وتتغير معها حتى
     آخر تاريخ ممكن»): 24 h means of this run, forecast hours (24k-18, 24k+6], with the MJO line projected"""
     t_end = datetime.strptime(cycle, "%Y%m%d%H").replace(tzinfo=timezone.utc)
@@ -59,7 +71,9 @@ def run(gfs_fields, cycle, fig_dir, jma_last, log=print):
         return None
     t1 = datetime.strptime(max(used), "%Y%m%d%H").replace(tzinfo=timezone.utc) + timedelta(hours=6)
     t0 = datetime.strptime(min(used), "%Y%m%d%H").replace(tzinfo=timezone.utc)
-    draw(acc / len(used), t1, jma_last, os.path.join(fig_dir, "olr_00.png"), fc=False)
+    tv0 = _tv_row(tvf, (t1 - timedelta(hours=12)).date())
+    draw(acc / len(used), t1, None if tvf else jma_last, os.path.join(fig_dir, "olr_00.png"), fc=False, tv=tv0, fir_lon=fir_lon,
+         tv_on=bool(tvf))
     days = [t1.strftime("%Y-%m-%dT%H:%MZ")]
     cent = [centre(acc / len(used))]
     for k in range(1, FC_DAYS + 1):
@@ -77,7 +91,8 @@ def run(gfs_fields, cycle, fig_dir, jma_last, log=print):
         te = t_end + timedelta(hours=24 * k + 6)
         j = _proj(jma_last, (te + timedelta(hours=3)).date()) if jma_last and jma_last.get("r1") is not None else None
         cent.append(centre(acc / n))
-        draw(acc / n, te, j, os.path.join(fig_dir, f"olr_{k:02d}.png"), fc=True)
+        draw(acc / n, te, None if tvf else j, os.path.join(fig_dir, f"olr_{k:02d}.png"), fc=True,
+             tv=_tv_row(tvf, (te - timedelta(hours=12)).date()), lead=k, tv_on=bool(tvf))
         days.append(te.strftime("%Y-%m-%dT%H:%MZ"))
     out = {"t0": t0.strftime("%Y-%m-%dT%H:%MZ"), "t1": t1.strftime("%Y-%m-%dT%H:%MZ"), "cycles": len(used), "days": days,
            "cent": cent}
@@ -102,7 +117,7 @@ def centre(olr):
         return None
 
 
-def draw(olr, t1, jma, path, fc=False):
+def draw(olr, t1, jma, path, fc=False, tv=None, fir_lon=None, lead=0, tv_on=False):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -151,6 +166,40 @@ def draw(olr, t1, jma, path, fc=False):
         else:
             sub = (f"Yellow line: MJO centre from the JMA index on {d:%b} {d.day}, phase {jma['phase']}, "
                    f"amplitude {round(float(jma['amp']), 1)}. " + sub)
+    # our index (tropverdict.py; Fahad, 9 Dec 2026): the MJO cloud-envelope centre of the day, the 850 hPa wind anomaly
+    # along the equator as arrows, and the FIR beat centre (day 0 only) as a faint dashed reference
+    if tv_on:
+        sub = "The deeper the colour, the deeper and higher the convective clouds"
+        if tv:
+            env, amp, ph, u8 = tv
+            if u8 is not None:
+                xs = np.arange(20, 211, 7.5)
+                us = np.interp(xs % 360, np.arange(144) * 2.5, u8, period=360)
+                ax.quiver(xs, np.zeros_like(xs), us, np.zeros_like(xs), transform=ccrs.PlateCarree(), color="#f2f2f2",
+                          scale=70, width=.0022, headwidth=4, headlength=4.5, zorder=6, alpha=.9)
+                sub = "Arrows on the equator: 850 hPa wind anomaly (right = westerly). " + sub
+            x = env if env >= 15 else env + 360
+            if amp >= 1 and 15 <= x <= 215:
+                ax.plot([x, x], [-17, 37], color="#ffd34d", lw=2.2, transform=ccrs.PlateCarree(), zorder=6)
+                ax.text(x, 34.5, f"MJO envelope: phase {ph}, amplitude {amp:.1f}", fontproperties=fb, fontsize=12, color="#ffd34d",
+                        ha="right", va="center", transform=ccrs.PlateCarree(), zorder=7,
+                        bbox=dict(boxstyle="round,pad=0.25", fc="#111", ec="none", alpha=.75))
+                sub = "Yellow line: centre of the MJO cloud envelope from our index. " + sub
+            elif amp >= 1:
+                side = "east of the map (Americas)" if x > 215 else "west of the map (Africa)"
+                ax.text(212 if x > 215 else 18, 34.5, f"MJO envelope {side}: phase {ph}, amplitude {amp:.1f}", fontproperties=fb,
+                        fontsize=12, color="#ffd34d", ha="right" if x > 215 else "left", va="center", transform=ccrs.PlateCarree(),
+                        zorder=7, bbox=dict(boxstyle="round,pad=0.25", fc="#111", ec="none", alpha=.75))
+            else:
+                ax.text(212, 34.5, f"MJO weak (amplitude {amp:.1f}): no centre drawn", fontproperties=fb, fontsize=12,
+                        color="#ddd", ha="right", va="center", transform=ccrs.PlateCarree(), zorder=7,
+                        bbox=dict(boxstyle="round,pad=0.25", fc="#111", ec="none", alpha=.75))
+        if fir_lon is not None and not fc and 15 <= (fir_lon if fir_lon >= 15 else fir_lon + 360) <= 215:
+            xf = fir_lon if fir_lon >= 15 else fir_lon + 360
+            ax.plot([xf, xf], [-17, 37], color="#ffffff", lw=1.2, ls="--", alpha=.45, transform=ccrs.PlateCarree(), zorder=5)
+        if fc and lead > 7:
+            ax.text(18, 34.5, f"Day {lead}: lower confidence", fontproperties=fb, fontsize=12, color="#ff9b7a", ha="left",
+                    va="center", transform=ccrs.PlateCarree(), zorder=7, bbox=dict(boxstyle="round,pad=0.25", fc="#111", ec="none", alpha=.75))
     mk = t1 + timedelta(hours=3)
     stamp = f"{mk:%H}:00 Makkah time, {mk:%a %b} {mk.day}"
     if fc:
