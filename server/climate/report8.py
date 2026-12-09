@@ -12,7 +12,7 @@ Four sections:
                       chances, never called a wave) with our confidence, occurrence chance and spread in percent.
   ٢ أماكن الأمطار    regions with their cities and governorates, «مرجحة» and «متوقعة» only («محتملة» dropped).
   ٣ أقرب موجة خصب   a fertile spell of several days; the MJO track read 40 days ahead (FIR beat, Dr. Khalid's method),
-                      the four warning stages and the five components (report7's section).
+                      the three warning stages and the five components (report7's section).
   ٤ الموجات الباردة  (Nov-Apr; heat waves May-Sep): report7's section 8 plus the dry trough signs read as cold pushes:
                       where the push comes from, the polar trough behind it, the cooling by region, northern rain.
 """
