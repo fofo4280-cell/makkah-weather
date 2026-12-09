@@ -73,7 +73,8 @@ jobs:
             fi
             # a model run that failed (30 Nov and 1 Dec 2026: a runner lost, one part 2 crashed, GFS files late) is run
             # again, only its failed jobs: the other regions and the restart files of part 1 are kept. Up to three tries
-            # in all, for a run started in the last 18 hours that failed in the last 3 hours (not an old cycle), and only the newest real run of each model (a schedule
+            # in all, for a run started in the last 18 hours that failed or was cancelled (8 Dec 2026: the GFS run was cancelled
+            # after two hours and never ran again) in the last 3 hours (not an old cycle), and only the newest real run of each model (a schedule
             # try that only found the cycle done is skipped; an older failure behind a newer run is left alone)
             for w in saudi-model.yml saudi-model-ec.yml; do
               api "actions/workflows/$w/runs?per_page=15" | python3 -c "
@@ -82,7 +83,7 @@ jobs:
           for r in json.load(sys.stdin)['workflow_runs']:
               if (now-t(r['created_at'])).total_seconds() > 64800 or r['status'] != 'completed': break
               if r['conclusion'] in ('success','skipped','cancelled') and (t(r['updated_at'])-t(r['run_started_at'])).total_seconds() < 900: continue
-              if r['conclusion'] in ('failure','timed_out') and r['run_attempt'] < 3 and (now-t(r['updated_at'])).total_seconds() < 10800: print(r['id'], r['run_attempt'])
+              if r['conclusion'] in ('failure','timed_out','cancelled') and r['run_attempt'] < 3 and (now-t(r['updated_at'])).total_seconds() < 10800: print(r['id'], r['run_attempt'])
               break" 2>/dev/null | head -1 | while read -r id att; do
                 if [ -n "$id" ] && ! busy "$w"; then
                   echo "$(date -u +%H:%M) $w run $id failed (try $att): running its failed jobs again"
