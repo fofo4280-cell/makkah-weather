@@ -506,7 +506,11 @@ def moisture_src(C, keys, days, why=True):
             parts.append("نقل بخار الماء المتكامل (IVT، الأوروبي) يبلغ أقصاه على بوابة " + jl(best) + " كجم/م/ث")
         fl = next((rsf[d.isoformat()]["text"] for d in days if d.isoformat() in rsf), None)
         if fl and keys & (WEST | SW):
-            parts.append("وفوق البحر الأحمر: " + jl([x for x in fl[:3]]))
+            said = C.setdefault("_rs_said", set())   # the same flow line in sections 2 and 3 blocks the report
+            k = tuple(fl[:3])
+            parts.append("وفوق البحر الأحمر: " + jl([x for x in fl[:3]]) if k not in said
+                         else "وحال التدفق فوق البحر الأحمر كما وُصف في أقرب موجة")
+            said.add(k)
     rest = [TR.NAME.get(k, k) for k in keys if k not in WEST | SW]
     if rest:
         parts.append(f"أما مسار وصول الرطوبة إلى {jl(rest[:3])} ف{NO_DATA}، إذ لا تُقرأ الليلة بوابات الخليج والربع "
@@ -1199,6 +1203,7 @@ def build(rep, st, out_dir=None):
         C = R4.LAST_C
     # report6 left these in C; reading them again keeps one source of truth
     C.setdefault("e0", [])
+    C["_rs_said"] = set()       # Red Sea flow line said once per build (moisture_src)
     S6 = {x.get("kind"): x for x in r6.get("sections") or []}
     plan = (s_today, lambda c: s_wave(c, full, S6["wave"]), lambda c: s_syn(c, full), s_factors,
             lambda c: s_maps(c, S6["maps"]), lambda c: s_verif(c, S6["verif"]),
