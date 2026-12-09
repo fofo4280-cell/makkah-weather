@@ -3383,7 +3383,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         g += `<text x="${X(l)}" y="${y1+15}" text-anchor="middle" font-size="9.5" fill="${C.muted}">${t}</text>`;
       const obs = T.obs || [], fc = T.fc || [], o = obs[obs.length-1];
       if (!o) return g + "</svg>";
-      obs.slice(-6, -1).filter((x)=>x.amp >= 1).forEach((x,i)=>{ g += `<circle cx="${X(x.env)}" cy="${yt}" r="3.2" fill="${C.ink}" fill-opacity="${(0.18+0.13*i).toFixed(2)}"/>`; });
+      const K0 = (T.verdict || {}).core, trail = K0 && K0.track ? K0.track.slice(-6, -1) : obs.slice(-6, -1).filter((x)=>x.amp >= 1).map((x)=>x.env);
+      trail.forEach((l,i)=>{ g += `<circle cx="${X(l)}" cy="${yt}" r="3.2" fill="${C.ink}" fill-opacity="${(0.18+0.13*i).toFixed(2)}"/>`; });
       const pts = fc.filter((x)=>x.lead % 3 === 0 && x.lead <= 15), grp = [];
       for (const x of pts) {
         const w = x.amp < 1, last = grp[grp.length-1];
@@ -3397,9 +3398,12 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         g += `<line x1="${cx}" y1="${yf+9}" x2="${cx}" y2="${yl-11}" stroke="${C.fc}" stroke-opacity=".4"/>`;
         g += `<text x="${cx}" y="${yl}" text-anchor="middle" font-size="11.5" font-weight="600" fill="${C.fc}">${lab}</text>`;
       });
-      const ref = obs[obs.length-6], cx = X(o.env);
-      if (o.amp >= 1) {
-        const dl = ref ? ((o.env - ref.env + 540) % 360) - 180 : 0, dir = dl > 5 ? 1 : dl < -5 ? -1 : 0;
+      // today's core and its motion: the core tracker (tv.verdict.core, OLR core, 7-day slope) when present, else
+      // our index envelope; the card's «حركة القلب» row and this strip tell one story
+      const K = (T.verdict || {}).core, ref = obs[obs.length-6], cx = X(K ? K.lon : o.env);
+      if (K || o.amp >= 1) {
+        const dl = ref ? ((o.env - ref.env + 540) % 360) - 180 : 0;
+        const dir = K ? (K.dir === "east" ? 1 : K.dir === "west" ? -1 : 0) : dl > 5 ? 1 : dl < -5 ? -1 : 0;
         if (dir) g += `<path d="M${cx+dir*14},${yt-6} L${cx+dir*25},${yt} L${cx+dir*14},${yt+6} Z" fill="${C.ink}"/>`;
         g += `<circle cx="${cx}" cy="${yt}" r="10" fill="${C.ink}" stroke="${C.bg}" stroke-width="2"/>`;
       } else g += `<circle cx="${cx}" cy="${yt}" r="9" fill="none" stroke="${C.ink}" stroke-width="2" stroke-dasharray="3 2"/>`;
@@ -3478,9 +3482,16 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (c.hidden) return;
     $("tvStrip").innerHTML = OSC.stripChart(T);
     const v = T.verdict || {}, o = T.obs[T.obs.length-1], ref = T.obs[T.obs.length-6], dd = (x) => fmtDMo.format(dOf(x));
-    const reg = (l) => { l = ((l % 360) + 360) % 360; return l < 50 || l >= 340 ? "أفريقيا" : l < 100 ? "المحيط الهندي" : l < 145 ? "القارة البحرية" : l < 175 ? "غرب الهادئ" : l < 240 ? "وسط الهادئ" : "الأمريكتين"; };
+    // the same areas as the card's «حركة القلب» row
+    const reg = (l) => { l = ((l % 360) + 360) % 360; return l >= 300 ? "الأمريكتين" : l < 45 ? "شرق أفريقيا" : l < 100 ? "المحيط الهندي" : l < 150 ? "القارة البحرية" : l < 210 ? "غرب الهادئ" : "وسط الهادئ"; };
     let t;
-    if (o.amp < 1) t = "التذبذب ضعيف الآن بلا قلب واضح";
+    const K = v.core;
+    if (K) {   // same wording as the card's «حركة القلب» row (core tracker)
+      const at = K.lon > 180 ? `${num(Math.round(360 - K.lon))}° غربًا` : `${num(Math.round(K.lon))}° شرقًا`;
+      const sp = K.spd != null ? num(Math.round(Math.abs(K.spd))) : "";
+      t = `القلب عند ${at} في ${reg(K.lon)} ` + (K.dir === "east" ? `ويتقدم شرقًا بنحو ${sp} م/ث` : K.dir === "west" ? `ويتراجع غربًا بنحو ${sp} م/ث`
+          : K.dir === "stall" ? "ومتعثر في مكانه" : "وقد تشكّل هناك قبل أيام قليلة");
+    } else if (o.amp < 1) t = "التذبذب ضعيف الآن بلا قلب واضح";
     else {
       const dl = ref ? ((o.env - ref.env + 540) % 360) - 180 : 0;
       t = `القلب فوق ${reg(o.env)} ${dl > 5 ? "ويتقدم شرقًا" : dl < -5 ? "ويتراجع غربًا" : "شبه ثابت"}`;
