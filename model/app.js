@@ -3200,7 +3200,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); mjofCard(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); tvCard(); twCard(); beltCard();
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "report", true);
   }
 
@@ -3336,9 +3336,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const L = [];
       for (let p = 1; p <= 8; p++) { const [a0,a1]=ang(p); L.push({a:(a0+a1)/2, r:2.75, t:String(p), fs:15, w:600, c:[7,8,1].includes(p)?C.fertInk:p===2?"#5f7fb8":"#5c5c5c"}); }
       L.push({a:90,r:2.25,t:"W. PACIFIC",fs:10},{a:270,r:2.25,t:"INDIAN OCEAN",fs:10},{a:0,r:2.2,t:"MARITIME",fs:10},{a:180,r:2.2,t:"AFRICA",fs:10});
-      const f = frame(R, size, [[90,225],[225,270,C.fert2]], L), {X,Y} = f; let g = f.g;
+      const f = frame(R, size, st.tv ? [[90,225]] : [[90,225],[225,270,C.fert2]], L), {X,Y} = f; let g = f.g;
       const cl = (v)=>Math.max(-R+.05,Math.min(R-.05,v));
-      const obs = (st.rmm_obs||[]).slice(-40).map(o=>[cl(o.r1),cl(o.r2),o.d]), fc=(st.rmm_fc||[]).map(o=>[cl(o.r1),cl(o.r2),o.d]);
+      const obs = (st.rmm_obs||[]).slice(st.tv ? -45 : -40).map(o=>[cl(o.r1),cl(o.r2),o.d]), fc=(st.rmm_fc||[]).map(o=>[cl(o.r1),cl(o.r2),o.d]);
       g += fadePath(X,Y,obs,C.ink,2.6);
       for (let i = obs.length-1-7; i >= 0; i -= 7) g += `<circle cx="${X(obs[i][0])}" cy="${Y(obs[i][1])}" r="2.6" fill="${C.muted}"/>` + tag(X(obs[i][0])+7,Y(obs[i][1])+4,dm(obs[i][2]),C.muted);
       const o = obs[obs.length-1];
@@ -3368,13 +3368,52 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     return { phaseChart, firChart };
   })();
 
+  // «الحكم المداري» (tropverdict.py; Fahad, 9 Dec 2026: «قرارا دقيقا ومفيدا وعمليا لقراءة التذبذب»): our own MJO index
+  // from CFS clouds and winds, one verdict: is the support active now, when it ends or changes, when it returns
+  function tvCard() {
+    const T = (M.st || {}).tv;
+    const hc = $("tvHovCard");
+    if (hc) {
+      hc.hidden = !T;
+      if (T) { const u = `${CL}fig/tv_hov.png?v=${encodeURIComponent(M.st.updated)}`; $("tvHovFig").src = u; $("tvHovLink").href = u; }
+    }
+    if (!T || !T.verdict) return;
+    const v = T.verdict, dd = (s) => fmtDMo.format(dOf(s));
+    const CL_W = { sup: "يدعم أمطار المملكة", p2: "لا يدعم أمطار المملكة (الطور ٢)", supr: "يكبح أمطار المملكة", weak: "ضعيف لا يرجّح شيئًا" };
+    const TO_W = { sup: "طور داعم", p2: "الطور ٢ غير الداعم", supr: "أطوار كابحة", weak: "حالة ضعيفة لا ترجّح" };
+    const conf = (c) => c ? `، والثقة ${c}` : "";
+    const sup = v.now === "sup";
+    let chip = sup ? "الدعم المداري قائم الآن" : v.now === "weak" ? "التذبذب ضعيف الآن، فلا دعم مداري يُعتمد عليه" : "لا دعم مداري لأمطار المملكة الآن";
+    let rows = `<div class="mjo-big"><span>الطور <b>${num(v.phase)}</b></span><span>السعة ${num(v.amp, 2)} (${strength(v.amp)})</span></div>`;
+    rows += `<div class="mjo-row"><span>الآن</span><span class="${sup ? "wet" : "dry"}">الحمل في ${AR_AREA[v.phase]}، و${CL_W[v.now]}</span></div>`;
+    if (sup) {
+      rows += `<div class="mjo-row"><span>متى ينتهي</span><span>${v.until ? `نحو ${dd(v.until)}، ثم ${TO_W[v.next] || ""}${conf(v.until_conf)}` : `مستمر إلى آخر مدى التوقع${conf(v.until_conf)}`}</span></div>`;
+    } else if (v.change) {
+      rows += `<div class="mjo-row"><span>التغير القادم</span><span>نحو ${dd(v.change)} إلى ${TO_W[v.change_to] || ""}${conf(v.change_conf)}</span></div>`;
+    }
+    if (!sup) {
+      rows += `<div class="mjo-row"><span>متى يعود الدعم</span><span>${v.ret ? `نحو ${dd(v.ret)}${v.ret_end ? ` حتى ${dd(v.ret_end)}` : ""}${conf(v.ret_conf)}${v.ret_agree ? "، وأكده التشغيل السابق" : "، ولم يؤكده تشغيل سابق بعد"}` : `لا عودة في مدى التوقع الموثوق${v.ret_horizon ? ` (حتى ${dd(v.ret_horizon)})` : ""}`}</span></div>`;
+      if (v.ret) chip += `، وقد يعود نحو ${dd(v.ret)}`;
+    }
+    const F = (M.st.fir || {}).mjo, W = (M.st.weekly || {}).weeks;
+    const SECW = { E1: "القطاع الشرقي الأول", E2: "القطاع الشرقي الثاني", W1: "القطاع الغربي الأول", W2: "القطاع الغربي الثاني" };
+    let cmp = [];
+    if (F && F.sector) cmp.push(`نبض التذبذب في ${SECW[F.sector]}، وهو مرشّح بطيء للمسار لا يدخل في الحكم`);
+    if (W && W.length) cmp.push(`النوافذ الأسبوعية: ${W.map((x) => `${num(x.p)}٪`).join(" ثم ")} للأسابيع الثاني إلى الرابع (المعتاد ٣٣٪)`);
+    if (cmp.length) rows += `<div class="mjo-row"><span>للمقارنة</span><span>${cmp.join("؛ ")}</span></div>`;
+    const t = T.test || {};
+    rows += `<p class="hint">الحكم من مؤشرنا وحده: السحب والرياح عند ٨٥٠ و٢٠٠ على خط الاستواء من النظام الموسمي الأمريكي، بطريقة المؤشر الأسترالي، ويوافقه بارتباط ${num((t.bom || [0.91])[0], 2)}. اختبرناه على مواسم ${t.seasons ? "٢٠١٩ إلى ٢٠٢٦" : ""}: بعد يوم في الأطوار ٧ و٨ و١ كان الأسبوع ممطرًا فوق المعتاد في ${num(t.sup || 42)}٪ من المرات، وفي الأطوار ٣ إلى ٦ ${num(t.supr || 32)}٪، وفي الطور ٢ ${num(t.p2 || 16)}٪، والمعتاد ${num(t.base || 33)}٪. والتوقع من تشغيل ${fmtDayD.format(dOf(T.init))}؛ ولا يُعلن عن عودة الدعم بثقة حتى يتفق عليها تشغيلان متتاليان.</p>`;
+    $("mjoNow").innerHTML = `<h3>الحكم المداري</h3><p class="osc-chip ${sup ? "on" : "off"}">${chip}</p>` + rows;
+  }
+
   function mjoPhase() {
-    const st = M.st, obs = st.rmm_obs || [];
+    const st0 = M.st, T = st0.tv;
+    const st = T && T.obs && T.obs.length ? { rmm_obs: T.obs, rmm_fc: (T.fc || []).slice(0, 15), tv: true } : st0, obs = st.rmm_obs || [];
     $("mjoPhase").innerHTML = obs.length ? OSC.phaseChart(st) : "";
     const o = obs[obs.length - 1], c = $("mjoPhaseChip");
     if (c) {
       c.hidden = !o;
-      if (o) { c.textContent = `الطور ${num(o.phase)} · السعة ${num(o.amp, 2)} · ${o.amp < 1 ? "ضعيف" : "نشط"}`; c.className = "osc-chip " + (o.amp >= 1 && [7, 8, 1, 2].includes(o.phase) ? "on" : "off"); }
+      if (o) { c.textContent = `الطور ${num(o.phase)} · السعة ${num(o.amp, 2)} · ${o.amp < 1 ? "ضعيف" : "نشط"}`; c.className = "osc-chip " + (o.amp >= 1 && (st.tv ? [7, 8, 1] : [7, 8, 1, 2]).includes(o.phase) ? "on" : "off"); }
     }
   }
 
