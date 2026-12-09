@@ -78,6 +78,13 @@ def main():
             st["thermal"] = thermalwave.scan(str(st.get("cycle")))
     except Exception as e:  # noqa: BLE001
         print("thermal scan failed:", repr(e), flush=True)
+    try:   # the surface minima by region for the cold-wave section (report8; Fahad 9 Dec 2026), when not saved tonight
+        if (st.get("tsurf") or {}).get("day") != day.isoformat() and not 5 <= day.month <= 9:
+            import coldwave
+            st["coldwaves"] = coldwave.cold_waves(sa_geo.OpenMeteo(), state, day)
+            st["tsurf"] = {"day": day.isoformat(), "kind": "cold", "r": coldwave.LAST_DAILY.get("cold")}
+    except Exception as e:  # noqa: BLE001
+        print("surface minima not read:", repr(e), flush=True)
     try:   # the zone reading every 3 hours, again when it was saved before the surface collision was read (28 Nov 2026)
         T = st.get("timing") or {}
         if not any("cv" in v for x in T.get("days") or [] for hs in x["z"].values() for v in hs):
