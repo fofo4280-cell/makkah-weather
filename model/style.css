@@ -566,3 +566,17 @@ body.zoom-on { overflow: hidden; }
 #twCard .tw-stage { background: #171717; }
 .tp-now { margin-bottom: 8px; }
 .tp-now.mapv-box { padding: 7px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: .88rem; line-height: 1.6; }
+
+/* «النوافذ الأسبوعية» (9 Dec 2026) */
+.wk-rows { display: grid; gap: 10px; }
+.wk-row { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+.wk-row h4 { margin: 0 0 4px; font-size: 15px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.wk-row h4 span.d { color: var(--muted); font-weight: 400; font-size: 13px; }
+.wk-tag { font-size: 13px; font-weight: 600; padding: 1px 10px; border-radius: 99px; background: rgba(255,255,255,.06); color: #cfcfcf; }
+.wk-tag.wet { background: rgba(74, 134, 245, .16); color: #9cbcf9; }
+.wk-tag.dry { background: rgba(227, 173, 85, .14); color: #e9c27f; }
+.wk-m { display: grid; grid-template-columns: auto minmax(0, 1fr) 2.8em; gap: 4px 8px; font-size: 13px; align-items: center; margin-top: 6px; }
+.wk-m .bar { height: 7px; background: rgba(255,255,255,.07); border-radius: 4px; position: relative; overflow: hidden; }
+.wk-m .bar b { position: absolute; inset-block: 0; inset-inline-start: 0; background: #4a86f5; border-radius: 4px; }
+.wk-m .bar i { position: absolute; inset-block: 0; width: 1px; background: rgba(255,255,255,.5); }
+.wk-log { color: var(--muted); font-size: 12px; margin-top: 6px; }
