@@ -464,6 +464,10 @@ def s_wave(C, full, base):
             wd = [w["start"] + timedelta(days=k) for k in range((w["end"] - w["start"]).days + 1)] if w else []
             B.append({"p": "مصدر الرطوبة وآلية وصولها: " + moisture_src(C, keys, wd) + "."})
             B.append({"p": "اتجاهها: " + trend(C) + "."})
+        elif b.get("h") == "تقييم الموجة":   # the wave is beyond the 3-hourly reading (9 Dec 2026: a 17 Dec wave left
+            # both lines out and the self-check blocked the report)
+            B.append({"p": "مصدر الرطوبة وآلية وصولها: يُقرأ حين تدخل الموجة مدى القراءة الساعية."})
+            B.append({"p": "اتجاهها: " + trend(C) + "."})
         B.append(b)
     if w:
         near = C.get("nw_near")
@@ -507,10 +511,11 @@ def moisture_src(C, keys, days, why=True):
         fl = next((rsf[d.isoformat()]["text"] for d in days if d.isoformat() in rsf), None)
         if fl and keys & (WEST | SW):
             said = C.setdefault("_rs_said", set())   # the same flow line in sections 2 and 3 blocks the report
-            k = tuple(fl[:3])
-            parts.append("وفوق البحر الأحمر: " + jl([x for x in fl[:3]]) if k not in said
+            # each sentence is said once (9 Dec 2026: two days shared their first sentences and blocked the report)
+            new = [x for x in fl[:3] if x not in said]
+            parts.append("وفوق البحر الأحمر: " + jl(new) if new
                          else "وحال التدفق فوق البحر الأحمر كما وُصف في أقرب موجة")
-            said.add(k)
+            said.update(fl[:3])
     rest = [TR.NAME.get(k, k) for k in keys if k not in WEST | SW]
     if rest:
         parts.append(f"أما مسار وصول الرطوبة إلى {jl(rest[:3])} ف{NO_DATA}، إذ لا تُقرأ الليلة بوابات الخليج والربع "
