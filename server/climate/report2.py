@@ -376,6 +376,13 @@ SEC_NAMES = {"s1": "١. الخلاصة التنفيذية", "s2": "٢. توقع�
 # ------------------------------------------------------------------ the whole report
 def build(rep, st):
     """the new layout only (Fahad, 17 Nov 2026): a section that fails is replaced by a note, never by the old text"""
+    try:   # the short report (Fahad 9 Dec 2026, report8.py): four sections; report7 underneath and as the fallback
+        import report8
+        return report8.build(rep, st)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        print("report8: build failed, the 3 Dec charter layout instead:", repr(e), flush=True)
     try:   # the daily report charter (Fahad 3 Dec 2026, docs/REPORT.md): the standing seven sections
         import report7
         return report7.build(rep, st)
