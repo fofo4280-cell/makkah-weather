@@ -3402,6 +3402,21 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       rows += `<div class="mjo-row"><span>متى يعود الدعم</span><span>${v.ret ? `نحو ${dd(v.ret)}${v.ret_end ? ` حتى ${dd(v.ret_end)}` : ""}${conf(v.ret_conf)}${v.ret_agree ? "، وأكده التشغيل السابق" : "، ولم يؤكده تشغيل سابق بعد"}` : `لا عودة في مدى التوقع الموثوق${v.ret_horizon ? ` (حتى ${dd(v.ret_horizon)})` : ""}`}</span></div>`;
       if (v.ret && !sup) chip += `، وقد يعود نحو ${dd(v.ret)}`;
     }
+    // «حركة القلب» (tropverdict.core_track; Fahad 9 Dec 2026 «أضفه سطر تنبيه»): where the convective core is and how it
+    // moves, read from the clouds; a warning line only, it never moves the return date (weak in the 2018-2026 test)
+    const K = v.core;
+    if (K && K.lon != null) {
+      const L = K.lon, KT = K.test || {};
+      const where = L <= 180 ? `${num(Math.round(L))}° شرقًا` : `${num(Math.round(360 - L))}° غربًا`;
+      const area = L < 45 ? "شرق أفريقيا" : L < 100 ? "المحيط الهندي" : L < 150 ? "القارة البحرية" : L < 210 ? "غرب الهادئ" : "وسط الهادئ";
+      const mv = K.dir === "east" ? `ويتقدم شرقًا بنحو ${num(Math.abs(K.spd))} م/ث` : K.dir === "west" ? `ويتراجع غربًا بنحو ${num(Math.abs(K.spd))} م/ث` : K.dir === "stall" ? "ومتعثر في مكانه" : "وقد تشكّل هناك قبل أيام قليلة";
+      let txt = `القلب عند ${where} في ${area} ${mv}`;
+      if (v.now !== "sup" && v.ret) {
+        if (K.dir === "west" || K.dir === "stall") txt += `؛ وفي اختبار ٢٠١٨–٢٠٢٦ تأخرت عودة الدعم عن موعد النموذج أكثر من أربعة أيام في ${num(KT.late_back || 44)}٪ من مثل هذه الحالات مقابل ${num(KT.late_east || 31)}٪ حين يتقدم، فقد يتأخر موعد ${dd(v.ret)}`;
+        else if (K.dir === "east") txt += `؛ وحين يتقدم صدق موعد العودة في ${num(KT.hit_east || 58)}٪ من الاختبار`;
+      }
+      rows += `<div class="mjo-row"><span>حركة القلب</span><span>${txt}</span></div>`;
+    }
     rows += `<div class="mjo-row"><span>ما يعنيه</span><span>الطور الداعم يجهّز الرطوبة قبل الحالة بسبعة إلى عشرة أيام، والمطر يحتاج أخدودًا يلتقي بها</span></div>`;
     const F = (M.st.fir || {}).mjo, W = (M.st.weekly || {}).weeks;
     const SECW = { E1: "القطاع الشرقي الأول", E2: "القطاع الشرقي الثاني", W1: "القطاع الغربي الأول", W2: "القطاع الغربي الثاني" };
