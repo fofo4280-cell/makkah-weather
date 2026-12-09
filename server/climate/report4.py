@@ -117,8 +117,14 @@ def read(st, rep):
     except Exception as e:  # noqa: BLE001
         print("report4: wave set failed:", repr(e), flush=True)
         wl, days, score, fac = [], [], {}, {}
+    # a wave is a wide fertile spell lasting several days (Fahad 9 Dec 2026: «لما أقول موجة يعني موجة خصب واسعة وممتده
+    # لأيام وليس يوم واحد فقط.. اذا كان فيه فرصة يوم واحد لا تذكرها كموجة اذكرها كلمحة في الملخص»): a one-day chance
+    # becomes a «لمحة» (glimpse), never the section's wave; and a trough sign is never promoted to the focus
+    for x in wl:
+        if not x.get("sign") and not x.get("cur") and x["start"] == x["end"]:
+            x["glimpse"], x["sign"] = True, "لمحة"
     C["wl"], C["days"] = wl, days
-    C["nw"] = next((x for x in wl if not x.get("sign")), wl[0] if wl else None)
+    C["nw"] = next((x for x in wl if not x.get("sign")), None)
     C["nb"] = nb_info(st, C["nw"]) if C["nw"] else None
     C["sea0"] = next((x for x in st.get("seacell") or [] if x["d"] == day0.isoformat()), None)
     C["an"] = st.get("analogs")
