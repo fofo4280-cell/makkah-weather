@@ -256,6 +256,23 @@ def _conf(lead):
     return None
 
 
+def now_state(st, today, ours=None):
+    """the state NOW: the official index (JMA RMM, st["rmm_now"]) when it is at most 3 days old, else ours. Out of
+    sample the official index read the present better (sup/supr 41/25 and 51/35 vs ours 36/22 and 45/42); ours keeps
+    the forecast (Fahad 9 Dec 2026 «طبّقهما»)"""
+    r = st.get("rmm_now") or {}
+    try:
+        age = (today - date.fromisoformat(r["d"])).days
+    except Exception:  # noqa: BLE001
+        age = None
+    if age is not None and 0 <= age <= 3 and r.get("amp") is not None:
+        return {"src": "jma", "d": r["d"], "phase": r["phase"], "amp": r["amp"], "cls": cls_of(r)}
+    o = ours or ((st.get("tv") or {}).get("verdict") or {})
+    if o.get("now"):
+        return {"src": "ours", "d": o.get("d"), "phase": o.get("phase"), "amp": o.get("amp"), "cls": o["now"]}
+    return None
+
+
 def verdict(obs, fc, prev):
     """now / until / next / return, each with its date and confidence; a return is 'confirmed' only when the
     previous run saw it too (within 4 days)"""
@@ -279,7 +296,9 @@ def verdict(obs, fc, prev):
     else:
         i = first(lambda c: c == "sup")
         if i is not None and _conf(seq[i][2]):
-            v.update(ret=seq[i][0], ret_lead=seq[i][2], ret_conf=_conf(seq[i][2]))
+            # a return 8 days or more ahead came true only 40 % of the time out of sample (EOF 2018-22, inits 2022-26;
+            # Fahad 9 Dec 2026 chose «طبّقهما»): low confidence beyond the first week
+            v.update(ret=seq[i][0], ret_lead=seq[i][2], ret_conf="عالية" if seq[i][2] <= 7 else "منخفضة")
             j = first(lambda c: c != "sup", i + 3)
             if j is not None:
                 v.update(ret_end=seq[j][0])
