@@ -191,7 +191,10 @@ def run(st, prev, today, log=print):
     if old.get("run") == d.isoformat():
         log("weekly: run", d, "already read")
         return old
-    obs = (st.get("rmm_jma") or st.get("rmm_obs") or [None])[-1]
+    # our own index (tropverdict.py, 9 Dec 2026) when it ran: it tracks BoM RMM (r 0.91/0.92), the index the chances
+    # were tested with, and does not wait for JMA
+    tvo = ((st.get("tv") or {}).get("obs") or [None])[-1]
+    obs = tvo or (st.get("rmm_jma") or st.get("rmm_obs") or [None])[-1]
     weeks = _weeks(C, d, obs, log)
     if not weeks:
         return prev
@@ -221,7 +224,7 @@ def run(st, prev, today, log=print):
         if lg:
             ch = [v["p"] for v in x["log"]] + [x["p"]]
             x["steady"] = max(ch) - min(ch) <= 10
-    out = {"run": d.isoformat(), "weeks": weeks, "hist": hist, "mjo_src": "jma" if st.get("rmm_jma") else "bom",
+    out = {"run": d.isoformat(), "weeks": weeks, "hist": hist, "mjo_src": "ours" if tvo else "jma" if st.get("rmm_jma") else "bom",
            "mjo_amp": obs.get("amp") if obs else None}
     log("weekly:", json.dumps([(x["w"], x["rain"], x["pw"], x["mjo"], x["p"]) for x in weeks]))
     return out

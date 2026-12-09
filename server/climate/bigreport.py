@@ -382,12 +382,25 @@ def strength(st, d):
     v = _vals(st, d)
     c = {}
     m = v["m"]
-    c["mjo"] = min(m["amp"] / 3, 1) if m and st.get("wet_season") and m["amp"] >= 1 and m["phase"] in B.WET_PHASES else 0.0
+    # the tropical verdict (tropverdict.py; Fahad, 9 Dec 2026: the fertility index takes its tropical points from the
+    # verdict, weights unchanged): our index on the day replaces the JMA phase, and the MJO component over the Kingdom
+    # counts in full only on supportive days (phases 7, 8, 1), half on weak days, not at all in phases 2-6
+    tvd = None
+    if st.get("tv"):
+        import tropverdict
+        tvd = tropverdict.day_cls(st["tv"], d)
+        if tvd:
+            m = tvd
+    wetp = {7, 8, 1} if tvd else B.WET_PHASES       # phase 2 gave 16 % wet weeks in our test (base 33 %): no support
+    c["mjo"] = min(m["amp"] / 3, 1) if m and st.get("wet_season") and m["amp"] >= 1 and m["phase"] in wetp else 0.0
     c["warm"] = min(v["w"][1] / 12, 1) if v["w"] and B.favourable(v["w"][0]) else 0.0
     c["pw"] = min(max((v["pw"][0] - 100) / 100, 0), 1) if v["pw"] else 0.0
     c["trough"] = min(max(-v["tr"][0] / 60, 0), 1) if v["tr"] else 0.0
     ref = (st.get("mjof") or {}).get("z_ref") or 10
     c["mjof"] = min(max(-v["mf"][0] / (2 * ref), 0), 1) if v["mf"] else 0.0
+    if tvd:
+        import tropverdict
+        c["mjof"] *= {"sup": 1.0, "weak": 0.5}.get(tropverdict.cls_of(tvd), 0.0)
     r = _tw(st, d, "ros")
     c["ros"] = min(max(-r[0] / (2 * r[1]), 0), 1) if r else 0.0
     c["total"] = round(min(sum(c.values()), 5.0), 2)
