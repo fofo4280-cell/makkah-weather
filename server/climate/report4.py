@@ -121,7 +121,10 @@ def read(st, rep):
     # لأيام وليس يوم واحد فقط.. اذا كان فيه فرصة يوم واحد لا تذكرها كموجة اذكرها كلمحة في الملخص»): a one-day chance
     # becomes a «لمحة» (glimpse), never the section's wave; and a trough sign is never promoted to the focus
     for x in wl:
-        if not x.get("sign") and not x.get("cur") and x["start"] == x["end"]:
+        # 9 Dec 2026 07:50: «الموجة أبو يوم واحد أبو يومين بالكثير ومحدودة على منطقة أو مدينة، هذه فقط المح إليها»
+        n_ = (x["end"] - x["start"]).days + 1
+        lim_ = len(set((x.get("regions") or []) + (x.get("land") or []))) <= 2 or (x.get("cover") or 0) < 0.03
+        if not x.get("sign") and not x.get("cur") and (n_ == 1 or (n_ == 2 and lim_)):
             x["glimpse"], x["sign"] = True, "لمحة"
     C["wl"], C["days"] = wl, days
     C["nw"] = next((x for x in wl if not x.get("sign")), None)
