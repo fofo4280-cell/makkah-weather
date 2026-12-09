@@ -313,20 +313,20 @@ def dry_troughs(C):
                   f"ويتعمق إلى {R2.n1(abs(k['depth']))} ديكامتر دون المعدل، وبرودته عند ٥٠٠ هكتوباسكال "
                   f"{R2.n1(abs(k.get('cold') or 0))}° دون المعدل، ويمتد محوره حتى {ar(int(k['tip'][0]))}° شمالًا")
         drops = []
-        if ds.isoformat() in days:
-            i = days.index(ds.isoformat())
-            for key, nm in names.items():
-                v = box.get(key) or []
-                if i < len(v) and i - 1 >= 0:
-                    lo = min(v[i:i + 3]) if v[i:i + 3] else v[i]
-                    dr = v[i - 1] - lo
-                    if dr >= 3:
-                        drops.append((dr, nm, v[i - 1], lo))
+        for reg, rows_ in (((st.get("tsurf") or {}).get("r")) or {}).items():
+            byd = {r_[0]: r_ for r_ in rows_ if r_[1] is not None}
+            before = byd.get((ds - timedelta(days=1)).isoformat())
+            after = [byd[k] for k in ((ds + timedelta(days=j)).isoformat() for j in range(0, 3)) if k in byd]
+            if before and after:
+                lo = min(after, key=lambda r_: r_[1])
+                if before[1] - lo[1] >= 3:
+                    drops.append((before[1] - lo[1], _rname(reg), before[1], lo))
         if drops:
-            drops.sort(reverse=True)
-            t += ("؛ وتهبط حرارة ٨٥٠ هكتوباسكال " + "، و".join(
-                f"على {nm} من {R2.n1(a)} إلى {R2.n1(b)}°م" for _dr, nm, a, b in drops[:3]))
-            t += ("، وهو هبوط يبلغ حد الإنذار (٦ درجات في ثلاثة أيام)" if drops[0][0] >= 6 else "")
+            drops.sort(key=lambda x: -x[0])
+            t += "؛ وتهبط الصغرى عند السطح " + "، و".join(
+                f"على {nm} من {R2.n1(a)} إلى {R2.n1(lo[1])}°م (أبردها {lo[3]} {R2.n1(lo[4])}°م)" for _dr, nm, a, lo in drops[:3])
+        elif (st.get("tsurf") or {}).get("r"):
+            t += "؛ ولا تهبط الصغرى عند السطح ٣ درجات على أي منطقة حتى الآن"
         pw = next((r for r in st.get("pw") or [] if r["d"] == ds.isoformat()), None)
         npw = ((pw or {}).get("north") or {}).get("pct")
         t += ("؛ وأي مطر معها مرتبط بمرورها على الشمال، والرطوبة هناك " + (f"{ar(npw)}٪ من المعتاد" if npw else "غير مقروءة")
@@ -335,9 +335,55 @@ def dry_troughs(C):
     return out[:2]
 
 
+def _rname(n):
+    return n.removeprefix("منطقة ").strip()
+
+
+def surface(C):
+    """the coldest night ahead for each region at the surface (2 m minimum of its towns, GFS via Open-Meteo, against
+    the ERA5 2001-2020 normals): Fahad 9 Dec 2026 «الموجات الباردة تهمني الدرجات على السطح لا ٨٥٠ والمسبب لها»"""
+    T = C["st"].get("tsurf") or {}
+    R = T.get("r") or {}
+    d0 = C["day0"].isoformat()
+    rows, last = [], None
+    for reg, rs in R.items():
+        rs = [r for r in rs if r[0] >= d0 and r[4] is not None]
+        if not rs:
+            continue
+        last = max(last or rs[-1][0], rs[-1][0])
+        lo = min(rs, key=lambda r: r[4])
+        an = min((r for r in rs if r[2] is not None), key=lambda r: r[2], default=None)
+        rows.append((an[2] if an else 0, [_rname(reg), f"{R2.n1(lo[4]) if lo[4] >= 0 else '‎−' + R2.n1(-lo[4])}°م في {lo[3]}",
+                                         ar_date(_d(lo[0]), weekday=False),
+                                         (f"{'‎−' if an[2] < 0 else '+'}{R2.n1(abs(an[2]))} ({ar_date(_d(an[0]), weekday=False)})"
+                                          if an else "—")]))
+    if not rows:
+        return [{"p": "الصغرى عند السطح لم تُقرأ الليلة."}]
+    rows.sort(key=lambda x: x[0])
+    cold_ = [r for a, r in rows if a <= -2]
+    B = [{"h": "الصغرى المتوقعة عند السطح"},
+         {"table": {"head": ["المنطقة", "أدنى صغرى ومدينتها", "ليلتها", "أكبر انحراف عن المعدل (ليلته)"],
+                    "rows": [r for _a, r in rows]}}]
+    B.append({"p": (f"أشد البرودة نسبةً إلى المعدل على {jl([r[0] for r in cold_[:3]])}" if cold_ else
+                    "الصغرى قريبة من معدلها على كل المناطق، ولا تبلغ أي منطقة حد الموجة (٣ درجات دون المعدل ليلتين)")
+                   + (f" حتى {ar_date(_d(last), weekday=False)}." if last else ".")})
+    return B
+
+
 def s_cold(C, base):
     hot = (C["st"].get("thermal") or {}).get("season") == "hot"
-    B = list(base.get("blocks") or [])
+    B = []
+    for b in base.get("blocks") or []:
+        if (b.get("p") or "").startswith("عند ذروة"):
+            continue           # the 850 hPa reading stays internal; the surface table says it
+        if "table" in b and b["table"]["head"][:1] == ["العنصر"]:
+            b = {"table": {"head": b["table"]["head"],
+                           "rows": [r for r in b["table"]["rows"] if r[0] != "أبرز التأثيرات المتوقعة"]}}
+        B.append(b)
+        if not hot and (b.get("p") or "").startswith("المسبب"):
+            B += surface(C)
+    if not hot and not any(x.get("h") == "الصغرى المتوقعة عند السطح" for x in B):
+        B[1:1] = surface(C)
     if not hot:
         try:
             dt = dry_troughs(C)

@@ -1302,6 +1302,7 @@ def main():
     om = sa_geo.OpenMeteo()
     try:
         status["coldwaves"] = coldwave.cold_waves(om, state, day0)
+        status["tsurf"] = {"day": day0.isoformat(), "kind": "cold", "r": coldwave.LAST_DAILY.get("cold")}
     except Exception as e:
         print("cold waves unavailable:", repr(e), flush=True)
         status["coldwaves"] = None      # None = not read (the early warning says so), [] = read, no wave
