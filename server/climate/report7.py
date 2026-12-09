@@ -447,10 +447,18 @@ def engine_fav(EW):
 # its question in one line; the row of the stage where the section's wave sits is marked. Data not read are said so.
 SECT = {"E1": "المحيط الهندي وأفريقيا", "E2": "القارة البحرية وغرب الهادئ", "W1": "وسط الهادئ وشرقه",
         "W2": "الأمريكتين والأطلسي"}
-STAGES = (("الأولى: الإشارة المدارية", 15, 20, "هل توجد إشارة مدارية تستحق المتابعة؟"),
-          ("الثانية: الاستجابة الدورانية", 10, 15, "هل انعكست الإشارة على الدورة الجوية شمالًا؟"),
-          ("الثالثة: تهيئة بيئة الخصب", 5, 10, "هل تتهيأ بيئة جوية مناسبة فوق السعودية؟"),
-          ("الرابعة: توقع الحالة", 1, 5, "احتمالية الحالة وشدتها ومواقعها"))
+# the three-stage warning sequence (Fahad 9 Dec 2026 18:37 Makkah, replaces the four stages of 9 Dec 07:17): a tropical
+# warning 7-10 days ahead (a supportive phase -> moisture), a dynamic watch ~5 days ahead (an upper trough in the
+# models), then the confirmation (the trough meeting the moisture; lift, stability and where the rain falls).
+# Tested 2019-2026 (Nov-Apr, CHIRPS Kingdom wet weeks, base 34 %): after a supportive phase the Kingdom's precipitable
+# water is above normal 7 and 3 days before a trough (+1.3 / +1.5 mm vs -1.8 / -1.3) and moist forecast weeks follow it
+# 67 % vs 42 %, but the phase alone does not raise the wet rate (35 %); CFS sees 75 % of trough onsets 5 days ahead
+# (+-1 d), a trough alone does not raise it either (34 %); a forecast trough WITH forecast moisture gives 56 %, a dry
+# one 13 % -> the third stage decides.
+STAGES = (("الأولى: الإنذار المداري", 7, 10, "هل ظهر طور داعم يرجّح ارتفاع الرطوبة؟"),
+          ("الثانية: الترقب الديناميكي", 4, 7, "هل تُظهر النماذج أخدودًا علويًا مناسبًا؟"),
+          ("الثالثة: تأكيد موجة الخصب", 1, 4, "هل يلتقي الأخدود بالرطوبة، وأين يهطل المطر؟"))
+CLS_AR = {"sup": "داعم", "p2": "الطور الثاني غير الداعم", "supr": "كابح", "weak": "ضعيف السعة"}
 
 
 def _sn(x, k=1):
@@ -466,48 +474,20 @@ def _d(x):
     return x if isinstance(x, date) else date.fromisoformat(str(x)[:10])
 
 
-def _stage1(C):
-    import bigreport as BR
-    st, d0 = C["st"], C["day0"]
-    said, sup = [], 0
-    m = ((st.get("fir") or {}).get("mjo") or {})
-    if m.get("sector"):
-        tr = m.get("track") or []
-        spd = ((tr[-1]["lon"] - tr[-6]["lon"]) % 360) / 5 if len(tr) >= 6 else None
-        dam = (tr[-1]["a"] - tr[-6]["a"]) if len(tr) >= 6 else 0
-        strong = m["amp"] >= m["median"]
-        west = m["sector"].startswith("W")
-        t = (f"نبض التذبذب: قلبه فوق {SECT[m['sector']]} منذ {ar_date(_d(m['since']), weekday=False)}، سعته "
-             f"{_sn(m['amp'])} {'فوق' if strong else 'دون'} وسيطها {_sn(m['median'])} و{'تقوى' if dam > 0 else 'تضعف'}")
-        if spd and spd > 0.5:
-            t += f"، يتقدم شرقًا نحو {ar(int(round(spd)))} درجات يوميًا"
-            if west:
-                left = int(round((360 - m["lon"]) / spd))
-                t += f" ويغادر النصف الغربي الداعم بعد نحو {_ndays(left)} بسرعته الحالية" if 0 < left <= 30 else ""
-            else:
-                to = int(round(((180 - m["lon"]) % 360) / spd))
-                t += f" ويبلغ النصف الغربي الداعم بعد نحو {_ndays(to)} بسرعته الحالية" if 0 < to <= 30 else ""
-        said.append(t)
-        sup = (2 if strong else 1) if west else 0
-    o = ((st.get("fir") or {}).get("olr") or {})
-    cent = [c for c in ((st.get("olr") or {}).get("cent") or [])]
-    if o.get("sector"):
-        t = f"الأشعة الطويلة الفعلية: {'القطاع نفسه' if o['sector'] == m.get('sector') else 'فوق ' + SECT[o['sector']]}"
-        if cent and cent[0] and cent[-1] and len(cent) > 1:
-            t += (f"، وحزمة الحمل العميق عند {ar(cent[0][0])}° شرقًا ويتوقعها جي إف إس عند {ar(cent[-1][0])}° "
-                  f"بعد {_ndays(len(cent) - 1)}")
-        said.append(t)
-    tw = st.get("tw") or {}
-    if tw.get("days"):
-        days = tw["days"]
-        idx = [k for k, x in enumerate(days) if (d0 + timedelta(days=10)).isoformat() <= x]
-        if idx:
-            ke = sum(tw["kel_ksa"][k] for k in idx) / len(idx)
-            ro = sum(tw["ros_ksa"][k] for k in idx) / len(idx)
-            said.append(f"كلفن {BR.tw_word(ke, tw.get('kel_ref') or 1)} وروسبي {BR.tw_word(ro, tw.get('ros_ref') or 1)} "
-                        f"في آخر أيام المدى")
-            if min(ke, ro) <= -(min(tw.get("kel_ref") or 1, tw.get("ros_ref") or 1)) / 3:
-                sup += 1
+def _troughs_in(C, a, b):
+    """GFS 500 hPa trough tracks with days inside lead days a..b; the part over the eastern Mediterranean,
+    North Africa and the Kingdom (20-50E)"""
+    d0, out = C["day0"], []
+    for t in C["st"].get("troughs") or []:
+        ds = [x for x in t["days"] if a <= (_d(x["d"]) - d0).days <= b and 15 <= x["lon"] <= 60]
+        if ds:
+            out.append(ds)
+    # the track whose axis reaches furthest south is the one that matters for the Kingdom
+    return sorted(out, key=lambda ds: min(x["tip"][0] for x in ds))[:1]
+
+
+def _background(st):
+    """ENSO / IOD / QBO: the background that modulates, never triggers"""
     bg = []
     e = st.get("enso")
     if e:
@@ -522,36 +502,72 @@ def _stage1(C):
     q = st.get("qbo")
     if q:
         bg.append(f"التذبذب شبه الثنائي {'غربي' if q['v'] > 0 else 'شرقي'} ({_sn(q['v'])} م/ث)")
-    if bg:
-        said.append("الخلفية المعدِّلة لا المحفزة: " + "، ".join(bg)
-                    + ("" if i and q else "؛ ولم يُقرأ الليلة " + " ولا ".join(
-                        x for x, ok in (("ثنائي القطب", i), ("شبه الثنائي", q)) if not ok)))
-    if not m.get("sector"):
-        return said, "لا تتوفر بيانات كافية للحسم"
-    v = ("نعم، إشارة داعمة قوية تستحق المتابعة" if sup >= 3 else "نعم، إشارة داعمة تستحق المتابعة" if sup >= 2 else
-         "إشارة داعمة ضعيفة، تُتابع ولا ترفع الإنذار وحدها" if sup == 1 else "لا، القلب المداري في النصف غير الداعم")
-    return said, v
+    return ("الخلفية المعدِّلة لا المحفزة: " + "، ".join(bg)) if bg else None
 
 
-def _troughs_in(C, a, b):
-    """GFS 500 hPa trough tracks with days inside lead days a..b; the part over the eastern Mediterranean,
-    North Africa and the Kingdom (20-50E)"""
-    d0, out = C["day0"], []
-    for t in C["st"].get("troughs") or []:
-        ds = [x for x in t["days"] if a <= (_d(x["d"]) - d0).days <= b and 15 <= x["lon"] <= 60]
-        if ds:
-            out.append(ds)
-    # the track whose axis reaches furthest south is the one that matters for the Kingdom
-    return sorted(out, key=lambda ds: min(x["tip"][0] for x in ds))[:1]
-
-
-def _stage2(C):
-    import troughs as TRG
+def _warn1(C):
+    """stage 1, the tropical warning: the tropical verdict of our MJO index (tropverdict.py) and the moisture it
+    makes likely 7-10 days on"""
     st, d0 = C["st"], C["day0"]
+    tv = st.get("tv") or {}
+    v = tv.get("verdict") or {}
     said = []
-    tr = _troughs_in(C, 10, 15)
-    best = None
-    for ds in tr:
+    if not v.get("now"):
+        return [], NO_DATA
+    import tropverdict as TV
+    ns = TV.now_state(st, d0, v) or {"src": "ours", "phase": v["phase"], "amp": v["amp"], "cls": v["now"]}
+    now = ns["cls"]
+    if ns["src"] == "jma":
+        amp = "دون ٠٫١" if ns["amp"] < 0.1 else _sn(ns["amp"])
+        st_ = (f"ضعيف بلا طور مؤثر (السعة {amp})" if now == "weak"
+               else f"الطور {ar(int(ns['phase']))} بسعة {amp}، {CLS_AR.get(now, now)}")
+        said.append(f"الحالة الآن من المؤشر الرسمي (الوكالة اليابانية، {ar_date(_d(ns['d']), weekday=False)}): "
+                    f"{st_}؛ ومؤشرنا (سحب ورياح ٨٥٠ و٢٠٠) "
+                    f"يقرؤها الطور {ar(int(v['phase']))} بسعة {_sn(v['amp'])}، ومنه التنبؤ")
+    else:
+        said.append(f"مؤشرنا المداري (سحب ورياح ٨٥٠ و٢٠٠): الطور {ar(int(v['phase']))} بسعة {_sn(v['amp'])}، "
+                    f"الحالة الآن {CLS_AR.get(now, now)}")
+    sup_from = None
+    if now == "sup":
+        sup_from = d0
+        if v.get("until"):
+            said.append(f"ويستمر الدعم حتى نحو {ar_date(_d(v['until']), weekday=False)} (ثقة {v.get('until_conf') or 'منخفضة'})")
+        else:
+            said.append("ويستمر الدعم حتى نهاية مدى التنبؤ المداري")
+    elif v.get("ret"):
+        sup_from = _d(v["ret"])
+        conf = v.get("ret_conf") or "منخفضة"
+        said.append(f"ويعود الطور الداعم نحو {ar_date(sup_from, weekday=False)} (ثقة {conf}"
+                    + ("، ووافقه تشغيل الأمس" if v.get("ret_agree") else "، ولم يره تشغيل الأمس بعد") + ")")
+    else:
+        said.append("ولا يعود الطور الداعم خلال مدى التنبؤ المداري")
+    if sup_from is not None:
+        said.append(f"فارتفاع الرطوبة فوق المملكة مرجح من نحو {ar_date(sup_from + timedelta(days=3), weekday=False)}، "
+                    "ويبقى نحو عشرة أيام بعد آخر يوم داعم")
+    said.append("في اختبار ٢٠١٩–٢٠٢٦ سبق الطورُ الداعم ارتفاعَ الرطوبة بسبعة إلى عشرة أيام (أسابيع رطبة ٦٧٪ مقابل "
+                "٤٢٪)، لكنه وحده لا يرفع نسبة المطر دون أخدود")
+    bg = _background(st)
+    if bg:
+        said.append(bg)
+    if now == "sup":
+        return said, "نعم، إنذار مداري قائم: الرطوبة مرجحة الارتفاع، والمطر ينتظر الأخدود"
+    if v.get("ret") and v.get("ret_conf") == "عالية":
+        return said, (f"إنذار مداري مرتقب نحو {ar_date(_d(v['ret']), weekday=False)}"
+                      + ("" if v.get("ret_agree") else "، يُثبَّت إذا أكده تشغيل الغد"))
+    if v.get("ret") and (v.get("ret_lead") or 99) <= 14:
+        return said, (f"إنذار مداري مبدئي نحو {ar_date(_d(v['ret']), weekday=False)} بثقة منخفضة، يُثبَّت حين يقترب "
+                      "إلى أسبوع")
+    if v.get("ret"):
+        return said, "إشارة بعيدة منخفضة الثقة، تُتابع ولا ترفع الإنذار"
+    return said, "لا إنذار مداري: " + ("الطور الثاني غير داعم" if now == "p2" else "الحالة الحالية غير داعمة")
+
+
+def _warn2(C):
+    """stage 2, the dynamic watch: an upper trough in the models about 5 days ahead (GFS 500 hPa tracks, 3-8 days)"""
+    import troughs as TRG
+    st = C["st"]
+    said, best = [], None
+    for ds in _troughs_in(C, 3, 8):
         k = min(ds, key=lambda x: x["depth"])
         tip = min(ds, key=lambda x: x["tip"][0])["tip"]
         lons = [x["lon"] for x in ds]
@@ -559,115 +575,95 @@ def _stage2(C):
              f"{_sn(abs(k['depth']))} ديكامتر، وطرفه حتى {ar(int(tip[0]))}° شمالًا")
         if len(ds) > 1:
             sp = (lons[-1] - lons[0]) / (len(ds) - 1)
-            t += (f"؛ مخطط الزمن والطول: محوره {'بطيء شبه ثابت' if abs(sp) < 4 else 'يتقدم شرقًا' if sp > 0 else 'يتراجع غربًا'} "
-                  f"من {ar(int(lons[0]))}° إلى {ar(int(lons[-1]))}° شرقًا")
+            t += f"، ومحوره {'بطيء شبه ثابت' if abs(sp) < 4 else 'يتقدم شرقًا' if sp > 0 else 'يتراجع غربًا'}"
         said.append(t)
-        if best is None or tip[0] < best[0]:
-            best = (tip[0], k["depth"])
-    tw = st.get("tw") or {}
-    if tw.get("days"):
-        import bigreport as BR
-        idx = [k for k, x in enumerate(tw["days"]) if 10 <= (_d(x) - d0).days <= 15]
-        if idx:
-            ro = min(tw["ros_ksa"][k] for k in idx)
-            said.append(f"قطار روسبي فوق المملكة {BR.tw_word(ro, tw.get('ros_ref') or 1)} في هذه النافذة")
-    said.append("المصدر جي إف إس وحده؛ الأوروبي ومجموعتا التجميع لا تُقرأ لهذا المدى بعد")
+        east = max(ds, key=lambda x: x["tip"][1])      # the furthest east the tip gets in the window
+        cand = (tip[0], k["depth"], k["d"], east["tip"][1] >= 32)
+        if best is None or (cand[3], -cand[0]) > (best[3], -best[0]):
+            best = cand
+    said.append("المصدر جي إف إس؛ وفي اختبار ٢٠١٩–٢٠٢٦ التقط النموذج ثلاثة أرباع الأخاديد قبل خمسة أيام، والأخدود "
+                "وحده لا يرفع نسبة المطر")
     if best is None:
-        return said, "لا، لا أخدود فوق شرق المتوسط أو شمال أفريقيا في هذه النافذة"
+        return said, "لا، لا أخدود علوي فوق شرق المتوسط أو شمال أفريقيا خلال الأيام الثمانية القادمة"
+    if best[0] <= 30 and not best[3]:
+        return said, "جزئيًا، أخدود يمتد جنوبًا غرب البحر الأحمر ولا يبلغ طرفه أطوال المملكة بعد، ويُتابع تقدمه شرقًا"
     if best[0] <= 30 and best[1] <= -8:
-        return said, "نعم، أخدود يصل طرفه إلى عروض المملكة"
+        return said, f"نعم، أخدود مناسب يصل طرفه إلى عروض المملكة نحو {ar_date(_d(best[2]), weekday=False)}"
     if best[0] <= 30:
         return said, "جزئيًا، أخدود ضحل يصل طرفه إلى عروض المملكة ولم يتعمق بعد"
     return said, "جزئيًا، أخدود شمالي لم يمتد طرفه جنوبًا بعد"
 
 
-def _stage3(C):
-    st, d0 = C["st"], C["day0"]
-    said, pts = [], 0
-    tr = _troughs_in(C, 5, 10)
-    reach = False
-    for ds in tr:
-        a, k = ds[0], min(ds, key=lambda x: x["depth"])
-        tip = min(x["tip"][0] for x in ds)
-        reach |= tip <= 30
-        said.append(f"الأخدود {'يتعمق' if k['depth'] < a['depth'] - 1 else 'لا يتعمق'} "
-                    f"({_sn(abs(a['depth']))} ثم {_sn(abs(k['depth']))} ديكامتر) وطرفه حتى {ar(int(tip))}° شمالًا")
-    if reach:
-        pts += 1
-    rv = st.get("river") or {}
-    rows = [r for r in rv.get("rows") or [] if 5 <= (_d(r["d"]) - d0).days <= 10]
-    gate = rv.get("gate") or {}
-    if rows:
-        g, r = max(((g, r) for r in rows for g in (r.get("g") or {})), key=lambda gr: gr[1]["g"][gr[0]] / (gate.get(gr[0]) or 200))
-        val = r["g"][g]
-        said.append(f"التدفق الرطوبي أقصاه {ar(int(val))} كجم/م/ث على بوابة {GATE.get(g, g)} {ar_date(_d(r['d']), weekday=False)}"
-                    f" ({'فوق' if val >= (gate.get(g) or 200) else 'دون'} عتبة الدعم {ar(int(gate.get(g) or 200))})")
-        pts += val >= (gate.get(g) or 200)
-    pw = [r for r in st.get("pw") or [] if 5 <= (_d(r["d"]) - d0).days <= 10]
-    if pw:
-        reg = {"west": "الغرب", "southwest": "الجنوب الغربي", "central": "الوسط", "east": "الشرق", "north": "الشمال"}
-        k, r = max(((k, r) for r in pw for k in reg if isinstance(r.get(k), dict)), key=lambda kr: kr[1][kr[0]]["pct"])
-        p = r[k]["pct"]
-        said.append(f"الماء القابل للهطول أعلى قيمه {ar(p)}٪ من المعتاد على {reg[k]} {ar_date(_d(r['d']), weekday=False)}")
-        pts += p >= 120
-    ing = [r for r in st.get("ingr") or [] if 5 <= (_d(r["d"]) - d0).days <= 10]
-    if ing:
-        r = max(ing, key=lambda x: x.get("ksa") or 0)
-        sh = (r.get("ksa") or 0) * 100
-        said.append("مؤشر المكونات (الرطوبة والتقارب السطحي والتباعد العلوي والرفع وعدم الاستقرار معًا) "
-                    + (f"أعلاه نحو {ar(int(round(sh)))}٪ من مساحة المملكة {ar_date(_d(r['d']), weekday=False)}"
-                       if sh >= 0.5 else "دون ١٪ من المملكة طوال النافذة، فلا يتوافق التباعد العلوي مع الرفع والرطوبة"))
-        pts += sh >= 3
-    if not said:
-        return said, "لا تتوفر بيانات كافية للحسم"
-    sync = bool(ing) and (max(r.get("ksa") or 0 for r in ing) * 100 >= 3)
-    v = ("نعم، تتهيأ بيئة خصب: أخدود ورطوبة ومكونات متزامنة" if pts >= 3 and sync else
-         "جزئيًا، الأخدود والرطوبة حاضران لكن المكونات لا تتزامن فوق المملكة" if reach and pts >= 2 else
-         "جزئيًا، " + ("الأخدود حاضر والرطوبة أو التزامن ناقص" if reach else "الرطوبة حاضرة بلا أخدود يرفعها")
-         if pts >= 1 else "لا، لا تجتمع الرطوبة والرفع فوق المملكة في هذه النافذة")
-    return said, v
-
-
-def _stage4(C):
+def _warn3(C):
+    """stage 3, the confirmation: does the trough meet the moisture over the Kingdom (0-5 days), then lift,
+    stability and where the rain falls (the hourly engine of the nearest case)"""
     import engine as E
-    d0 = C["day0"]
-    w = next((x for x in C.get("wall") or [] if 0 <= (_d(x["start"]) - d0).days <= 5), None)
+    st, d0 = C["st"], C["day0"]
     said = []
-    if w is None:
-        return ["لا موجة ولا إشارة أخدود في الأيام الخمسة القادمة"], "لا حالة متوقعة في هذه النافذة"
-    EW = C.get("ew") if w is C.get("nw") else E.wave(C["st"], _d(w["start"]), _d(w["end"]), d0)
-    per = ar_date(_d(w["start"]), weekday=False) + (" (لمحة يوم واحد)" if w.get("glimpse") else "")
-    if not EW:
-        return [f"حالة {per} خارج القراءة الساعية"], "لا تتوفر بيانات كافية للحسم"
-    c = EW["comp"]
-    fav = engine_fav(EW)[:3]
-    said.append(f"حالة {per}: الصعود عند ٥٠٠ {E.comp_word(c['D'])}، ومكوّن الرطوبة {E.comp_word(c['M'])}، "
-                f"ومكوّن الطاقة مع الكبح {E.comp_word(c['I'])}، ومكوّن الرفع {E.comp_word(c['T'])}")
-    said.append("تباين أعضاء التجميع لا يُحسب ليلًا بعد؛ ونموذجنا عالي الدقة يحدد التوزيع في أول ٣٣ ساعة فقط")
-    calls = [z["call"] for _d_, zs in EW["days"] for z in zs if z["call"]]
-    best = "متوقعة" if "متوقع" in calls else "مرجحة" if "مرجح" in calls else "محتملة" if calls else "ضعيفة"
-    # the /5 figure only beside the components table of the section's own wave (check7: no strength without weights)
-    v = (f"الحالة {best}، شدتها {EW['grade']}" + (f" ({R2.n1(EW['S'])} من ٥)" if w is C.get("nw") else "")
-         + (f"، ومواقعها {jl(fav)}" if fav else ""))
-    return said, v
+    tdays = {}                       # days (0-5) when a trough axis reaches the Kingdom's latitudes
+    for t in st.get("troughs") or []:
+        for x in t["days"]:
+            if 0 <= (_d(x["d"]) - d0).days <= 5 and x["tip"][0] <= 30 and 32 <= x["tip"][1] <= 56:
+                tdays[x["d"]] = min(tdays.get(x["d"], 99), x["tip"][0])
+    reach = bool(tdays)
+    reg = {"west": "الغرب", "southwest": "الجنوب الغربي", "central": "الوسط", "east": "الشرق", "north": "الشمال"}
+    pw = {r["d"]: r for r in st.get("pw") or [] if 0 <= (_d(r["d"]) - d0).days <= 5}
+    both = []                        # trough days with precipitable water >= 120 % of normal somewhere the same day
+    for d in sorted(tdays):
+        r = pw.get(d)
+        if r:
+            k = max((k for k in reg if isinstance(r.get(k), dict)), key=lambda k: r[k]["pct"], default=None)
+            if k and r[k]["pct"] >= 120:
+                both.append((d, k, r[k]["pct"]))
+    meet = bool(both)
+    if meet:
+        d, k, p = max(both, key=lambda x: x[2])
+        said.append(f"يلتقي الأخدود بالرطوبة {jl([ar_date(_d(x[0]), weekday=False) for x in both[:3]])}، "
+                    f"وأعلاها الماء القابل للهطول {ar(p)}٪ من المعتاد على {reg[k]} {ar_date(_d(d), weekday=False)}")
+    elif reach:
+        said.append(f"يبلغ الأخدود عروض المملكة {jl([ar_date(_d(x), weekday=False) for x in sorted(tdays)[:3]])} "
+                    "والرطوبة دون ١٢٠٪ من المعتاد في أيامه، فلا يلتقيان")
+    else:
+        said.append("لا يبلغ أخدودٌ عروض المملكة في الأيام الخمسة القادمة")
+    said.append("في الاختبار: أخدود مع رطوبة ٥٦٪ أسابيع رطبة، وأخدود جاف ١٣٪")
+    w = next((x for x in C.get("wall") or [] if 0 <= (_d(x["start"]) - d0).days <= 5), None)
+    if w is not None:
+        EW = C.get("ew") if w is C.get("nw") else E.wave(st, _d(w["start"]), _d(w["end"]), d0)
+        per = ar_date(_d(w["start"]), weekday=False) + (" (لمحة يوم واحد)" if w.get("glimpse") else "")
+        if EW:
+            c = EW["comp"]
+            said.append(f"حالة {per}: الصعود عند ٥٠٠ {E.comp_word(c['D'])}، ومكوّن الرطوبة {E.comp_word(c['M'])}، "
+                        f"ومكوّن الطاقة مع الكبح {E.comp_word(c['I'])}، ومكوّن الرفع {E.comp_word(c['T'])}")
+            fav = engine_fav(EW)[:3]
+            calls = [z["call"] for _d_, zs in EW["days"] for z in zs if z["call"]]
+            best = "متوقعة" if "متوقع" in calls else "مرجحة" if "مرجح" in calls else "محتملة" if calls else "ضعيفة"
+            return said, (f"الحالة {best}، شدتها {EW['grade']}" + (f" ({R2.n1(EW['S'])} من ٥)" if w is C.get("nw") else "")
+                          + (f"، ومواقعها {jl(fav)}" if fav else "")
+                          + ("" if meet else "؛ دون التقاء أخدود ورطوبة على مستوى المملكة"))
+        said.append(f"حالة {per} خارج القراءة الساعية")
+    if reach and not meet:
+        return said, "لا، أخدود جاف: اندفاع بارد محتمل لا موجة خصب"
+    if meet:
+        return said, "التقاء الأخدود بالرطوبة قائم، والمكونات لا تتزامن بعد في حالة محددة"
+    return said, "لا تأكيد: لا يلتقي أخدود بالرطوبة فوق المملكة في الأيام الخمسة القادمة"
 
 
 def stages(C):
-    """the four warning stages inside section 2: one row each (what tonight's data show | the stage's answer)"""
+    """the three warning stages inside section 2: one row each (what tonight's data show | the stage's answer)"""
     rows, lead = [], None
     w = C.get("nw")
     if w is not None:
         lead = (_d(w["start"]) - C["day0"]).days
     for k, (name, a, b, q) in enumerate(STAGES):
         try:
-            said, v = (_stage1, _stage2, _stage3, _stage4)[k](C)
+            said, v = (_warn1, _warn2, _warn3)[k](C)
         except Exception as e:  # noqa: BLE001
             print("report7: stage", k + 1, "failed:", repr(e), flush=True)
             said, v = [], "تعذرت القراءة الليلة"
-        here = lead is not None and (a <= lead <= b or (k == 3 and lead < 1) or (k == 0 and lead > 20))
-        rows.append([f"{name} ({ar(a)}–{ar(b)} {'يومًا' if b > 10 else 'أيام'})" + (" ◀ الموجة هنا" if here else ""),
+        here = lead is not None and (a <= lead <= b or (k == 2 and lead < 1) or (k == 0 and lead > 10))
+        rows.append([f"{name} (قبل الحالة {ar(a)}–{ar(b)} {'أيام' if b <= 10 else 'يومًا'})" + (" ◀ الموجة هنا" if here else ""),
                      "؛ ".join(said) or "—", v])
-    return [{"h": "مراحل الإنذار الأربع"},
+    return [{"h": "تسلسل الإنذار الثلاثي"},
             {"table": {"head": ["المرحلة ونافذتها", "ما تقوله بيانات الليلة", "الحكم"], "rows": rows}}]
 
 
@@ -685,7 +681,7 @@ def s_wave(C, full, base):
         print("report7: stages failed:", repr(e), flush=True)
     for b in base["blocks"]:
         if st4 and (b.get("h") == "تطور الموجة يومًا بيوم" or b.get("h") == "موجات الخصب وإشاراتها حتى نهاية مدى التوقع"):
-            B += st4            # the four warning stages lead the study, before the day-by-day table
+            B += st4            # the three warning stages lead the study, before the day-by-day table
             st4 = []
         if b.get("h") == "موجات الخصب وإشاراتها حتى نهاية مدى التوقع":
             skip = True            # replaced by the charter's table below
@@ -1234,12 +1230,11 @@ def method():
         R6.METHOD,
         "قوة الموجة على مستوى المملكة (الصورة الكبرى): من التذبذب المداري والموجات المدارية والرطوبة والأخدود، وهي "
         "مقياس مستقل عن قوة تزامن المكونات المحلية.",
-        "مراحل الإنذار الأربع في أقرب موجة: الإشارة المدارية (١٥–٢٠ يومًا: نبض التذبذب بمنهج فير، والأشعة الطويلة "
-        "الفعلية والمتوقعة، وكلفن وروسبي، والنينيو وثنائي القطب الهندي وشبه الثنائي خلفيةً معدِّلة لا محفزًا)، ثم "
-        "الاستجابة الدورانية (١٠–١٥ يومًا: أخاديد ٥٠٠ فوق شرق المتوسط وشمال أفريقيا وتقدمها بالطول عبر الأيام، وقطار "
-        "روسبي)، ثم تهيئة بيئة الخصب (٥–١٠ أيام: تعمق الأخدود، والتدفق الرطوبي على بواباته، والماء القابل للهطول، "
-        "ومؤشر المكونات المتزامنة)، ثم توقع الحالة (١–٥ أيام: المحرك الساعي ومناطقه). والنوافذ نوافذ تحليل لا مواعيد "
-        "ثابتة؛ فقد تظهر الاستجابة مبكرًا أو متأخرة أو لا تتطور أصلًا.",
+        "تسلسل الإنذار الثلاثي في أقرب موجة: الإنذار المداري (قبل الحالة ٧–١٠ أيام: طور داعم من مؤشرنا المداري يرجّح "
+        "ارتفاع الرطوبة)، ثم الترقب الديناميكي (٤–٧ أيام: أخدود ٥٠٠ هكتوباسكال مناسب في جي إف إس)، ثم تأكيد موجة الخصب "
+        "(١–٤ أيام: التقاء الأخدود بالرطوبة، ثم الرفع والاستقرار والتوزيع من المحرك الساعي). واختبار ٢٠١٩–٢٠٢٦: الطور "
+        "الداعم يسبق الرطوبة بسبعة إلى عشرة أيام ولا يرفع المطر وحده، والأخدود يُلتقط قبل خمسة أيام في ثلاثة أرباع الحالات "
+        "ولا يرفع المطر وحده، والتقاؤهما ٥٦٪ أسابيع رطبة مقابل ١٣٪ للأخدود الجاف. والنوافذ نوافذ تحليل لا مواعيد ثابتة.",
         "مطر النماذج يُقرأ بعد تثبيت التوقع فقط، ويُسجل الفرق في سجل الاستقلالية، ولا يغيّر الحكم.",
         "التحقق: يُحفظ حكم كل ليلة على المناطق الثلاث عشرة ويُقارن بأمطار الأقمار الصناعية (بيرسيان الآني، بالأشعة "
         "تحت الحمراء، وهي تقلل من عواصف الجبال الصغيرة) بعد يومين؛ والحدث حكم «متوسطة» فأكثر ورصد ملم فأكثر على ٢٪ من "
