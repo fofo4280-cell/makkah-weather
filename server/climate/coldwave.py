@@ -17,6 +17,9 @@ import sa_geo as G
 import today as T
 
 
+LAST_DAILY = {}     # kind -> {region: [[date, mean of its towns, anomaly, coldest (hottest) town, its value]]}
+
+
 def cold_waves(om, state_dir, day0, days=16, log=print):
     return waves(om, state_dir, day0, "cold", days, log)
 
@@ -60,6 +63,11 @@ def waves(om, state_dir, day0, kind="cold", days=16, log=print):
             ext = (min(vals) if cold else max(vals)) if vals else (np.nan, "")
             rows.append((dd, float(np.mean(an)) if an else np.nan, ext, vals))
         by_region[r["name"]] = rows
+    # the surface reading day by day for every region (Fahad 9 Dec 2026: «الموجات الباردة تهمني الدرجات على السطح
+    # لا ٨٥٠ والمسبب لها»), kept for report8 whether or not a wave is found
+    LAST_DAILY[kind] = {name: [[dd.isoformat(), round(float(np.mean([v for v, _t in vals])), 1) if vals else None,
+                                round(an, 1) if np.isfinite(an) else None, ext[1], round(float(ext[0]), 1) if vals else None]
+                               for dd, an, ext, vals in rows] for name, rows in by_region.items()}
     eps = []
     for name, rows in by_region.items():
         run = []
