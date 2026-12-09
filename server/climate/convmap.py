@@ -61,6 +61,7 @@ def run(gfs_fields, cycle, fig_dir, jma_last, log=print):
     t0 = datetime.strptime(min(used), "%Y%m%d%H").replace(tzinfo=timezone.utc)
     draw(acc / len(used), t1, jma_last, os.path.join(fig_dir, "olr_00.png"), fc=False)
     days = [t1.strftime("%Y-%m-%dT%H:%MZ")]
+    cent = [centre(acc / len(used))]
     for k in range(1, FC_DAYS + 1):
         acc, n = None, 0
         for h in range(24 * k - 12, 24 * k + 7, 6):
@@ -75,13 +76,30 @@ def run(gfs_fields, cycle, fig_dir, jma_last, log=print):
             break
         te = t_end + timedelta(hours=24 * k + 6)
         j = _proj(jma_last, (te + timedelta(hours=3)).date()) if jma_last and jma_last.get("r1") is not None else None
+        cent.append(centre(acc / n))
         draw(acc / n, te, j, os.path.join(fig_dir, f"olr_{k:02d}.png"), fc=True)
         days.append(te.strftime("%Y-%m-%dT%H:%MZ"))
-    out = {"t0": t0.strftime("%Y-%m-%dT%H:%MZ"), "t1": t1.strftime("%Y-%m-%dT%H:%MZ"), "cycles": len(used), "days": days}
+    out = {"t0": t0.strftime("%Y-%m-%dT%H:%MZ"), "t1": t1.strftime("%Y-%m-%dT%H:%MZ"), "cycles": len(used), "days": days,
+           "cent": cent}
     if jma_last:
         out.update({"r1": jma_last.get("r1"), "r2": jma_last.get("r2"), "phase": jma_last["phase"], "amp": jma_last["amp"], "d": jma_last["d"]})
     log("olr maps:", len(days))
     return out
+
+
+def centre(olr):
+    """the deep tropical convection band of one day (stage 1 of the nearest-wave study, 9 Dec 2026): the 10S-10N mean
+    OLR smoothed over 30 degrees of longitude; its minimum = [longitude E, W/m2]. Actual (day 0) and GFS forecast"""
+    try:
+        ny, nx = olr.shape
+        lat = np.linspace(90, -90, ny)
+        e = olr[np.abs(lat) <= 10].mean(0)
+        w = max(1, int(round(30 * nx / 360))) | 1
+        sm = np.convolve(np.concatenate([e[-w:], e, e[:w]]), np.ones(w) / w, "same")[w:-w]
+        i = int(np.argmin(sm))
+        return [round(i * 360.0 / nx), round(float(sm[i]))]
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def draw(olr, t1, jma, path, fc=False):
