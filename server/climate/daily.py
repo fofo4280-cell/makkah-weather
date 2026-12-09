@@ -1352,6 +1352,17 @@ def main():
         status["prev_snap"] = json.load(open(os.path.join(out, "mjo.json"))).get("analyst_snap")
     except Exception:
         status["prev_snap"] = None
+    # «النوافذ الأسبوعية»: weeks 2-4 from the GEFS 35-day run x the MJO projection (weekly.py; Fahad, 9 Dec 2026)
+    try:
+        prev_wk = json.load(open(os.path.join(out, "mjo.json"))).get("weekly")
+    except Exception:
+        prev_wk = None
+    try:
+        import weekly
+        status["weekly"] = weekly.run(status, prev_wk, datetime.now(timezone.utc).date(), log=lambda *a: print(*a, flush=True))
+    except Exception as e:  # noqa: BLE001
+        print("weekly failed:", repr(e), flush=True)
+        status["weekly"] = prev_wk
     try:   # the verification log (verif.py; the central charter part 14, 27 Nov 2026)
         import verif
         # the slim log in mjo.json (the zone log stays in verif.json only: it is large and the page does not read it)
