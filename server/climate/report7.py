@@ -292,6 +292,10 @@ def summary(C, rows):
     tca = (C["st"].get("tc") or {}).get("alert")
     if tca:
         items.append(tca.rstrip(".") + ".")
+    for x in [g for g in C.get("wall") or [] if g.get("glimpse") and g["start"] >= d0][:2]:
+        regs = list(dict.fromkeys((x.get("regions") or []) + (x.get("land") or [])))[:3]
+        items.append(f"لمحة {ar_date(x['start'])}: فرصة يوم واحد" + (f" على {regions_text(regs)}" if regs else "")
+                     + "، لا ترقى إلى موجة.")
     B.append({"p": "الحالات القادمة:"})
     B.append({"ul": items or ["لا تظهر موجة مطرية حتى نهاية مدى التوقع."]})
     # 4. the final assessment
@@ -380,11 +384,12 @@ def _waves_table(C):
     rows = []
     for x in wa:
         per = ar_date(x["start"]) + ("" if x["end"] == x["start"] else " إلى " + ar_date(x["end"]))
-        kind = (f"إشارة أخدود {x['sign']}" if x.get("sign") else "موجة خصب") + (" (محور القسم)" if x is foc else "")
+        kind = ("لمحة يوم واحد" if x.get("glimpse") else f"إشارة أخدود {x['sign']}" if x.get("sign") else "موجة خصب") + (" (محور القسم)" if x is foc else "")
         regs = list(dict.fromkeys((x.get("regions") or []) + (x.get("land") or [])))[:3]
         cv = x.get("cover") or 0
         pc = R2.cover_pct(cv).removeprefix("نحو ")
-        why = ("لا تغذية رطوبية كافية" if x.get("sign") else "رطوبة ورفع متزامنان") + f"؛ {pc}"
+        why = ("فرصة يوم واحد لا ترقى إلى موجة" if x.get("glimpse") else "لا تغذية رطوبية كافية" if x.get("sign")
+               else "رطوبة ورفع متزامنان") + f"؛ {pc}"
         rows.append([kind, per, R2.n1(x.get("top") or 0), jl(regs) or "—", why])
     last = C["days"][-1] if C.get("days") else C["day0"] + timedelta(days=15)
     last = last if isinstance(last, date) else date.fromisoformat(str(last))
@@ -631,7 +636,7 @@ def _stage4(C):
     if w is None:
         return ["لا موجة ولا إشارة أخدود في الأيام الخمسة القادمة"], "لا حالة متوقعة في هذه النافذة"
     EW = C.get("ew") if w is C.get("nw") else E.wave(C["st"], _d(w["start"]), _d(w["end"]), d0)
-    per = ar_date(_d(w["start"]), weekday=False)
+    per = ar_date(_d(w["start"]), weekday=False) + (" (لمحة يوم واحد)" if w.get("glimpse") else "")
     if not EW:
         return [f"حالة {per} خارج القراءة الساعية"], "لا تتوفر بيانات كافية للحسم"
     c = EW["comp"]
@@ -641,7 +646,8 @@ def _stage4(C):
     said.append("تباين أعضاء التجميع لا يُحسب ليلًا بعد؛ ونموذجنا عالي الدقة يحدد التوزيع في أول ٣٣ ساعة فقط")
     calls = [z["call"] for _d_, zs in EW["days"] for z in zs if z["call"]]
     best = "متوقعة" if "متوقع" in calls else "مرجحة" if "مرجح" in calls else "محتملة" if calls else "ضعيفة"
-    v = (f"الحالة {best}، شدتها {EW['grade']} ({R2.n1(EW['S'])} من ٥)"
+    # the /5 figure only beside the components table of the section's own wave (check7: no strength without weights)
+    v = (f"الحالة {best}، شدتها {EW['grade']}" + (f" ({R2.n1(EW['S'])} من ٥)" if w is C.get("nw") else "")
          + (f"، ومواقعها {jl(fav)}" if fav else ""))
     return said, v
 

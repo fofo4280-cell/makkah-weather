@@ -394,7 +394,7 @@ def _all_waves_block(C):
     rows = []
     for x in wa:
         per = ar_date(x["start"]) + ("" if x["end"] == x["start"] else " إلى " + ar_date(x["end"]))
-        kind = (f"إشارة أخدود {x['sign']}" if x.get("sign") else "موجة خصب") + (" (محور هذا القسم)" if x is foc else "")
+        kind = ("لمحة يوم واحد" if x.get("glimpse") else f"إشارة أخدود {x['sign']}" if x.get("sign") else "موجة خصب") + (" (محور هذا القسم)" if x is foc else "")
         regs = list(dict.fromkeys((x.get("regions") or []) + (x.get("land") or [])))[:5]
         lim = []
         if x.get("sign"):
@@ -963,7 +963,7 @@ def build(rep, st, out_dir=None):
     if C["cw"]:
         after = [x for x in C.get("wl") or [] if x["start"] > C["cw"]["end"]]
         C["nw"] = next((x for x in after if not x.get("sign")), None)
-        C["nsign"] = next((x for x in after if x.get("sign")), None)
+        C["nsign"] = next((x for x in after if x.get("sign") and not x.get("glimpse")), None)
     # every wave to the end of the range; the section's focus is the STRONGEST fertile wave, not only the nearest
     # (Fahad 29 Nov 2026, 20:19); a placeholder for today's own spell («cur») stays as it was
     C["wall"] = [x for x in C.get("wl") or [] if not x.get("cur") and x is not C["cw"]
