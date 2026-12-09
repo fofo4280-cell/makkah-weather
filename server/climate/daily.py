@@ -1072,6 +1072,26 @@ def main():
         print("enso:", enso, flush=True)
     except Exception as e:  # noqa: BLE001
         print("enso failed:", repr(e), flush=True)
+    # IOD (DMI) and QBO (30 hPa wind) for the stage-1 background line of the nearest-wave study (report7.stages; Fahad
+    # 9 Dec 2026: background modifiers only, never a trigger). Same PSL monthly table as Nino 3.4; the DMI lags months
+    bg = {}
+    for key_, url_ in (("iod", "https://psl.noaa.gov/gcos_wgsp/Timeseries/Data/dmi.had.long.data"),
+                       ("qbo", "https://psl.noaa.gov/data/correlation/qbo.data")):
+        try:
+            rows_b = {}
+            for line in get(url_).decode("latin-1").splitlines():
+                p_ = line.split()
+                if len(p_) == 13 and p_[0].isdigit() and len(p_[0]) == 4:
+                    for m_ in range(12):
+                        v_ = float(p_[m_ + 1])
+                        if abs(v_) < 90:
+                            rows_b[(int(p_[0]), m_ + 1)] = v_
+            if rows_b:
+                k_ = max(rows_b)
+                bg[key_] = {"m": f"{k_[0]}-{k_[1]:02d}", "v": rows_b[k_]}
+        except Exception as e:  # noqa: BLE001
+            print(key_, "failed:", repr(e), flush=True)
+    print("iod/qbo:", bg, flush=True)
     # the JMA MJO index (OLR + u850 + u200, ENSO removed), the one Dr. Khalid reads; used by the seasonal outlook
     # (Fahad, 19 Nov 2026: «اجعل التذبذب كما لدى الدكتور تمامًا»)
     rmm_jma = []
@@ -1126,7 +1146,7 @@ def main():
         # the official index lags by two days; today's value is the calibrated GFS estimate
         "rmm_today": next((x for x in fc_rmm if x["d"] == t0.strftime("%Y-%m-%d")), None),
         "waves": wave_rows, "conv": conv_rows, "collide": collide_out, "plains": plains_out, "strat": strat_out, "pattern": pattern_out, "ar": ar_data,
-        "wet_season": wet_season, "enso": enso, "rmm_jma": rmm_jma, "tb": tb_out, "fir": fir_out, "tc": tc_box.get("tc"), "olr": olr_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
+        "wet_season": wet_season, "enso": enso, "iod": bg.get("iod"), "qbo": bg.get("qbo"), "rmm_jma": rmm_jma, "tb": tb_out, "fir": fir_out, "tc": tc_box.get("tc"), "olr": olr_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
         "days": [dt.strftime("%Y-%m-%d") for dt in days],
         "legends": {"pw": legend(PWA, "الماء القابل للهطول نسبة إلى المعدل", "٪", -100, 300)},
         "bounds": {"pw": [[6, 25], [39, 65]]},
