@@ -27,6 +27,9 @@ on:
       target:
         description: 'data branch to publish to (climate-data is the page)'
         default: 'climate-data'
+      early:
+        description: 'early pass (the keeper starts it from 17:45 UTC; GitHub skips the 17:45 cron)'
+        default: 'no'
 
 permissions:
   contents: write
@@ -45,6 +48,7 @@ jobs:
       - id: c
         run: |
           go=yes; early=no
+          [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.early }}" = "yes" ] && early=yes
           if [ "${{ github.event_name }}" = "schedule" ]; then
             c=$(curl -sf -m 30 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/climate-data/mjo.json?$(date +%s)" \
               | python3 -c "import json,sys; b=json.load(sys.stdin); print(b.get('cycle','') + ('e' if b.get('pass') == 'early' else ''))" 2>/dev/null || echo "")

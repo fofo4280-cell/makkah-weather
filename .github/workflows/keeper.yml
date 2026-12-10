@@ -93,6 +93,15 @@ jobs:
             done
             # the morning run over Makkah and Taif (17-19 Nov 2026) was removed on 19 Nov 2026 (Fahad)
             # the noon rain update was stopped on 14 Nov 2026 (Fahad): the midnight report is the only one
+            # the early report pass (9-10 Dec 2026, Fahad: the report must be out on time; GitHub skipped the 17:45 cron):
+            # from 17:45 UTC, once a night, from the global 12 UTC GFS and the newest complete ECMWF
+            if [ "$HM" -ge 1745 ] && [ "$HM" -le 1930 ]; then
+              c=$(raw climate-data/mjo.json | python3 -c "import json,sys; print(json.load(sys.stdin).get('cycle',''))" 2>/dev/null || echo x)
+              if [ "$c" != "${D}12" ] && [ "$c" != x ] && ! busy climate.yml; then
+                echo "$(date -u +%H:%M) early report pass missing (published $c): starting it"
+                post actions/workflows/climate.yml/dispatches '{"ref":"main","inputs":{"early":"yes"}}' || echo "dispatch failed"
+              fi
+            fi
             # the night climate run: from 20:10 UTC (20 Nov 2026: compute now ~45 min with 15-day maps; publish before midnight Makkah)
             if [ "$HM" -ge 2010 ] && [ "$HM" -le 2359 ]; then
               # an early pass (17:45 UTC) of the same cycle counts as missing: the night pass replaces it
