@@ -335,6 +335,78 @@ def dry_troughs(C):
     return out[:2]
 
 
+# snow chances with every cold-season reading (Fahad 10 Dec 2026: «تكلم عن فرص هطول الثلج، هل في فرص لهطول الثلج في أي
+# موجة باردة أو لا»). Ingredients, not model snowfall: cold enough aloft (GFS 850 hPa mean over the north box 28-32N
+# 37-46E at 3 PM; nights are colder) + thin 1000-500 hPa layer + moisture (precipitable water over the north) + lift (a
+# trough sign that day or a cold upper low, z500 <= 5520 m). Usual operational thresholds: high ground (Tabuk
+# mountains: Al-Lawz, Alqan; the Turaif plateau) T850 <= 0 C and thickness <= 546 dam; lower northern towns (Turaif,
+# Al-Qurayyat, Arar, Sakaka, Hail) T850 <= -3 C and thickness <= 540 dam. Moist = >= 90 % of normal (snow air is
+# dry by nature: CFS analyses of cold northern spells in Feb 2020 / Jan 2022 show PW only ~4.5-5 mm). Not yet
+# backtested against a snow archive.
+SNOW_HI = "مرتفعات تبوك (جبل اللوز وعلقان) وهضبة طريف"
+SNOW_LO = "طريف والقريات وعرعر وسكاكا وحائل"
+
+
+def snow(C):
+    st, d0 = C["st"], C["day0"]
+    th = st.get("thermal") or {}
+    days = th.get("days") or []
+    t8 = (th.get("box") or {}).get("north") or []
+    thk = th.get("thick") or []
+    z5 = th.get("z5") or []
+    if not days or not t8:
+        return None
+    pw = {r["d"]: ((r.get("north") or {}).get("pct")) for r in st.get("pw") or []}
+    sign = set()
+    for x in C.get("wall") or []:
+        if x.get("sign") or x.get("start"):
+            a, b = _d(x["start"]), _d(x.get("end") or x["start"])
+            for k in range((b - a).days + 3):
+                sign.add((a + timedelta(days=k - 1)).isoformat())
+    g = (th.get("gefs") or {}) if (th.get("gefs") or {}).get("box") == "north" else {}
+    rows = []
+    for k, d in enumerate(days):
+        if k >= len(t8) or k >= len(thk):
+            break
+        lead = (_d(d) - d0).days
+        if lead < 0:
+            continue
+        cold = 2 if (t8[k] <= -3 and thk[k] <= 540) else 1 if (t8[k] <= 0 and thk[k] <= 546) else 0
+        moist = pw.get(d)
+        lift = d in sign or (k < len(z5) and z5[k] <= 5520)
+        rows.append((d, lead, cold, t8[k], thk[k], moist, lift, (g.get("mean") or [None] * 99)[k] if g else None))
+    if not rows:
+        return None
+    hit = [r for r in rows if r[2] and r[5] is not None and r[5] >= 90 and r[6]]
+    if hit:
+        r = min(hit, key=lambda x: (-x[2], x[1]))
+        where = SNOW_LO + " ومرتفعات تبوك (جبل اللوز وعلقان)" if r[2] == 2 else SNOW_HI
+        conf = "متوسطة" if r[1] <= 3 else "منخفضة" if r[1] <= 7 else "ضعيفة"
+        if r[7] is not None and r[7] > 1:
+            conf = "ضعيفة"      # the GEFS mean does not support the cold
+        ds = sorted({x[0] for x in hit if x[2] == r[2]})
+        when = ar_date(_d(ds[0]), weekday=False) + (f" إلى {ar_date(_d(ds[-1]), weekday=False)}" if len(ds) > 1 else "")
+        t = (f"فرصة لتساقط الثلج على {where} {when}: حرارة ٨٥٠ فوق الشمال {R2.n1(r[3])}° وسُمك الطبقة {R2.n1(r[4])} "
+             f"ديكامتر، والرطوبة {ar(int(r[5]))}٪ من المعتاد مع رفع من أخدود. الثقة {conf}"
+             + (" لبعد الموعد" if r[1] > 3 else "") + (" ولا يؤيد متوسط التجميع البرودة" if r[7] is not None and r[7] > 1 else "")
+             + "؛ والثلج يحتاج أن تبقى هذه الشروط معًا ليلًا، فإن جاءت الرطوبة بعد انحسار البرد كان الهطول مطرًا باردًا.")
+        return t
+    near = min(rows, key=lambda x: x[3])
+    why = []
+    if not near[2]:
+        why.append(f"أبرد يوم فوق الشمال {ar_date(_d(near[0]), weekday=False)} وحرارة ٨٥٠ فيه {R2.n1(near[3])}° وسُمك "
+                   f"الطبقة {R2.n1(near[4])} ديكامتر، والثلج على المرتفعات يحتاج صفرًا فأدنى وسُمكًا دون ٥٤٦")
+    else:
+        cold = [r for r in rows if r[2]]
+        dry = [r for r in cold if r[5] is None or r[5] < 90]
+        c = cold[0]
+        why.append(f"البرد كافٍ للثلج على المرتفعات {ar_date(_d(c[0]), weekday=False)} (حرارة ٨٥٠ {R2.n1(c[3])}°)، "
+                   + ("لكن الجو جاف" + (f" (الرطوبة {ar(int(c[5]))}٪ من المعتاد)" if c[5] is not None else "")
+                      if dry else "لكن لا أخدود يرفع الهواء")
+                   + "، فهو برد جاف وصقيع لا ثلج")
+    return f"لا فرص لتساقط الثلج في الأيام الستة عشر القادمة: {why[0]}."
+
+
 def _rname(n):
     return n.removeprefix("منطقة ").strip()
 
@@ -385,6 +457,13 @@ def s_cold(C, base):
     if not hot and not any(x.get("h") == "الصغرى المتوقعة عند السطح" for x in B):
         B[1:1] = surface(C)
     if not hot:
+        try:
+            sn = snow(C)
+            if sn:
+                B.append({"h": "فرص الثلج"})
+                B.append({"p": sn})
+        except Exception as e:  # noqa: BLE001
+            print("report8: snow failed:", repr(e), flush=True)
         try:
             dt = dry_troughs(C)
             if dt:
