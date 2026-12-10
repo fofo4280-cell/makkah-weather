@@ -1337,6 +1337,13 @@ def main():
     except Exception as e:  # noqa: BLE001
         print("thermal scan unavailable:", repr(e), flush=True)
         status["thermal"] = None
+    if not 5 <= day0.month <= 9:
+        try:   # snow chances at the snow places themselves, every 6 h (Fahad 10 Dec 2026; report8.snow)
+            import snowscan
+            status["snow"] = snowscan.scan(cycle)
+        except Exception as e:  # noqa: BLE001
+            print("snow scan unavailable:", repr(e), flush=True)
+            status["snow"] = None
     rain = None
     try:
         ours = ([os.environ.get("SA_DATA"), os.environ.get("WEST_DATA"), os.environ.get("KM1_DATA")]
