@@ -347,7 +347,61 @@ SNOW_HI = "مرتفعات تبوك (جبل اللوز وعلقان) وهضبة �
 SNOW_LO = "طريف والقريات وعرعر وسكاكا وحائل"
 
 
+def _when(ts):
+    """a 6-hourly UTC frame as Makkah part of day: «فجر ١٧ ديسمبر»"""
+    from datetime import datetime
+    t = datetime.strptime(ts, "%Y-%m-%dT%H") + timedelta(hours=3)
+    part = "فجر" if t.hour < 6 else "صباح" if t.hour < 12 else "عصر" if t.hour < 18 else "ليلة"
+    return f"{part} {ar_date(t.date(), weekday=False)}"
+
+
+def snow_sites(C):
+    """the per-place reading (snowscan.py, GFS 0.5 deg every 6 h to day 10); None when it was not read"""
+    sn = C["st"].get("snow")
+    if not sn or "sites" not in sn:
+        return None
+    from datetime import datetime
+    d0 = C["day0"]
+    ev = {}
+    for name, fr in sn["sites"].items():
+        fr = [x for x in fr if datetime.strptime(x[0], "%Y-%m-%dT%H").date() >= d0]
+        if not fr:
+            continue
+        kind = "snow" if any(x[1] == "snow" for x in fr) else "mixed"
+        a, b = fr[0][0], fr[-1][0]
+        key = (kind, a[:10], b[:10])
+        e = ev.setdefault(key, {"names": [], "fr": []})
+        e["names"].append(name)
+        e["fr"] += fr
+    if not ev:
+        return ("لا فرص لتساقط الثلج في الأيام العشرة القادمة على مرتفعات تبوك ولا مدن الشمال وحائل: لا يجتمع في أي "
+                "موقع منها هطول ورطوبة مع حرارة دون الصفر عند ارتفاعه.")
+    out = []
+    for (kind, a, b), e in sorted(ev.items(), key=lambda kv: kv[0][1]):
+        fr = e["fr"]
+        lead = (_d(a) - d0).days
+        conf = "متوسطة" if lead <= 3 else "منخفضة" if lead <= 7 else "ضعيفة"
+        ts = [x[2] for x in fr]
+        pr = max(x[3] for x in fr)
+        fz = [x[4] for x in fr if x[4] is not None]
+        t0, t1 = min(fr)[0], max(fr)[0]
+        when = _when(t0) + ("" if t0 == t1 else f" إلى {_when(t1)}")
+        tr = R2.n1(min(ts)) + "°" + ("" if abs(max(ts) - min(ts)) < 0.5 else f" إلى {R2.n1(max(ts))}°")
+        what = "فرصة لتساقط الثلج على" if kind == "snow" else "فرصة لثلج رطب أو برَد ناعم مختلط بالمطر على"
+        t = (f"{what} {jl(e['names'])} {when}: هطول حتى {R2.n1(pr)} ملم/ساعة، والحرارة عند ارتفاع الموقع {tr}"
+             + (f"، ومستوى التجمد نحو {ar(int(round(min(fz), -2)))} م فما دونه مطر بارد" if fz else "")
+             + f". الثقة {conf}" + (" لبعد الموعد" if lead > 3 else "") + ".")
+        out.append(t)
+    return " ".join(out[:3])
+
+
 def snow(C):
+    try:
+        t = snow_sites(C)
+        if t:
+            return t
+    except Exception as e:  # noqa: BLE001
+        print("report8: snow sites failed:", repr(e), flush=True)
     st, d0 = C["st"], C["day0"]
     th = st.get("thermal") or {}
     days = th.get("days") or []
