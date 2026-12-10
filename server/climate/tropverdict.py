@@ -249,6 +249,66 @@ def compute(hist, fc, init, E):
     return out_o, out_f, ano
 
 
+# the convective core itself, read from the clouds (Fahad 9 Dec 2026 «أضفه سطر تنبيه», after Dr. Khalid's SCORPION
+# core posts: 6 Dec 2026 core at 84E moving west 1 m/s; ours that day 87.5E moving west 3 m/s):
+# OLR anomaly (minus the seasonal cycle and the previous 120 days), 5-day mean, 10S-10N, zonal wavenumbers 0-4, its
+# minimum between 30E and 140W followed day to day (it stays within 20 deg unless it fades and a clearly stronger
+# one appears); speed = 7-day slope of its longitude in m/s.
+# Test (500 CFS runs Oct-Apr 2018-2026): when the core stalled or moved west, a forecast return of support came true
+# more than 4 days late in 44 % of cases vs 31 % when it moved east (hit within 4 days 48 vs 58 %); the CFS forecast
+# does not keep the observed stall (first-week speed correlation 0.08). Shifting the date by it gained only 53 -> 56 %
+# and held in 5 of 8 seasons, so it is a WARNING line only; the return date is never moved by it.
+CORE_TEST = {"late_back": 44, "late_east": 31, "hit_back": 48, "hit_east": 58, "runs": 500, "seasons": "2018-2026"}
+
+
+def core_track(hist, E):
+    days = sorted(hist)
+    full = [days[0] + timedelta(days=k) for k in range((days[-1] - days[0]).days + 1)]
+    X = np.full((len(full), 144), np.nan)
+    for i, d in enumerate(full):
+        if d in hist:
+            X[i] = hist[d]["olr"] - _G(d) @ E["clim_o"]
+    ok = np.isfinite(X[:, 0])
+    if ok.sum() < 130:
+        return None
+    t = np.arange(len(full))
+    for j in range(144):
+        X[~ok, j] = np.interp(t[~ok], t[ok], X[ok, j])
+    cs = np.cumsum(np.vstack([np.zeros(144), X]), 0)
+    band = (LON >= 30) & (LON <= 220)
+    lon, dep, prev = [], [], None
+    for i in range(124, len(full)):
+        a = np.mean([X[k] - (cs[k] - cs[k - 120]) / 120 for k in range(i - 4, i + 1)], 0)
+        F = np.fft.rfft(a)
+        F[5:] = 0
+        r = np.fft.irfft(F, n=144)
+        jg = int(np.argmin(np.where(band, r, 1e9)))
+        j = jg
+        if prev is not None:
+            dl = (LON - prev + 180) % 360 - 180
+            jn = int(np.argmin(np.where(band & (np.abs(dl) <= 20), r, 1e9)))
+            j = jn if (r[jn] < -4 or r[jg] > r[jn] - 6) else jg
+        prev = LON[j]
+        lon.append(float(LON[j])); dep.append(float(r[j]))
+    if len(lon) < 7:
+        return None
+    # a jump of more than 30 deg in a day = a new core formed elsewhere: speed only from the days after it
+    seg = lon[-7:]
+    for k in range(len(lon) - 1, len(lon) - 7, -1):
+        if abs((lon[k] - lon[k - 1] + 180) % 360 - 180) > 30:
+            seg = lon[k:]
+            break
+    if len(seg) < 4:
+        spd, dr = None, "new"
+    else:
+        y = np.unwrap(np.radians(seg))
+        spd = round(float(np.degrees(np.polyfit(np.arange(len(seg)), y, 1)[0]) * 111320 / 86400), 1)
+        dr = "east" if spd >= 2 else "west" if spd <= -2 else "stall"
+    return {"d": full[-1].isoformat(), "lon": round(lon[-1], 1), "spd": spd, "depth": round(dep[-1], 1),
+            "dir": dr, "days": len(seg),
+            "track": [round(x, 1) for x in lon[-SHOW:]], "test": CORE_TEST}
+
+
 def _conf(lead):
     for n, w in CONF:
         if lead <= n:
@@ -436,6 +496,10 @@ def run(state, today, fig_dir, prev=None, log=print):
             prev = {"verdict": runs[-1]["verdict"], "runs": [{k: x[k] for k in ("init", "until", "ret")} for x in runs[::-1]]}
     obs, fcl, ano = compute(hist, fc, init, E)
     v = verdict(obs, fcl, prev)
+    try:
+        v["core"] = core_track(hist, E)
+    except Exception as e:  # noqa: BLE001
+        log("tropical verdict: core track failed", repr(e))
     try:
         draw(obs, fcl, ano, os.path.join(fig_dir, "tv_hov.png"))
     except Exception as e:  # noqa: BLE001
