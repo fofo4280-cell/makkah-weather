@@ -3200,7 +3200,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); tvCard(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "report", true);
   }
 
@@ -3365,7 +3365,52 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       g += dot(X(o[0]),Y(o[1]),5,C.ink,true) + tag(X(o[0])+10,Y(o[1])-8,dm(o[2]),C.ink,"start",700,12);
       return g + "</svg>";
     }
-    return { phaseChart, firChart };
+    // «شريط المسار» (Fahad 9 Dec 2026: an easier picture than the cloud-track chart): one equator strip Africa ->
+    // Americas, blue where the MJO envelope supports the Kingdom's rain (phases 7/8/1), the core today with its motion,
+    // the forecast every 3 days to day 15 (weak days = hollow ring: no meaningful position)
+    function stripChart(T, W=420) {
+      const H = 178, P = 12, lo0 = -20, lo1 = 340, nl = (l)=>{ l = ((l % 360) + 360) % 360; return l >= lo1 ? l - 360 : l; };
+      const X = (l)=>P + (nl(l)-lo0)/(lo1-lo0)*(W-2*P), y0 = 50, y1 = 112, yt = 66, yf = 96;
+      let g = `<svg viewBox="0 0 ${W} ${H}" direction="ltr" font-family="Inter, -apple-system, Segoe UI, sans-serif" style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
+      const band = (a,b,fill)=>`<rect x="${X(a)}" y="${y0}" width="${X(b)-X(a)}" height="${y1-y0}" fill="${fill}"/>`;
+      g += band(-20,50,"rgba(74,134,245,.32)") + band(50,165,"rgba(255,255,255,.06)") + band(165,339.9,"rgba(74,134,245,.32)");
+      g += `<line x1="${X(-20)}" y1="${(yt+yf)/2}" x2="${X(339.9)}" y2="${(yt+yf)/2}" stroke="${C.bg}" stroke-opacity=".6"/>`;
+      g += `<text x="${X(-18)}" y="${yt+4}" font-size="9" fill="${C.ink}" fill-opacity=".55">NOW</text><text x="${X(-18)}" y="${yf+4}" font-size="9" fill="${C.fc}" fill-opacity=".8">FCST</text>`;
+      g += `<text x="${(X(165)+X(339))/2}" y="${y0-8}" text-anchor="middle" font-size="11" font-weight="700" fill="${C.fertInk}">SUPPORT</text>`;
+      g += `<text x="${(X(50)+X(165))/2}" y="${y0-8}" text-anchor="middle" font-size="11" fill="${C.muted}">NO SUPPORT</text>`;
+      g += `<text x="${(X(-20)+X(50))/2}" y="${y0-8}" text-anchor="middle" font-size="11" font-weight="700" fill="${C.fertInk}">SUPPORT</text>`;
+      for (const [l,t] of [[15,"AFRICA"],[76,"INDIAN OC."],[142,"MARITIME"],[215,"C. PACIFIC"],[290,"AMERICAS"]])
+        g += `<text x="${X(l)}" y="${y1+15}" text-anchor="middle" font-size="9.5" fill="${C.muted}">${t}</text>`;
+      const obs = T.obs || [], fc = T.fc || [], o = obs[obs.length-1];
+      if (!o) return g + "</svg>";
+      const K0 = (T.verdict || {}).core, trail = K0 && K0.track ? K0.track.slice(-6, -1) : obs.slice(-6, -1).filter((x)=>x.amp >= 1).map((x)=>x.env);
+      trail.forEach((l,i)=>{ g += `<circle cx="${X(l)}" cy="${yt}" r="3.2" fill="${C.ink}" fill-opacity="${(0.18+0.13*i).toFixed(2)}"/>`; });
+      const pts = fc.filter((x)=>x.lead % 3 === 0 && x.lead <= 15), grp = [];
+      for (const x of pts) {
+        const w = x.amp < 1, last = grp[grp.length-1];
+        if (last && last.w === w && (w || Math.abs(nl(x.env)-nl(last.env)) < 15)) { last.to = x.d; continue; }
+        grp.push({ env: x.env, w, d: x.d, to: null });
+      }
+      grp.forEach((q,i)=>{
+        const cx = X(q.env), lab = (q.to ? `${dm(q.d)}–${dm(q.to)}` : dm(q.d)) + (q.w ? " weak" : ""), yl = y1 + 32 + (i % 2) * 15;
+        g += q.w ? `<circle cx="${cx}" cy="${yf}" r="7" fill="none" stroke="${C.fc}" stroke-width="1.6" stroke-dasharray="2.5 2"/>`
+                 : `<circle cx="${cx}" cy="${yf}" r="8" fill="${C.fc}"/>`;
+        g += `<line x1="${cx}" y1="${yf+9}" x2="${cx}" y2="${yl-11}" stroke="${C.fc}" stroke-opacity=".4"/>`;
+        g += `<text x="${cx}" y="${yl}" text-anchor="middle" font-size="11.5" font-weight="600" fill="${C.fc}">${lab}</text>`;
+      });
+      // today's core and its motion: the core tracker (tv.verdict.core, OLR core, 7-day slope) when present, else
+      // our index envelope; the card's «حركة القلب» row and this strip tell one story
+      const K = (T.verdict || {}).core, ref = obs[obs.length-6], cx = X(K ? K.lon : o.env);
+      if (K || o.amp >= 1) {
+        const dl = ref ? ((o.env - ref.env + 540) % 360) - 180 : 0;
+        const dir = K ? (K.dir === "east" ? 1 : K.dir === "west" ? -1 : 0) : dl > 5 ? 1 : dl < -5 ? -1 : 0;
+        if (dir) g += `<path d="M${cx+dir*14},${yt-6} L${cx+dir*25},${yt} L${cx+dir*14},${yt+6} Z" fill="${C.ink}"/>`;
+        g += `<circle cx="${cx}" cy="${yt}" r="10" fill="${C.ink}" stroke="${C.bg}" stroke-width="2"/>`;
+      } else g += `<circle cx="${cx}" cy="${yt}" r="9" fill="none" stroke="${C.ink}" stroke-width="2" stroke-dasharray="3 2"/>`;
+      g += `<text x="${cx}" y="${y0-24}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${C.ink}">TODAY ${dm(o.d)}</text><line x1="${cx}" y1="${y0-20}" x2="${cx}" y2="${yt-11}" stroke="${C.ink}" stroke-opacity=".5"/>`;
+      return g + "</svg>";
+    }
+    return { phaseChart, firChart, stripChart };
   })();
 
   // «الحكم المداري» (tropverdict.py; Fahad, 9 Dec 2026: «قرارا دقيقا ومفيدا وعمليا لقراءة التذبذب»): our own MJO index
@@ -3427,6 +3472,39 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const t = T.test || {};
     rows += `<p class="hint">الحالة الآن من المؤشر الرسمي للوكالة اليابانية حين يكون حديثًا، لأنه قرأ الحاضر أدق في الاختبار خارج العينة؛ والتنبؤ من مؤشرنا: السحب والرياح عند ٨٥٠ و٢٠٠ على خط الاستواء من النظام الموسمي الأمريكي، بطريقة المؤشر الأسترالي، ويوافقه بارتباط ${num((t.bom || [0.91])[0], 2)}. اختبرناه على مواسم ${t.seasons ? "٢٠١٩ إلى ٢٠٢٦" : ""}: بعد يوم في الأطوار ٧ و٨ و١ كان الأسبوع ممطرًا فوق المعتاد في ${num(t.sup || 42)}٪ من المرات، وفي الأطوار ٣ إلى ٦ ${num(t.supr || 32)}٪، وفي الطور ٢ ${num(t.p2 || 16)}٪، والمعتاد ${num(t.base || 33)}٪. والتوقع من تشغيل ${fmtDayD.format(dOf(T.init))}؛ ولا يُعلن عن عودة الدعم بثقة حتى يتفق عليها تشغيلان متتاليان، وعودة بعد ثمانية أيام فأكثر ثقتها منخفضة لأنها صدقت في ٤٠٪ فقط من الاختبار.</p>`;
     $("mjoNow").innerHTML = `<h3>الحكم المداري</h3><p class="osc-chip ${sup ? "on" : "off"}">${chip}</p>` + rows;
+  }
+
+  // «شريط المسار»: the strip + one Arabic line (where the core is, where it goes, when support comes)
+  function tvStrip() {
+    const T = (M.st || {}).tv, c = $("tvStripCard");
+    if (!c) return;
+    c.hidden = !(T && T.obs && T.obs.length);
+    if (c.hidden) return;
+    $("tvStrip").innerHTML = OSC.stripChart(T);
+    const v = T.verdict || {}, o = T.obs[T.obs.length-1], ref = T.obs[T.obs.length-6], dd = (x) => fmtDMo.format(dOf(x));
+    // the same areas as the card's «حركة القلب» row
+    const reg = (l) => { l = ((l % 360) + 360) % 360; return l >= 300 ? "الأمريكتين" : l < 45 ? "شرق أفريقيا" : l < 100 ? "المحيط الهندي" : l < 150 ? "القارة البحرية" : l < 210 ? "غرب الهادئ" : "وسط الهادئ"; };
+    let t;
+    const K = v.core;
+    if (K) {   // same wording as the card's «حركة القلب» row (core tracker)
+      const at = K.lon > 180 ? `${num(Math.round(360 - K.lon))}° غربًا` : `${num(Math.round(K.lon))}° شرقًا`;
+      const sp = K.spd != null ? num(Math.round(Math.abs(K.spd))) : "";
+      t = `القلب عند ${at} في ${reg(K.lon)} ` + (K.dir === "east" ? `ويتقدم شرقًا بنحو ${sp} م/ث` : K.dir === "west" ? `ويتراجع غربًا بنحو ${sp} م/ث`
+          : K.dir === "stall" ? "ومتعثر في مكانه" : "وقد تشكّل هناك قبل أيام قليلة");
+    } else if (o.amp < 1) t = "التذبذب ضعيف الآن بلا قلب واضح";
+    else {
+      const dl = ref ? ((o.env - ref.env + 540) % 360) - 180 : 0;
+      t = `القلب فوق ${reg(o.env)} ${dl > 5 ? "ويتقدم شرقًا" : dl < -5 ? "ويتراجع غربًا" : "شبه ثابت"}`;
+    }
+    if (v.now === "sup") t += v.until ? `، والدعم مستمر حتى نحو ${dd(v.until)}` : "، والدعم مستمر";
+    else {
+      if (v.change_to === "weak" && v.change) t += `، ويضعف نحو ${dd(v.change)}`;
+      if (v.ret) {
+        const f = (T.fc || []).find((x) => x.d === v.ret);
+        t += `، ثم ${f && f.amp >= 1 ? `يظهر الدعم فوق ${reg(f.env)}` : "يعود الدعم"} نحو ${dd(v.ret)} (ثقة ${v.ret_conf || "منخفضة"})`;
+      } else t += "، ولا عودة للدعم في مدى التوقع الموثوق";
+    }
+    $("tvStripLine").textContent = t + ".";
   }
 
   function mjoPhase() {

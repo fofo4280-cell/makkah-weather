@@ -93,6 +93,12 @@
           <p class="hint">خريطة توقعنا في تقرير منتصف الليل لآخر يوم اكتمل رصده، بجانب المطر المرصود بالقمر الصناعي في المناطق الثلاثين (البحر والساحل والبر). تُعد المنطقة ممطرة إذا نال ٣٪ منها ملمًا فأكثر. الإطار الأخضر إصابة، والأحمر المتقطع مطر فاتنا، والأصفر المتقطع إنذار لم يتحقق. وتحتها توقيت كل منطقة: الصف البرتقالي ساعات توقعنا، والأزرق ساعات المطر المرصود.</p>
         </div>
         <div data-sec="phase" class="card" id="mjoNow"><p class="muted">جارٍ التحميل…</p></div>
+        <div data-sec="phase" class="card" id="tvStripCard" hidden>
+          <h3>شريط المسار</h3>
+          <div id="tvStrip" dir="ltr"></div>
+          <p id="tvStripLine" style="margin:.6em 0 0;font-weight:600"></p>
+          <p class="hint">الشريط خط الاستواء من أفريقيا إلى الأمريكتين. الأزرق حيث يدعم قلب التذبذب أمطار المملكة، والرمادي حيث لا يدعمها. النقطة البيضاء القلب اليوم، والسهم اتجاه حركته من راصد حركة القلب. النقاط الكهرمانية موضعه المتوقع كل ثلاثة أيام حتى خمسة عشر يومًا، والحلقة المتقطعة يوم يضعف فيه بلا موضع واضح. من مؤشرنا المداري.</p>
+        </div>
         <div data-sec="phase" class="card" id="tvHovCard" hidden>
           <h3>مسار السحب المدارية</h3>
           <div class="figwrap" dir="ltr"><a id="tvHovLink" target="_blank" rel="noopener"><img loading="lazy" id="tvHovFig" alt="مسار السحب المدارية على خط الاستواء" style="width:100%;display:block;border-radius:12px"></a></div>
@@ -431,7 +437,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261210core1"></script>
+<script src="app.js?v=20261210st2"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>
