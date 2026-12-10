@@ -78,6 +78,12 @@ def main():
             st["thermal"] = thermalwave.scan(str(st.get("cycle")))
     except Exception as e:  # noqa: BLE001
         print("thermal scan failed:", repr(e), flush=True)
+    try:   # the snow places every 6 h (report8.snow; Fahad 10 Dec 2026), when the nightly run did not save them
+        if not 5 <= day.month <= 9 and (st.get("snow") or {}).get("cycle") != str(st.get("cycle") or ""):
+            import snowscan
+            st["snow"] = snowscan.scan(str(st.get("cycle")))
+    except Exception as e:  # noqa: BLE001
+        print("snow scan failed:", repr(e), flush=True)
     try:   # the surface minima by region for the cold-wave section (report8; Fahad 9 Dec 2026), when not saved tonight
         if (st.get("tsurf") or {}).get("day") != day.isoformat() and not 5 <= day.month <= 9:
             import coldwave
