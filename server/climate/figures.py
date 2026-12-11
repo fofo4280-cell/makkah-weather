@@ -1349,7 +1349,7 @@ def _draw_waves_dark(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
 
 # Fahad 11 Dec 2026 night («حتى الاخدود على طبقة 500 لا زالت الاحمر والازرق»): the paper alone, the troughs dashed and
 # the ridges solid in ink, no red/blue shading (as the jet map); False brings the RdBu shading back
-WAVE_PAPER = True
+WAVE_PAPER = False
 WAVE_INK = "#2b2b2b"
 
 
