@@ -18,6 +18,10 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEEP = 400
+BASE_N = 15     # Fahad 11 Dec 2026 «عجلة التباين مثل الدكتور» / «أحتاج توافق في جميع القراءات»: the wheel is the
+                # departure from the previous 15 days, the same base as the four-stage Hovmoller (HOV_N), so the wheel and
+                # the Hovmoller agree. EOFs refitted on that departure (ERA5 850 1998-2022, EV 40+28 %, RMM alignment 0.75).
+                # Rain L3: support 40 % vs suppress 20 % (120-day base was 45/14); L0 47 vs 18
 SUP, SUPR = (7, 8, 1), (2, 3, 4)   # Fahad 11 Dec 2026: 7, 8 and 1 support; 6 weak support
 
 
@@ -84,7 +88,7 @@ def run(CH, today, state=None, log=print, fig_dir=None):
     cs = np.cumsum(np.vstack([np.zeros((1, A.shape[1])), A]), 0)
     rows, PC = [], {}
     for i in range(120, len(days)):
-        b = A[i] - (cs[i] - cs[i - 120]) / 120
+        b = A[i] - (cs[i] - cs[i - BASE_N]) / BASE_N
         PC[i] = (b @ W["eof"].T) / W["sd"]
         pc = np.mean([PC[j] for j in (i - 2, i - 1, i) if j in PC], axis=0)   # 3-day trailing mean (same skill, smoother)
         a = float(W["sgn"]) * np.arctan2(pc[1], pc[0]) + float(W["off"])
@@ -107,7 +111,7 @@ def run(CH, today, state=None, log=print, fig_dir=None):
 
 WHERE = {1: "غرب الكرة وأفريقيا", 2: "المحيط الهندي", 3: "المحيط الهندي", 4: "القارة البحرية", 5: "القارة البحرية",
          6: "غرب الهادئ", 7: "غرب الهادئ", 8: "غرب الكرة وأفريقيا"}
-WET = {1: 42, 2: 14, 3: 15, 4: 15, 5: 32, 6: 45, 7: 54, 8: 50}
+WET = {1: 41, 2: 23, 3: 15, 4: 23, 5: 36, 6: 45, 7: 48, 8: 45}   # 15-day departure wheel, ERA5 2001-22, L3 (phase 1: its own week)
 
 
 def cls(r):
@@ -288,7 +292,7 @@ def read(obs, fc):
         return None
     o = obs[-1]
     nm = lambda x: f"{x:.1f}".replace(".", "٫")
-    t = f"عجلة المراحل الثماني من مؤشر الدكتور: الطور {ar(o['phase'])} ({WHERE[o['phase']]}) بسعة {ar(nm(o['amp']))}"
+    t = f"عجلة المراحل الثماني: الطور {ar(o['phase'])} ({WHERE[o['phase']]}) بسعة {ar(nm(o['amp']))}"
     c = cls(o)
     if c == "weak":
         t += "، والتذبذب ضعيف فلا حكم للطور"
@@ -388,5 +392,11 @@ def draw_hov(H, path):
     c.set_label("10⁶ m² s⁻¹", fontsize=8)
     c.ax.tick_params(labelsize=7)
     fig.tight_layout()
+    pos, yl = ax.get_position(), ax.get_ylim()
+    # where the days sit in the picture, so the page moves a day marker with the wheel's day slider (Fahad 11 Dec 2026:
+    # «مخطط هوفمولر ايضا لا يتحرك مع الأيام»)
+    H["ax"] = {"x0": round(float(pos.x0), 4), "x1": round(float(pos.x1), 4), "y0": round(float(pos.y0), 4),
+               "y1": round(float(pos.y1), 4),
+               "lo": round(float(yl[0]), 3), "hi": round(float(yl[1]), 3)}
     fig.savefig(path, facecolor="#faf8f3")
     plt.close(fig)
