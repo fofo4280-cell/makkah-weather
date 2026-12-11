@@ -3200,14 +3200,14 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); poolCard(); rivCard(); rstCard(); tropCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
-    mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "report", true);
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "src", true);
   }
 
   // section tab bar (Fahad 17 Nov 2026): one section at a time instead of one long page
   function mjoSec(k, keepScroll) {
     setTimeout(() => document.querySelectorAll('#p-mjo span[id$="DayLabel"]').forEach((l) => l._badge && l._badge()), 60);
-    const bar = $("mjoTabs"); if (!bar || !bar.querySelector(`[data-s="${k}"]`)) k = "report";
+    const bar = $("mjoTabs"); if (!bar || !bar.querySelector(`[data-s="${k}"]`)) k = "src";
     M.sec = k;
     try { localStorage.setItem("mjoSec", k); } catch (e) {}
     bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.s === k));
@@ -3215,7 +3215,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const on = bar.querySelector("button.on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "center" });
     if (!keepScroll) $("p-mjo").scrollTop = 0;
     // tabs follow Dr. Khalid's chain (Fahad 11 Dec 2026): src -> resp -> river -> fert, Kingdom tools in "local"
-    if (k === "local") [txClock.st, txHum.st].forEach((bs) => { if (bs && bs.draw) setTimeout(bs.draw, 120); });   // the boards' cursor: the maps' time
+    if (k === "report") [txClock.st, txHum.st].forEach((bs) => { if (bs && bs.draw) setTimeout(bs.draw, 120); });   // the boards' cursor: the maps' time
+    // four tabs (Fahad's own split, 11 Dec 2026 4:28 PM): src, river, resp (+ fertility), report (+ Kingdom details)
     const nb = k === "src" ? ["twDay"] : k === "resp" ? ["waveDay"] : [];
     nb.forEach((id) => { const el = $(id); if (el && el.oninput) el.dispatchEvent(new Event("input")); });  // neighbours of the shown day
   }
