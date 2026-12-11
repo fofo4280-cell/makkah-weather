@@ -602,3 +602,9 @@ body.zoom-on { overflow: hidden; }
 /* the mid-level wave map on light paper with the Kelvin/Rossby colours (11 Dec 2026) */
 #waveWrap.figwrap.dk, #waveWrap.figwrap.dk .wv-stage { background: #faf8f3; }
 #waveWrap.figwrap.dk ~ .wv-key .ln.lo { border-color: #2a568f; } #waveWrap.figwrap.dk ~ .wv-key .ln.hi { border-color: #b2301f; }
+/* «مؤشرات أخرى للمقارنة» folded under the one verdict (11 Dec 2026) */
+details.osc-more { margin: 10px 0 4px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; }
+details.osc-more > summary { cursor: pointer; color: #9fb4cc; font-size: 14px; list-style: none; }
+details.osc-more > summary::before { content: "▸ "; }
+details.osc-more[open] > summary::before { content: "▾ "; }
+details.osc-more[open] > summary { margin-bottom: 6px; }
