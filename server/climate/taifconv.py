@@ -50,6 +50,9 @@ MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "�
 WEEK = ["الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
 # dark page palette (as the Kingdom maps)
 BG, INK, MUTED, GRID = "#0c1118", "#e8ecf1", "#9aa4b1", "#1f2833"
+# the western collision chart on the light paper (Fahad, 11 Dec 2026 night); False brings the dark chart back
+LINE_LIGHT = True
+LBG, LMUTED, LGRID = "#faf8f3", "#5f6670", "#e4dfd3"
 EDGE_C, EAST_C = "#6f9fd8", "#e0895a"            # calmer than the study charts (Fahad 17 Nov 2026)
 
 
@@ -487,6 +490,9 @@ def draw_line(path, rows, today):
     import matplotlib.ticker as mt
     from matplotlib.patches import Patch
     fam = _font()
+    BG, MUTED, GRID = (LBG, LMUTED, LGRID) if LINE_LIGHT else (globals()["BG"], globals()["MUTED"], globals()["GRID"])
+    SOFT = "#33414f" if LINE_LIGHT else "#c9d1db"
+    AX0 = "#8a8f96" if LINE_LIGHT else "#56616e"
     plt.rcParams.update({"font.family": fam, "axes.unicode_minus": False})
     x = np.arange(len(rows))
     ds = [datetime.strptime(r["d"], "%Y-%m-%d").date() for r in rows]
@@ -506,37 +512,37 @@ def draw_line(path, rows, today):
         z = r.get("wz")
         if z in WEST_C:
             ax.bar(k, wi[k], .62, color=WEST_C[z], alpha=.9 if not r.get("fc") else .75, hatch="~~~" if z == "sea" else None,
-                   edgecolor=BG if z != "sea" else "#0c1118", lw=0)
+                   edgecolor=BG if z != "sea" else ("#ffffff" if LINE_LIGHT else "#0c1118"), lw=0)
             ax.text(k, wi[k] + (lim * .03 if wi[k] > 0 else -lim * .03), f"{abs(wi[k]):.0f}", ha="center",
                     va="bottom" if wi[k] > 0 else "top", color=WEST_C[z], fontsize=8)
         elif z == "weak":
             ax.plot(k, 0, "o", color="#5d6773", ms=4)
-    ax.axhline(0, color="#56616e", lw=.9)
+    ax.axhline(0, color=AX0, lw=.9)
     if ti is not None:
-        ax.axvline(ti, color="#c9d1db", lw=.8, ls=(0, (3, 3)), alpha=.5)
-        ax.axvspan(ti + .5, len(rows) - .4, color="#ffffff", alpha=.025, lw=0)
+        ax.axvline(ti, color=SOFT, lw=.8, ls=(0, (3, 3)), alpha=.5)
+        ax.axvspan(ti + .5, len(rows) - .4, color="#000000" if LINE_LIGHT else "#ffffff", alpha=.03 if LINE_LIGHT else .025, lw=0)
     ax.set_ylim(-lim, lim)
     ax.text(len(rows) - .5, lim * .9, "Positive: collision over Taif and its plateau", ha="right", va="top", color=WEST_C["taif"], fontsize=9.5)
     ax.text(len(rows) - .5, -lim * .9, "Negative: on the escarpment, mountains and below", ha="right", va="bottom", color=WEST_C["edge"], fontsize=9.5)
     ax.legend(handles=[Patch(color=WEST_C["taif"], label="Taif"), Patch(color=WEST_C["edge"], label="Escarpment"),
                        Patch(facecolor=WEST_C["sea"], hatch="~~~", edgecolor=BG, label="Over the sea"),
                        plt.Line2D([], [], marker="o", ls="", color="#5d6773", label="Weak")],
-              loc="upper left", frameon=False, fontsize=9, labelcolor="#c9d1db", ncol=4, bbox_to_anchor=(0, 1.13), handlelength=1.2,
+              loc="upper left", frameon=False, fontsize=9, labelcolor=SOFT, ncol=4, bbox_to_anchor=(0, 1.13), handlelength=1.2,
               columnspacing=1.0)
-    ax.set_title("Where the collision sits, western region", loc="right", color="#c9d1db", fontsize=11.5, fontweight="semibold", pad=24)
+    ax.set_title("Where the collision sits, western region", loc="right", color=SOFT, fontsize=11.5, fontweight="semibold", pad=24)
     # 29 Nov 2026 (Fahad circled the axis: 23 dates overlapped on phone/iPad): label every other day counted from
     # today (Today always labelled), "29 Nov" style; the skipped days keep a small tick under their bar.
     ref = ti if ti is not None else 0
     lab_k = [k for k in x if (k - ref) % 2 == 0]
     ax.set_xticks(lab_k)
     ax.set_xticks(x, minor=True)
-    ax.tick_params(axis="x", which="minor", length=2.5, color="#56616e")
-    ax.tick_params(axis="x", which="major", length=4, color="#56616e", pad=3)
+    ax.tick_params(axis="x", which="minor", length=2.5, color=AX0)
+    ax.tick_params(axis="x", which="major", length=4, color=AX0, pad=3)
     ax.set_xticklabels([("Today" if ds[k] == today else f"{ds[k].day} {ds[k]:%b}") for k in lab_k],
                        rotation=0, fontsize=8, color=MUTED)
     for lab, k in zip(ax.get_xticklabels(), lab_k):
         if ds[k] == today:
-            lab.set_color("#c9d1db")
+            lab.set_color(SOFT)
             lab.set_fontweight("semibold")
     ax.set_xlim(-.6, len(rows) - .4)
     fig.subplots_adjust(left=.08, right=.98, top=.84, bottom=.08)
