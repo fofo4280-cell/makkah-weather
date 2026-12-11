@@ -3490,7 +3490,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // Pacific (E2), 7 the date line (W1), 8 the western hemisphere (W2)
   const PH_SEC = { 1: "E1", 2: "E1", 3: "E1", 4: "E2", 5: "E2", 6: "E2", 7: "W1", 8: "W2" };
   const secP = (p) => PH_SEC[p.phase];
-  const WH_TEST = { 1: "٤٢٪ في الأسبوع نفسه (وفيه وقعت حالة ٢٩ نوفمبر إلى ١ ديسمبر) ثم يجف", 2: "١٤٪", 3: "١٥٪", 4: "١٥٪", 5: "٤٤٪ بعد عشرة أيام تقريبًا", 6: "٤٥٪", 7: "٥٤٪", 8: "٥٠٪" };
+  const WH_TEST = { 1: "٤١٪ في الأسبوع نفسه (وفيه وقعت حالة ٢٩ نوفمبر إلى ١ ديسمبر) ثم يجف", 2: "٢٣٪", 3: "١٥٪", 4: "٢٣٪", 5: "٣٦٪", 6: "٤٥٪", 7: "٤٨٪", 8: "٤٥٪" };   // 15-day departure wheel, ERA5 2001-22 (11 Dec 2026)
   // phase 1 supports the same week (42 %, the 29 Nov-1 Dec 2026 case fell in it; Fahad 11 Dec), 7 and 8 the week after
   // (54 / 50 %); 6 is the weakest of the three (45 %), told as a weak support until it is retested with its sample
   function wheelCls(p) { return p.amp < 1 ? "weak" : [7, 8, 1].includes(p.phase) ? "sup" : p.phase === 6 ? "sup6" : [2, 3, 4].includes(p.phase) ? "supr" : "mid"; }
@@ -3501,6 +3501,18 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("hovCard").hidden = false;
     $("hovRead").textContent = H.read || "";
     $("hovFig").src = `${CL}fig/hovd.png?v=${encodeURIComponent((M.st || {}).updated || "")}`;
+    hovCard.H = H;
+  }
+  // the day of the wheel's slider marked on the Hovmoller (Fahad 11 Dec 2026: «مخطط هوفمولر ايضا لا يتحرك مع الأيام»)
+  function hovMark(d) {
+    const H = hovCard.H, m = $("hovMark");
+    if (!m) return;
+    const k = H && H.ax ? H.rows.findIndex((r) => r.d === d) : -1;
+    if (k < 0) { m.hidden = true; return; }
+    const A = H.ax, y = A.y0 + (k - A.lo) / (A.hi - A.lo) * (A.y1 - A.y0);
+    m.style.top = `${(1 - y) * 100}%`; m.style.left = `${A.x0 * 100}%`; m.style.width = `${(A.x1 - A.x0) * 100}%`;
+    $("hovMarkLab").textContent = dayLab(d);
+    m.hidden = false;
   }
   function wheelVerdict(old) {
     const W = ((M.st || {}).lowwarm || {}).pool, Wh = W && W.wheel;
@@ -3512,7 +3524,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     let chip = cls === "sup" ? "الدعم المداري قائم الآن" : cls === "weak" ? "التذبذب ضعيف الآن، فلا دعم مداري يُعتمد عليه" : "لا دعم مداري لأمطار المملكة الآن";
     let r = `<div class="mjo-big">${cls === "weak" ? "<span>بلا طور مؤثر</span>" : `<span>الطور <b>${num(o.phase)}</b></span>`}<span>السعة ${num(o.amp, 2)} (${strength(o.amp)})</span></div>`;
     r += `<div class="mjo-row"><span>الآن</span><span class="${cls === "sup" ? "wet" : "dry"}">${cls === "weak" ? "" : `الحمل فوق ${AR_AREA[o.phase]} في القطاع ${SEC_AR[sec]}، و`}${CW[cls]}`
-      + (cls !== "weak" ? `؛ وفي اختبار ٢٥ موسمًا كان الأسبوع ${o.phase === 1 ? "" : "بعده "}ممطرًا في ${WH_TEST[o.phase]} من المرات (المعتاد ٣٣٪)` : "") + `</span></div>`;
+      + (cls !== "weak" ? `؛ وفي اختبار ٢١ موسمًا كان الأسبوع ${o.phase === 1 ? "" : "بعده "}ممطرًا في ${WH_TEST[o.phase]} من المرات (المعتاد ٣٣٪)` : "") + `</span></div>`;
     const ret = cls === "sup" ? null : fc.find((x) => wheelCls(x) === "sup"), last = fc[fc.length - 1];
     if (cls === "sup") {
       const end = fc.find((x) => wheelCls(x) !== "sup");
@@ -3530,7 +3542,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     hovCard(Wh);
     r += `<div class="mjo-row"><span>ما يعنيه</span><span>الطور الداعم يجهّز الرطوبة قبل الحالة بسبعة إلى عشرة أيام، والمطر يحتاج أخدودًا يلتقي بها</span></div>`;
     r += `<details class="osc-more"><summary>مؤشرات أخرى للمقارنة</summary>${old.replace(/<p class="osc-chip[^"]*">[^<]*<\/p>/, "")}</details>`;
-    r += `<p class="hint">المرجع الواحد لهذا التبويب: عجلة المراحل الثماني من مؤشر الدكتور خالد (التقاء الرياح عند ٨٠٠ هكتوباسكال بين ١٥ جنوبًا و١٥ شمالًا)، مقروءة بقطاعاته الأربعة: الأطوار ١ و٢ و٣ الشرقي الأول (أفريقيا والمحيط الهندي)، و٤ و٥ و٦ الشرقي الثاني (القارة البحرية وغرب الهادئ)، و٧ الغربي الأول، و٨ الغربي الثاني. الطوران ٧ و٨ داعمان للأسبوع التالي، والطور ١ داعم في أسبوعه، والطور ٦ تمهيد ودعم ضعيف، و٢ و٣ و٤ كابحة. توقع العجلة من النموذج الأمريكي خمسة عشر يومًا: ثقته عالية حتى اليوم السابع (الدعم المتوقع تحقق في ٩٥٪ من المرات)، ومتوسطة من الثامن إلى الثاني عشر (٨٨٪)، ومنخفضة بعده.</p>`;
+    r += `<p class="hint">المرجع الواحد لهذا التبويب: عجلة المراحل الثماني (التقاء الرياح عند ٨٠٠ هكتوباسكال بين ١٥ جنوبًا و١٥ شمالًا)، مقروءة بقطاعاته الأربعة: الأطوار ١ و٢ و٣ الشرقي الأول (أفريقيا والمحيط الهندي)، و٤ و٥ و٦ الشرقي الثاني (القارة البحرية وغرب الهادئ)، و٧ الغربي الأول، و٨ الغربي الثاني. الطوران ٧ و٨ داعمان للأسبوع التالي، والطور ١ داعم في أسبوعه، والطور ٦ تمهيد ودعم ضعيف، و٢ و٣ و٤ كابحة. توقع العجلة من النموذج الأمريكي خمسة عشر يومًا: ثقته عالية حتى اليوم السابع (الدعم المتوقع تحقق في ٩٥٪ من المرات)، ومتوسطة من الثامن إلى الثاني عشر (٨٨٪)، ومنخفضة بعده.</p>`;
     return `<h3>الحكم المداري</h3><p class="osc-chip ${cls === "sup" ? "on" : "off"}">${chip}</p>` + r;
   }
 
@@ -3577,6 +3589,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const k = Math.min(+r.value || 0, FC.length), p = k ? FC[k - 1] : Wh.obs[Wh.obs.length - 1];
         $("mjoPhase").innerHTML = OSC.phaseChart({ rmm_obs: Wh.obs, rmm_fc: FC.slice(0, k), tv: true, supArc: [[90, 225]], supP: [7, 8, 1] });
         $("phDayLabel").textContent = k ? `توقع ${dayLab(p.d)}` : `اليوم: ${dayLab(p.d)}`;
+        hovMark(p.d);
         const c = wheelCls(p);
         $("phDayLine").hidden = false;
         $("phDayLine").textContent = `${k ? "في هذا اليوم من التوقع" : "اليوم"}: ` + (c === "weak" ? `التذبذب ضعيف (السعة ${num(p.amp, 2)})، لا طور مؤثر`
@@ -4626,10 +4639,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // at 2 m / 800 hPa over 45 N-45 S with the MJO sectors, its change, and the equatorial Indian Ocean wind at 800 hPa).
   // Maps fig/lwG_KK (index), lwGd_KK (24 h change), lwg_KK (7-day change); the tested reading st.lowwarm.pool.read
   const POOL_HINT = {
-    lwG: "الحدث الدافئ والبارد بمنهج الدكتور خالد العتيبي: التقاء الرياح الواسع قرب الأرض عند ٨٠٠ (جهد السرعة). الأحمر حيث تلتقي الرياح وتصعد فتتهيأ بيئة الحمل العميق، والأزرق حيث تتباعد وتهبط. طابقت هذه الخريطة خرائطه بمعامل ٠٫٩٠. حين يكون الحدث الدافئ في القطاعين الغربيين أقوى منه في الشرقيين صار الأسبوع الذي يبدأ بعد ٣ إلى ٥ أيام ممطرًا في المملكة في ٤٤ إلى ٥٣٪ من المرات، مقابل ١٦ إلى ٢٩٪ في العكس (إعادة التحليل الأوروبية ١٩٩٨-٢٠٢٢ والنموذج الأمريكي ٢٠٢١-٢٠٢٦)، وبقي ذلك داخل أطوار التذبذب نفسها.",
+    lwG: "الحدث الدافئ والبارد: التقاء الرياح الواسع قرب الأرض عند ٨٠٠ (جهد السرعة). الأحمر حيث تلتقي الرياح وتصعد فتتهيأ بيئة الحمل العميق، والأزرق حيث تتباعد وتهبط. طابقت هذه الخريطة خرائطه بمعامل ٠٫٩٠. حين يكون الحدث الدافئ في القطاعين الغربيين أقوى منه في الشرقيين صار الأسبوع الذي يبدأ بعد ٣ إلى ٥ أيام ممطرًا في المملكة في ٤٤ إلى ٥٣٪ من المرات، مقابل ١٦ إلى ٢٩٪ في العكس (إعادة التحليل الأوروبية ١٩٩٨-٢٠٢٢ والنموذج الأمريكي ٢٠٢١-٢٠٢٦)، وبقي ذلك داخل أطوار التذبذب نفسها.",
     lwGd: "تغير الحدث خلال ٢٤ ساعة. الأحمر اشتداد الالتقاء أو ضعف التباعد، والأزرق العكس. التغير اليومي وحده متقلب، فالعبرة بانتقال الحدث بين القطاعات خلال أيام.",
-    lwg: "تغير الحدث خلال أسبوع. يظهر انتقال الحدث الدافئ شرقًا من المحيط الهندي إلى الحوض ثم إلى وسط الهادئ، وهو ما يقرؤه الدكتور قبل الموجات بنحو أسبوع.",
-    lwc: "طاقة الحمل مضروبة في الحدث: الأحمر طاقة حمل تحت حدث دافئ فتتحول إلى سحب عميقة، والأزرق طاقة تحت حدث بارد يكبتها. على طريقة لوحة الدكتور الثانية.",
+    lwg: "تغير الحدث خلال أسبوع. يظهر انتقال الحدث الدافئ شرقًا من المحيط الهندي إلى الحوض ثم إلى وسط الهادئ، ويسبق موجات المطر عندنا بنحو أسبوع.",
+    lwc: "طاقة الحمل مضروبة في الحدث: الأحمر طاقة حمل تحت حدث دافئ فتتحول إلى سحب عميقة، والأزرق طاقة تحت حدث بارد يكبتها.",
   };
   const P = { layer: "lwG" };
   const lonLab = (i) => { const l = ((i % 360) + 360) % 360; return l === 0 || l === 180 ? `${num(l)}°` : l < 180 ? `${num(l)} شرقًا` : `${num(360 - l)} غربًا`; };
