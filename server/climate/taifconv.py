@@ -351,8 +351,15 @@ def draw_map(path, f, width_px=1400, kind="conv", hour="11", when=None, model="�
     h = gaussian_filter(zoom(np.clip(sub(f["hgt"]), 0, None), up, order=3), 2)
     shade = LightSource(azdeg=315, altdeg=40).hillshade(h, vert_exag=0.02, dx=1, dy=1)
     land = gaussian_filter(zoom(sub(f["land"]).astype(float), up, order=1), 3) > 0.5
-    base = np.where(land, 0.18 + 0.32 * shade, 0.07)
-    ax.imshow(base, extent=ext, cmap="gray", vmin=0, vmax=1, interpolation="bilinear", zorder=0)
+    import mapstyle as MS
+    L = MS.LIGHT        # Dr. Khalid's light paper (Fahad 11 Dec 2026): cream land with soft relief, pale blue sea
+    if L:
+        cr = np.array([0xf3, 0xec, 0xd3]) / 255 * (0.86 + 0.18 * shade[..., None])
+        rgb = np.where(land[..., None], np.clip(cr, 0, 1), np.array([0xdd, 0xe9, 0xf2]) / 255)
+        ax.imshow(rgb, extent=ext, interpolation="bilinear", zorder=0)
+    else:
+        base = np.where(land, 0.18 + 0.32 * shade, 0.07)
+        ax.imshow(base, extent=ext, cmap="gray", vmin=0, vmax=1, interpolation="bilinear", zorder=0)
     cmap = LinearSegmentedColormap.from_list("c", [(0, "#2f7fd0"), (.38, "#8fd0ea00"), (.5, "#00000000"), (.62, "#f6e27a00"),
                                                    (.72, "#f5a623"), (.86, "#e2532d"), (1, "#b3124a")], N=256)
     uh, vh, caph = f["H"][hour]
@@ -366,15 +373,15 @@ def draw_map(path, f, width_px=1400, kind="conv", hour="11", when=None, model="�
     else:
         ax.imshow(cv, extent=ext, cmap=cmap, vmin=-8, vmax=8, alpha=.85, interpolation="bilinear", zorder=1)
     flo, fla = np.linspace(lo[0], lo[-1], h.shape[1]), np.linspace(la[0], la[-1], h.shape[0])
-    ax.contour(flo, fla, h, levels=[900, 1500], colors=["#6b7480", "#aab3bd"], linewidths=[.35, .55], zorder=2)
+    ax.contour(flo, fla, h, levels=[900, 1500], colors=["#b9ad8c", "#9a8d6b"] if L else ["#6b7480", "#aab3bd"], linewidths=[.35, .55], zorder=2)
     u, v = sub(uh), sub(vh)
     spd = np.hypot(u, v)
-    ax.streamplot(lo, la[::-1], u[::-1], v[::-1], color=(0.93, 0.95, 0.97, 0.7 if kind == "conv" else 0.4), density=2.4,
+    ax.streamplot(lo, la[::-1], u[::-1], v[::-1], color=((0.12, 0.12, 0.12, 0.6 if kind == "conv" else 0.35) if L else (0.93, 0.95, 0.97, 0.7 if kind == "conv" else 0.4)), density=2.4,
                   linewidth=np.clip(0.25 + 0.06 * spd[::-1], 0.25, 0.9), arrowsize=0.5, zorder=3)
     # the axis of each collision zone (Fahad, 17 Nov 2026: «حط لي خط عليه زي خط الكنتور، منقط أو مقطع»)
     for xs, ys in conv_axes(cv, fla, flo, land):
-        ax.plot(xs, ys, color="#fff6d8", lw=1.3, ls=(0, (4, 3)), solid_capstyle="round", zorder=4,
-                path_effects=[pe.withStroke(linewidth=2.6, foreground="#3a1606")])
+        ax.plot(xs, ys, color="#3a1606" if L else "#fff6d8", lw=1.3, ls=(0, (4, 3)), solid_capstyle="round", zorder=4,
+                path_effects=[pe.withStroke(linewidth=2.6, foreground="#fff6d8" if L else "#3a1606")])
     halo = [pe.withStroke(linewidth=3, foreground=BG)]
     # place names are written by the page at a constant size (Fahad, 18 Nov 2026: soft names, right next to their dots)
     for name, y, x in []:
@@ -387,8 +394,8 @@ def draw_map(path, f, width_px=1400, kind="conv", hour="11", when=None, model="�
     # coast and borders (Natural Earth 1:50m), thin, as the other Kingdom maps
     try:
         import cartopy.feature as cfeature
-        for feat, col, lw in ((cfeature.NaturalEarthFeature("physical", "coastline", "50m"), "#5d6d7e", .6),
-                              (cfeature.NaturalEarthFeature("cultural", "admin_0_boundary_lines_land", "50m"), "#4a5562", .5)):
+        for feat, col, lw in ((cfeature.NaturalEarthFeature("physical", "coastline", "50m"), "#111111" if L else "#5d6d7e", .6),
+                              (cfeature.NaturalEarthFeature("cultural", "admin_0_boundary_lines_land", "50m"), "#6d6d6d" if L else "#4a5562", .5)):
             for g in feat.intersecting_geometries([w - 1, e + 1, s - 1, n + 1]):
                 for ln in getattr(g, "geoms", [g]):
                     xy = np.asarray(ln.coords)
@@ -414,7 +421,7 @@ def draw_map(path, f, width_px=1400, kind="conv", hour="11", when=None, model="�
                    "caption": "Surface wind convergence in red, dashed: collision axis"}
             ttl = "تصادم الرياح السطحية"
         F.card_frame(fig, f"{ttl} — النموذج {model}", F.when_ar(when, int(hour)), lines, leg)
-    fig.savefig(path, dpi=200, facecolor=BG)
+    fig.savefig(path, dpi=200, facecolor=MS.BG if L else BG)
     plt.close(fig)
     try:   # keep the files small: 90 maps a night
         from PIL import Image
