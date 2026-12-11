@@ -3335,9 +3335,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     function phaseChart(st, size=560) {
       const R = 3, ang = (p)=>[[180,225],[225,270],[270,315],[315,360],[0,45],[45,90],[90,135],[135,180]][p-1];
       const L = [];
-      for (let p = 1; p <= 8; p++) { const [a0,a1]=ang(p); L.push({a:(a0+a1)/2, r:2.75, t:String(p), fs:15, w:600, c:[7,8,1].includes(p)?C.fertInk:p===2?"#5f7fb8":"#5c5c5c"}); }
+      for (let p = 1; p <= 8; p++) { const [a0,a1]=ang(p); L.push({a:(a0+a1)/2, r:2.75, t:String(p), fs:15, w:600, c:(st.supP||[7,8,1]).includes(p)?C.fertInk:p===2&&!st.supP?"#5f7fb8":"#5c5c5c"}); }
       L.push({a:90,r:2.25,t:"W. PACIFIC",fs:10},{a:270,r:2.25,t:"INDIAN OCEAN",fs:10},{a:0,r:2.2,t:"MARITIME",fs:10},{a:180,r:2.2,t:"AFRICA",fs:10});
-      const f = frame(R, size, st.tv ? [[90,225]] : [[90,225],[225,270,C.fert2]], L), {X,Y} = f; let g = f.g;
+      const f = frame(R, size, st.supArc || (st.tv ? [[90,225]] : [[90,225],[225,270,C.fert2]]), L), {X,Y} = f; let g = f.g;
       const cl = (v)=>Math.max(-R+.05,Math.min(R-.05,v));
       const obs = (st.rmm_obs||[]).slice(st.tv ? -45 : -40).map(o=>[cl(o.r1),cl(o.r2),o.d]), fc=(st.rmm_fc||[]).map(o=>[cl(o.r1),cl(o.r2),o.d]);
       g += fadePath(X,Y,obs,C.ink,2.6);
@@ -4593,6 +4593,20 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       if (pool.read) $("poolRead").textContent = "قراءة الليلة: " + pool.read;
     }
     show();
+    poolWheel(pool.wheel);
+  }
+
+  // the eight-phase wheel from the doctor's own index (Fahad 11 Dec 2026): EOFs of the 15 S-15 N 800 hPa velocity
+  // potential; supportive phases 6/7/8 for the week starting ~3 days later (tested 45-54 % wet vs 33 %)
+  function poolWheel(W) {
+    const ok = !!(W && W.obs && W.obs.length);
+    $("poolWheelBox").hidden = !ok;
+    if (!ok) return;
+    $("poolWheel").innerHTML = OSC.phaseChart({ rmm_obs: W.obs, rmm_fc: (W.fc || []).slice(0, 15), tv: true, supArc: [[45,180]], supP: [6, 7, 8] });
+    const o = W.obs[W.obs.length - 1], c = $("poolWheelChip"), sup = o.amp >= 1 && [6, 7, 8].includes(o.phase);
+    c.textContent = `الطور ${num(o.phase)} · السعة ${num(o.amp, 2)} · ${o.amp < 1 ? "ضعيف" : sup ? "داعم" : [2, 3, 4].includes(o.phase) ? "كابح" : "انتقالي"}`;
+    c.className = "osc-chip " + (sup ? "on" : "off");
+    $("poolWheelRead").textContent = W.read || "";
   }
 
   // the convective energy of the event, its own tab (Fahad, 25 Nov 2026); maps fig/lwe_KK.png from that night on
