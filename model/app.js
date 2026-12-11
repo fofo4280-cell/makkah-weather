@@ -3494,6 +3494,14 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // phase 1 supports the same week (42 %, the 29 Nov-1 Dec 2026 case fell in it; Fahad 11 Dec), 7 and 8 the week after
   // (54 / 50 %); 6 is the weakest of the three (45 %), told as a weak support until it is retested with its sample
   function wheelCls(p) { return p.amp < 1 ? "weak" : [7, 8, 1].includes(p.phase) ? "sup" : p.phase === 6 ? "sup6" : [2, 3, 4].includes(p.phase) ? "supr" : "mid"; }
+  // the four-stage Hovmoller of the departure (Fahad 11 Dec 2026 chose: keep the wheel, add the departure chart)
+  function hovCard(Wh) {
+    const H = Wh && Wh.hov;
+    if (!H || !H.rows || !H.rows.length) return;
+    $("hovCard").hidden = false;
+    $("hovRead").textContent = H.read || "";
+    $("hovFig").src = `${CL}fig/hovd.png?v=${encodeURIComponent((M.st || {}).updated || "")}`;
+  }
   function wheelVerdict(old) {
     const W = ((M.st || {}).lowwarm || {}).pool, Wh = W && W.wheel;
     if (!Wh || !Wh.obs || !Wh.obs.length) return null;
@@ -3517,6 +3525,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     }
     const d0 = (M.st.days || [])[todayIdx(M.st.days || [])], row = (W.rows || []).find((x) => x.d === d0);
     if (row && row.wcls) r += `<div class="mjo-row"><span>القطاعات الآن</span><span>${row.wcls === "sup" ? "الحدث الدافئ أقوى في القطاعين الغربيين: داعم بعد ٣ إلى ٥ أيام" : row.wcls === "supr" ? "الحدث الدافئ متركز في القطاعين الشرقيين: كابح للأيام الخمسة القادمة" : "الحدث متوازن بين الشرق والغرب: إشارة محايدة"}</span></div>`;
+    const Hv = Wh.hov;
+    if (Hv && Hv.read) r += `<div class="mjo-row"><span>إنذار مبكر</span><span class="${Hv.now === "warm" ? "wet" : Hv.now === "cold" ? "dry" : ""}">${Hv.read.replace(/\.$/, "")}</span></div>`;
+    hovCard(Wh);
     r += `<div class="mjo-row"><span>ما يعنيه</span><span>الطور الداعم يجهّز الرطوبة قبل الحالة بسبعة إلى عشرة أيام، والمطر يحتاج أخدودًا يلتقي بها</span></div>`;
     r += `<details class="osc-more"><summary>مؤشرات أخرى للمقارنة</summary>${old.replace(/<p class="osc-chip[^"]*">[^<]*<\/p>/, "")}</details>`;
     r += `<p class="hint">المرجع الواحد لهذا التبويب: عجلة المراحل الثماني من مؤشر الدكتور خالد (التقاء الرياح عند ٨٠٠ هكتوباسكال بين ١٥ جنوبًا و١٥ شمالًا)، مقروءة بقطاعاته الأربعة: الأطوار ١ و٢ و٣ الشرقي الأول (أفريقيا والمحيط الهندي)، و٤ و٥ و٦ الشرقي الثاني (القارة البحرية وغرب الهادئ)، و٧ الغربي الأول، و٨ الغربي الثاني. الطوران ٧ و٨ داعمان للأسبوع التالي، والطور ١ داعم في أسبوعه، والطور ٦ تمهيد ودعم ضعيف، و٢ و٣ و٤ كابحة. توقع العجلة من النموذج الأمريكي خمسة عشر يومًا: ثقته عالية حتى اليوم السابع (الدعم المتوقع تحقق في ٩٥٪ من المرات)، ومتوسطة من الثامن إلى الثاني عشر (٨٨٪)، ومنخفضة بعده.</p>`;
