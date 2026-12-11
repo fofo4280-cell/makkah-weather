@@ -392,5 +392,11 @@ def draw_hov(H, path):
     c.set_label("10⁶ m² s⁻¹", fontsize=8)
     c.ax.tick_params(labelsize=7)
     fig.tight_layout()
+    pos, yl = ax.get_position(), ax.get_ylim()
+    # where the days sit in the picture, so the page moves a day marker with the wheel's day slider (Fahad 11 Dec 2026:
+    # «مخطط هوفمولر ايضا لا يتحرك مع الأيام»)
+    H["ax"] = {"x0": round(float(pos.x0), 4), "x1": round(float(pos.x1), 4), "y0": round(float(pos.y0), 4),
+               "y1": round(float(pos.y1), 4),
+               "lo": round(float(yl[0]), 3), "hi": round(float(yl[1]), 3)}
     fig.savefig(path, facecolor="#faf8f3")
     plt.close(fig)
