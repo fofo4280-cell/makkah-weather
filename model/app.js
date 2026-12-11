@@ -3214,9 +3214,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     document.querySelectorAll("#p-mjo [data-sec]").forEach((c) => c.classList.toggle("sec-off", c.dataset.sec !== k));
     const on = bar.querySelector("button.on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "center" });
     if (!keepScroll) $("p-mjo").scrollTop = 0;
-    const bs = k === "conv" ? txClock.st : k === "pw" ? txHum.st : null;   // the board's cursor: the maps' time, once they exist
-    if (bs && bs.draw) setTimeout(bs.draw, 120);
-    if (k === "waves") ["twDay", "waveDay"].forEach((id) => { const el = $(id); if (el && el.oninput) el.dispatchEvent(new Event("input")); });  // neighbours of the shown day
+    // tabs follow Dr. Khalid's chain (Fahad 11 Dec 2026): src -> resp -> river -> fert, Kingdom tools in "local"
+    if (k === "local") [txClock.st, txHum.st].forEach((bs) => { if (bs && bs.draw) setTimeout(bs.draw, 120); });   // the boards' cursor: the maps' time
+    const nb = k === "src" ? ["twDay"] : k === "resp" ? ["waveDay"] : [];
+    nb.forEach((id) => { const el = $(id); if (el && el.oninput) el.dispatchEvent(new Event("input")); });  // neighbours of the shown day
   }
   if ($("mjoTabs")) $("mjoTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-s]"); if (b) mjoSec(b.dataset.s); });
 
@@ -4317,7 +4318,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   function rivCard() {
     const st = M.st, R = st.river, rows = R && R.rows ? R.rows : [];
     $("rivCard").hidden = !rows.some((r) => r.g);
-    const tab = document.querySelector('#mjoTabs [data-s="river"]'); if (tab) tab.hidden = $("rivCard").hidden;
     if ($("rivCard").hidden) return;
     const url = (k) => `${CL}fig/riv_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated + (R.ver || ""))}`;   // ver: a hand redraw
     const show = () => {
