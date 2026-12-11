@@ -1,0 +1,169 @@
+{
+ "phase": "idle",
+ "steps": [
+  {
+   "id": "wrf",
+   "label": "تشغيل النموذج الجزء الثاني",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-11T17:38:10Z",
+   "note": "الساعة 33 من 33",
+   "ended": "2026-12-11T20:25:29Z"
+  },
+  {
+   "id": "post",
+   "label": "الخرائط والنشر",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-11T20:25:29Z",
+   "ended": "2026-12-11T20:25:30Z"
+  }
+ ],
+ "history": [
+  {
+   "cycle": "2026121112",
+   "ok": 1,
+   "minutes": 167,
+   "cores": 4,
+   "finished": "2026-12-11T20:25Z"
+  },
+  {
+   "cycle": "2026121112",
+   "ok": 1,
+   "minutes": 104,
+   "cores": 4,
+   "finished": "2026-12-11T17:36Z"
+  },
+  {
+   "cycle": "2026121012",
+   "ok": 1,
+   "minutes": 161,
+   "cores": 4,
+   "finished": "2026-12-10T21:10Z"
+  },
+  {
+   "cycle": "2026121012",
+   "ok": 1,
+   "minutes": 152,
+   "cores": 4,
+   "finished": "2026-12-10T18:25Z"
+  },
+  {
+   "cycle": "2026120912",
+   "ok": 1,
+   "minutes": 131,
+   "cores": 4,
+   "finished": "2026-12-09T20:33Z"
+  },
+  {
+   "cycle": "2026120912",
+   "ok": 1,
+   "minutes": 140,
+   "cores": 4,
+   "finished": "2026-12-09T18:14Z"
+  },
+  {
+   "cycle": "2026120812",
+   "ok": 1,
+   "minutes": 173,
+   "cores": 4,
+   "finished": "2026-12-09T10:14Z"
+  },
+  {
+   "cycle": "2026120812",
+   "ok": 1,
+   "minutes": 178,
+   "cores": 4,
+   "finished": "2026-12-09T07:16Z"
+  },
+  {
+   "cycle": "2026120712",
+   "ok": 1,
+   "minutes": 169,
+   "cores": 4,
+   "finished": "2026-12-07T21:19Z"
+  },
+  {
+   "cycle": "2026120712",
+   "ok": 1,
+   "minutes": 149,
+   "cores": 4,
+   "finished": "2026-12-07T18:28Z"
+  },
+  {
+   "cycle": "2026120612",
+   "ok": 1,
+   "minutes": 165,
+   "cores": 4,
+   "finished": "2026-12-06T21:35Z"
+  },
+  {
+   "cycle": "2026120612",
+   "ok": 1,
+   "minutes": 175,
+   "cores": 4,
+   "finished": "2026-12-06T18:48Z"
+  },
+  {
+   "cycle": "2026120512",
+   "ok": 1,
+   "minutes": 169,
+   "cores": 4,
+   "finished": "2026-12-05T21:23Z"
+  },
+  {
+   "cycle": "2026120512",
+   "ok": 1,
+   "minutes": 139,
+   "cores": 4,
+   "finished": "2026-12-05T18:27Z"
+  },
+  {
+   "cycle": "2026120412",
+   "ok": 1,
+   "minutes": 131,
+   "cores": 4,
+   "finished": "2026-12-04T20:22Z"
+  },
+  {
+   "cycle": "2026120412",
+   "ok": 1,
+   "minutes": 133,
+   "cores": 4,
+   "finished": "2026-12-04T18:09Z"
+  },
+  {
+   "cycle": "2026120312",
+   "ok": 1,
+   "minutes": 131,
+   "cores": 4,
+   "finished": "2026-12-03T20:46Z"
+  },
+  {
+   "cycle": "2026120312",
+   "ok": 1,
+   "minutes": 150,
+   "cores": 4,
+   "finished": "2026-12-03T18:23Z"
+  },
+  {
+   "cycle": "2026120212",
+   "ok": 1,
+   "minutes": 171,
+   "cores": 4,
+   "finished": "2026-12-02T20:57Z"
+  },
+  {
+   "cycle": "2026120212",
+   "ok": 1,
+   "minutes": 139,
+   "cores": 4,
+   "finished": "2026-12-02T18:03Z"
+  }
+ ],
+ "cycle": "2026121112",
+ "message": "اكتملت آخر دورة في 167 دقيقة",
+ "started": "2026-12-11T17:38:06Z",
+ "updated": "2026-12-11T20:25:30Z",
+ "finished": "2026-12-11T20:25:30Z"
+}
