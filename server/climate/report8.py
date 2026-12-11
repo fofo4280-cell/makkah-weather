@@ -73,6 +73,8 @@ def trough_reach(C, region):
 
 
 def mech_class(m):
+    if "دون إسناد" in m:
+        return "نموذجنا وحده، والمكونات لا تفسره"
     t = "أخدود" in m
     c = "حمل" in m or "تضاريس" in m or "تسخين" in m
     if t and c:
@@ -100,6 +102,113 @@ def verified_rows(C):
     return out
 
 
+# ------------------------------------------------------------------ today's places: our model AND the ingredients
+# Fahad 11 Dec 2026 («اعتمد على نتائجنا بدقة عالية», then «الاثنان معًا»): a region is named only when our 3 km model
+# shows rain there (its share of the region wet with 1 mm or more), and the ingredients reading raises or lowers the
+# grade and gives the cause. Why: 27 Nov-8 Dec, 12 days x 13 regions against satellite rain (wet1 >= 2 % of the region),
+# the ingredients' «متوسطة» and above verified POD .22 FAR .55 CSI .17, our model's >= 2 % POD .32 FAR .08 CSI .31.
+# Before tonight's run of our model is complete (the early and night passes) the GFS 0.25 forecast of the same cycle
+# stands in, said so; the rain-table rewrite at ~2 AM replaces it with our model.
+GATE, HIGH = 0.005, 0.05          # share of the region wet: named / «متوقعة»
+OBS_WET = 0.02                    # observed: 2 % of the region wet with 1 mm or more (report7's areal criterion)
+RAIN_SEC = [None]                 # the rain section of our model (rainreport) when the rewrite passes it in
+BINS = ((GATE, HIGH), (HIGH, 2.0))
+
+
+def calib(st, src="ours"):
+    """our own record: how often a region that the model wetted at each grade was observed wet (verif.obs), and how
+    often an ingredients-only call (model dry) was. {bin: (n, hits)}; recomputed every night, so it grows with the log"""
+    H = (st.get("cover_hist") or {}).get(src) or {}
+    V = st.get("verif") or {}
+    ob, fc = V.get("obs") or {}, V.get("fc") or {}
+    out = {b: [0, 0] for b in BINS}
+    out["eng"] = [0, 0]
+    for d, o in ob.items():
+        if d not in H:
+            continue
+        for reg, w in (o.get("regions") or {}).items():
+            c = (H[d].get("regions") or {}).get(reg, 0) or 0
+            wet = (w or 0) >= OBS_WET
+            for b in BINS:
+                if b[0] <= c < b[1]:
+                    out[b][0] += 1
+                    out[b][1] += wet
+            lv = ((fc.get(d) or {}).get("regions") or {}).get(reg)
+            if c < GATE and lv in ("مرجحة", "قوية", "متوقعة"):
+                out["eng"][0] += 1
+                out["eng"][1] += wet
+    return out
+
+
+def model_day(C):
+    """(source, {region: wet share}) for the report day: our model, else the GFS stand-in, else None"""
+    H = C["st"].get("cover_hist") or {}
+    k = C["day0"].isoformat()
+    for src in ("ours", "gfs"):
+        x = (H.get(src) or {}).get(k)
+        if x and x.get("regions") is not None:
+            return src, x["regions"]
+    return None, None
+
+
+def _rate(cb, c):
+    b = BINS[1] if c >= HIGH else BINS[0]
+    n, h = cb.get(b) or (0, 0)
+    if n < 5:
+        return "لم تتجمع حالات كافية"
+    return f"{ar(round(100 * h / n))}٪ من {ar(n)} حالة"
+
+
+def _strip_level(t):
+    for w in ("متوقعة", "مرجحة", "محتملة", "متوقع", "مرجح", "محتمل"):
+        t = t.replace(" " + w, "").replace(w, "")
+    return t.strip() or "أمطار"
+
+
+def joint_rows(C):
+    """today's rows from our model and the ingredients together; rows are [region, places, timing, kind+grade,
+    mechanism, verified rate]. None when no model day is known (then the ingredients rows stand alone)"""
+    src, M = model_day(C)
+    if M is None:
+        return None, None
+    eng = {r[0]: r for r in R7.today_rows(C)}
+    tab = {}
+    rs = RAIN_SEC[0] or {}
+    for t in rs.get("table") or []:
+        tab.setdefault(t["region"], []).append(t)
+    cb = calib(C["st"], src)
+    out = []
+    for reg, c in sorted(M.items(), key=lambda kv: -(kv[1] or 0)):
+        if (c or 0) < GATE:
+            continue
+        e = eng.get(reg)
+        e_ok = bool(e) and any(w in e[3] for w in ("مرجح", "متوقع"))
+        lvl = "متوقعة" if c >= HIGH else "مرجحة"
+        why = ""
+        if e_ok and lvl == "مرجحة":
+            lvl, why = "متوقعة", "، وترفعها المكونات"
+        elif not e and lvl == "متوقعة":
+            lvl, why = "مرجحة", "، والمكونات لا تسندها فتنزل درجة"
+        T = tab.get(reg) or []
+        if e:
+            places, timing, kind = e[1], e[2], _strip_level(e[3])
+            if "أخدود" in e[4] and not trough_reach(C, reg):
+                mech = "حمل حراري تضاريسي" if "تضاريس" in e[4] else "حمل حراري"
+            else:
+                mech = e[4]
+        else:
+            pl = [p for t in T for p in (t["heavy"] + t["moderate"] + t["light"])]
+            places = jl(list(dict.fromkeys(pl))[:5]) if pl else "حيث يُظهر نموذجنا المطر"
+            timing = jl(list(dict.fromkeys(t["window"] for t in T))) if T else "خلال اليوم"
+            kind = ("أمطار غزيرة" if any(t["heavy"] for t in T) else "أمطار متوسطة" if any(t["moderate"] for t in T)
+                    else "أمطار خفيفة")
+            mech = "يُظهره نموذجنا دون إسناد واضح من المكونات"
+        share = f"{ar(round(100 * c))}٪" if c >= 0.01 else "أقل من ١٪"
+        out.append([reg, places, timing, f"{kind} {lvl}", mech,
+                    f"يبلل {share} من المنطقة{why}؛ تحقق مثله {_rate(cb, c)}"])
+    return src, out
+
+
 # ------------------------------------------------------------------ glimpses
 def glimpses(C):
     """one- or two-day local chances: never a wave (Fahad 9 Dec 2026), each with our confidence, its occurrence chance
@@ -110,24 +219,19 @@ def glimpses(C):
     for x in C.get("wall") or []:
         if not x.get("glimpse") or _d(x["start"]) < d0:
             continue
-        lead = (_d(x["start"]) - d0).days
-        conf = 70 if lead <= 2 else 55 if lead <= 5 else 40 if lead <= 9 else 25
-        occ = None
-        if lead <= 6:
-            try:
-                EW = E.wave(C["st"], _d(x["start"]), _d(x["end"]), d0)
-                calls = [z["call"] for _dd, zs in (EW or {}).get("days", []) for z in zs if z["call"]]
-                occ = 70 if "متوقع" in calls else 50 if "مرجح" in calls else 30 if calls else 15
-            except Exception:  # noqa: BLE001
-                occ = None
-        if occ is None:
-            occ = int(min(60, 10 + 15 * (x.get("top") or 0)))
         cv = (x.get("cover") or 0) * 100
         regs = list(dict.fromkeys((x.get("regions") or []) + (x.get("land") or [])))[:3]
         per = ar_date(_d(x["start"])) + ("" if x["end"] == x["start"] else " و" + ar_date(_d(x["end"]), weekday=False))
         out.append(f"لمحة {per}: فرصة محدودة" + (f" على {R7.regions_text(regs)}" if regs else "")
-                   + f"، لا ترقى إلى موجة؛ ثقتنا بها {ar(conf)}٪، واحتمال حدوثها {ar(occ)}٪، وانتشارها "
+                   + "، لا ترقى إلى موجة، وانتشارها "
                    + (f"نحو {ar(int(round(cv)))}٪" if cv >= 1 else "أقل من ١٪") + " من مساحة المملكة.")
+    # the confidence is our own record, not a set figure (Fahad 11 Dec 2026 «اعتمد على نتائجنا»): a glimpse is a call
+    # of the ingredients beyond our model's 33 hours; how often such calls verified when our model showed nothing
+    if out:
+        n, h = calib(C["st"]).get("eng") or (0, 0)
+        if n >= 5:
+            out.append(f"وثقة اللمحات منخفضة: في سجلنا لم يثبت المطر حين انفردت به المكونات دون نموذجنا إلا في "
+                       f"{ar(round(100 * h / n))}٪ من {ar(n)} حالة، وتُثبَّت أو تُلغى حين يدخل يومها مدى نموذجنا.")
     return out[:3]
 
 
@@ -230,10 +334,25 @@ def s_summary(C, rows):
 # ------------------------------------------------------------------ 2. the rain table
 def s_table(C, rows):
     if not rows:
-        return sec(HEAD[1], "rain", [{"p": "لا توجد اليوم أماكن بمطر مرجح أو متوقع."}])
-    head = ["المنطقة", "المدن والمحافظات", "التوقيت", "نوع الهطول وشدته", "يعتمد على"]
-    body = [[r[0], r[1], r[2], r[3], mech_class(r[4])] for r in rows]
-    return sec(HEAD[1], "rain", [{"table": {"head": head, "rows": body}}])
+        src = C.get("rows_src")
+        t = ("لا يُظهر نموذجنا ٣ كم مطرًا يُذكر على أي منطقة اليوم." if src == "ours" else
+             "لا يُظهر النموذج الأمريكي مطرًا يُذكر على أي منطقة اليوم (مؤقت حتى يكتمل نموذجنا)." if src == "gfs"
+             else "لا توجد اليوم أماكن بمطر مرجح أو متوقع.")
+        return sec(HEAD[1], "rain", [{"p": t}])
+    src = C.get("rows_src")
+    if src:
+        head = ["المنطقة", "المدن والمحافظات", "التوقيت", "نوع الهطول وشدته", "يعتمد على", "من نموذجنا وسجل تحققه"]
+        body = [[r[0], r[1], r[2], r[3], mech_class(r[4]), r[5]] for r in rows]
+    else:
+        head = ["المنطقة", "المدن والمحافظات", "التوقيت", "نوع الهطول وشدته", "يعتمد على"]
+        body = [[r[0], r[1], r[2], r[3], mech_class(r[4])] for r in rows]
+    B = [{"table": {"head": head, "rows": body}}]
+    if src == "gfs":
+        B.append({"note": "الجدول مؤقت من النموذج الأمريكي (دقة ٢٥ كم) حتى يكتمل تشغيل نموذجنا ٣ كم الليلة، ثم يُعاد بناؤه منه."})
+    elif src == "ours":
+        B.append({"note": "لا تُذكر منطقة إلا إذا أظهر نموذجنا ٣ كم المطر فيها، والمكونات ترفع الدرجة أو تخفضها وتشرح السبب؛ "
+                          "ونسبة التحقق من سجلنا: كم مرة ثبت المطر بالأقمار الصناعية حين أظهره نموذجنا بهذا القدر."})
+    return sec(HEAD[1], "rain", B)
 
 
 # ------------------------------------------------------------------ 3. the nearest fertile wave
@@ -565,7 +684,15 @@ def build(rep, st, out_dir=None):
     r7 = R7.build(rep, st, out_dir)          # every section of the 3 Dec charter, the analysis underneath
     C = R4.LAST_C
     S = {x.get("kind"): x for x in r7.get("sections") or []}
-    rows = verified_rows(C)
+    RAIN_SEC[0] = next((x for x in rep.get("sections") or [] if x.get("kind") == "rain" and x.get("data")), None)
+    try:
+        src, jr = joint_rows(C)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        src, jr = None, None
+    C["rows_src"] = src
+    rows = jr if jr is not None else verified_rows(C)
     plan = (lambda c: s_summary(c, rows), lambda c: s_table(c, rows), lambda c: s_wave(c, S.get("wave") or {}),
             lambda c: s_cold(c, S.get("thermal") or {}))
     out = []
@@ -583,9 +710,10 @@ def build(rep, st, out_dir=None):
         R7.no_river(x)
     new = dict(r7)
     meth = list(r7.get("method") or [])
-    meth.append("نسب اللمحات تشغيلية غير معايرة: الثقة بحسب بعد الموعد (٧٠٪ حتى يومين، ٥٥٪ حتى خمسة، ٤٠٪ حتى تسعة، ثم "
-                "٢٥٪)، واحتمال الحدوث من حكم المحرك الساعي داخل ستة أيام (متوقع ٧٠٪، مرجح ٥٠٪، محتمل ٣٠٪، ودون ذلك ١٥٪) "
-                "ومن قوة الصورة الكبرى بعدها، والانتشار من نسبة المساحة التي يبلغ فيها مؤشر قابلية الهطول عتبته.")
+    meth.append("أماكن المطر اليوم: لا تُذكر منطقة إلا إذا أظهر نموذجنا ٣ كم المطر على ٠٫٥٪ من مساحتها فأكثر (وعلى ٥٪ فأكثر "
+                "تصير «متوقعة»)، وترفع المكونات الدرجة أو تخفضها وتشرح السبب. ونسبة التحقق في الجدول من سجلنا نفسه: كم مرة ثبت "
+                "المطر بالأقمار الصناعية على ٢٪ من المنطقة فأكثر حين أظهره نموذجنا بهذا القدر، وتُحدَّث كل ليلة. وقبل اكتمال "
+                "نموذجنا يقوم مقامه النموذج الأمريكي مؤقتًا، ويُقال ذلك.")
     meth.append("لا يُنسب مطر منطقة إلى الأخدود إلا إذا بلغها محوره فعلًا (نقطة منه في حدود ٤ درجات طولًا عند عرضها أو "
                 "جنوبه بدرجتين، و٣٠ مترًا فأكثر دون المعدل عند ٥٠٠ هكتوباسكال) وكان الصعود عند ٥٠٠ فوقها متوسطًا "
                 "فأكثر؛ وجود أخدود فوق الشمال لا يكفي لنسبة مطر الجنوب الغربي ومكة إليه.")
