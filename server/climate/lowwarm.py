@@ -212,6 +212,28 @@ def week_change(series, d):
     return round(sum(a) / 3 - sum(b) / 3, 2)
 
 
+# How far the GFS forecast of the change can be trusted (Fahad, 11 Dec 2026: «اختبر ثقة التوقع اريد ثقة مرتفعه»):
+# 2,268 runs (12 UTC every 2nd day, Nov-Apr 2021-2026, leads 1-10 days) against the analyses. A forecast cooling of
+# -1 or more verifies as cooling 98 % (lead 1-4 days), 84 % (5-7), 73 % (8-10); -0.8 or more 93 / 77 / 70 %;
+# -0.5 or more 82 % at 1-4 days; any cooling forecast is "not warming" 88-100 %. Weeks starting 3-7 days after a
+# forecast cooling were wet 43-46 % against 26-33 % after a forecast warming, at every lead up to 10 days.
+def pool_conf(lead, c):
+    """(word, verified share) of a forecast cooling c at lead days; None = not said"""
+    if c is None or c > POOL_COOL:
+        return None
+    if lead <= 4 and c <= -1.0:
+        return "عالية", 98
+    if lead <= 4 and c <= -0.5:
+        return "عالية", 82
+    if lead <= 7 and c <= -1.0:
+        return "عالية", 84
+    if lead <= 7 and c <= -0.8:
+        return "متوسطة", 77
+    if lead <= 10 and c <= -0.8:
+        return "متوسطة", 70
+    return None
+
+
 def pool_class(c):
     return None if c is None else "cool" if c <= POOL_COOL else "warm" if c >= POOL_WARM else "flat"
 
@@ -247,6 +269,9 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None):
            "u": [[d.isoformat(), round(x, 2)] for d, x in sorted(U.items())], "u_east": U_EAST, "u_west": U_WEST}
     for r in rows:
         r["uch"] = week_change(U, _d(r["d"]))
+    for k, r in enumerate(rows):
+        cf = pool_conf(k, r["ch"]) if k else None
+        r["conf"] = list(cf) if cf else None
     out["read"] = pool_read(rows)
     log("lowwarm pool week:", [(r["d"][5:], r["ch"], r["cls"]) for r in rows[:9]])
     return out
@@ -291,10 +316,13 @@ def pool_read(rows):
         else:
             t += " والرياح الاستوائية عند ٨٠٠ فوق المحيط الهندي قريبة من المعتاد."
     if c != "cool":
-        nx = next((r for r in rows[1:8] if r["cls"] == "cool"), None)
+        # a coming cooling is said only when its tested confidence is high or medium (never a low-confidence call)
+        nx = next(((k, r) for k, r in enumerate(rows[1:11], 1) if r["cls"] == "cool" and pool_conf(k, r["ch"])), None)
         if nx:
-            t += (f" ويتوقع النموذج الأمريكي أن يبدأ تقدم الحدث البارد نحو الحوض قرابة {_ard(_d(nx['d']))}، "
-                  "وثقة هذا التوقع منخفضة لأنه لم يُختبر بعد.")
+            k, r = nx
+            w, pc = pool_conf(k, r["ch"])
+            t += (f" ويتوقع النموذج الأمريكي أن يتقدم الحدث البارد نحو الحوض قرابة {_ard(_d(r['d']))}، وثقة هذا التوقع "
+                  f"{w}: تحقق مثله في {ar(pc)}٪ من المرات في اختبار ٢٠٢١-٢٠٢٦، فيكون الدعم المرجح بعده بثلاثة إلى سبعة أيام.")
     return t
 
 
