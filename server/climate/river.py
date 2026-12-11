@@ -166,6 +166,7 @@ def gate_values(mag, qu, qv, masks):
 # Test 3266 days Nov-Mar 2000-22 against Hijaz rain (share of the region wet, same or next day; base 13 %): Jeddah-Makkah
 # gate p90 >= 200 -> 29 % vs 7 %; gate anomaly >= 1 -> 36 % vs 8 %; >= 200 but normal for the season -> 18 %.
 ZCLIM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "river_clim.npz")
+ZMIN = 100.0           # kg/m/s: below this for the day and for its normal, no anomaly is drawn or counted
 ZFLOOR = 25.0          # kg/m/s: the smallest standard deviation used (dry interiors would turn noise into sigmas)
 ZCATS = [-2.0, -1.5, -1.0, -0.5, 0.5, 1.0, 1.5, 2.0, 3.0]
 ZCOLS = ["#8c4a2f", "#b0663f", "#c98a5e", "#7a6a5a", None, "#3f7fb8", "#4fa3e0", "#86d0f5", "#e6f7ff", "#ffffff"]
@@ -194,8 +195,14 @@ def clim_at(day, lat, lon):
 
 
 def anomaly(mag, day, lat, lon):
+    """sigmas; NaN (left plain) where both the river and its normal are weak (< ZMIN): a desert going from 20 to 45
+    kg/m/s is many sigmas but carries no river, and painted it hid the real plumes (first preview, 11 Dec 2026)"""
     c = clim_at(day, lat, lon)
-    return None if c is None else ((mag - c[0]) / c[1]).astype(np.float32)
+    if c is None:
+        return None
+    z = (mag - c[0]) / c[1]
+    z[(mag < ZMIN) & (c[0] < ZMIN)] = np.nan
+    return z.astype(np.float32)
 
 
 def lines(rows):
@@ -301,7 +308,7 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
         lv = CATS + [5000]
         ax.contourf(flo, fla, m, levels=lv, cmap=cm, norm=BoundaryNorm(lv, cm.N), zorder=1, antialiased=True, alpha=.92)
     else:   # the standardized anomaly: blue above the normal of the date, brown below, near normal left plain
-        za = gaussian_filter(zoom(sb(anom), up, order=1), 1.2)
+        za = gaussian_filter(zoom(np.nan_to_num(sb(anom), nan=0.0), up, order=1), 1.2)
         lv = [-50] + ZCATS + [50]
         for a, b, c in zip(lv[:-1], lv[1:], ZCOLS):
             if c is not None:
@@ -313,7 +320,7 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
         st = 6
         U, V, M = sb(qu)[::st, ::st], sb(qv)[::st, ::st], sb(mag)[::st, ::st]
         LO, LA = np.meshgrid(lo[::st], la[::st])
-        k = M >= CATS[0] if anom is None else (M >= CATS[0]) | (sb(anom)[::st, ::st] >= 1.0)
+        k = M >= CATS[0] if anom is None else (M >= CATS[0]) | (np.nan_to_num(sb(anom)[::st, ::st]) >= 1.0)
         if k.any():
             nn = np.hypot(U, V) + 1e-6
             ax.quiver(LO[k], LA[k], (U / nn)[k], (V / nn)[k], color="#ffffff", alpha=.8, scale=48, width=0.0022,
@@ -493,7 +500,7 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
             r["g"] = gate_values(m, qu, qv, masks)
             za = anomaly(m, d, lat, lon)
             if za is not None:
-                r["gz"] = {k: (round(float(za[mk].mean()), 1) if mk.any() else None) for k, mk in masks.items()}
+                r["gz"] = {k: (round(float(np.nanmean(za[mk])), 1) if np.isfinite(za[mk]).any() else None) for k, mk in masks.items()}
             r["peak"] = round(float(np.nanmax(np.where(~land, m, np.nan))), 0)
             log("river", d, r["g"], r["peak"], flush=True)
         except Exception as e:  # noqa: BLE001
