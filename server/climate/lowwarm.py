@@ -332,9 +332,11 @@ SECTORS_G = ((45, "MJO east 1"), (135, "MJO east 2"), (225, "MJO west 1"), (315,
 
 
 def draw_global(field, kind, path, u=None, v=None):
-    """45 N .. 45 S around the globe, centred on the date line like Dr. Khalid's maps (Indian Ocean on the left, the
-    Pacific in the middle), in the site's dark style: the field, coasts, the four MJO sectors, the warm-pool box, faint
-    800 hPa streamlines. English on the picture (Fahad, 29 Nov 2026)."""
+    """45 N .. 45 S around the whole globe, like Dr. Khalid's maps, in two stacked halves so that it is large and clear
+    on a phone card (Fahad, 11 Dec 2026: «تظهر في البطاقة وواضحة كبيرة»): top 0-180 E (Africa, the Indian Ocean, the
+    Maritime Continent and the warm pool: MJO east 1 and 2), bottom 180-360 (the Pacific and the Americas: MJO west 1
+    and 2). Site dark style: the field, coasts, the sectors, the warm-pool box, faint 800 hPa streamlines. English on
+    the picture (Fahad, 29 Nov 2026)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -342,46 +344,58 @@ def draw_global(field, kind, path, u=None, v=None):
     import cartopy.feature as cfeature
     import mapstyle
     from matplotlib.colors import Normalize
-    from scipy.ndimage import zoom
-    pc, pc180 = ccrs.PlateCarree(), ccrs.PlateCarree(central_longitude=180)
-    W = 2000 / 200
-    fig = plt.figure(figsize=(W, W * 90 / 360), dpi=200)
+    from scipy.ndimage import zoom, gaussian_filter
+    pc = ccrs.PlateCarree()
+    W, gap = 1400 / 200, .035
+    ph = W * 90 / 180                                              # each half 2:1
+    fig = plt.figure(figsize=(W, 2 * ph * (1 + gap)), dpi=200)
     fig.patch.set_facecolor(mapstyle.BG)
-    ax = fig.add_axes([0, 0, 1, 1], projection=pc180)
-    ax.set_extent([-180, 179.99, -45, 45], crs=pc180)
-    ax.set_facecolor(mapstyle.SEA)
-    ax.add_feature(cfeature.LAND.with_scale("110m"), facecolor=mapstyle.LAND, edgecolor="none", zorder=0)
-    ax.spines["geo"].set_visible(False)
     vmax = GLOBAL_VMAX[kind]
-    from scipy.ndimage import gaussian_filter
     f = gaussian_filter(np.nan_to_num(field), GLOBAL_SIGMA, mode=("nearest", "wrap"))
-    f = np.concatenate([f[:, 180:], f[:, :180]], axis=1)          # columns from 180 E, so x = lon - 180
     fine = zoom(f, 3, order=3)
-    ax.imshow(np.clip(fine, -vmax, vmax), extent=[-180.5, 179.5, -45.5, 45.5], origin="upper",
-              cmap=mapstyle.cmap(mapstyle.DIV_NARROW), norm=Normalize(-vmax, vmax), interpolation="bilinear",
-              transform=pc180, zorder=1)
-    if u is not None:
-        la = np.linspace(45, -45, u.shape[0])[::-1]
-        uu = np.concatenate([u[:, 180:], u[:, :180]], axis=1)[::-1]
-        vv = np.concatenate([v[:, 180:], v[:, :180]], axis=1)[::-1]
-        ax.streamplot(np.arange(-180.0, 180.0), la, uu, vv, density=(3.2, .85), color=(1, 1, 1, .26), linewidth=.45,
-                      arrowsize=.5, minlength=.15, transform=pc180, zorder=3)
-    ax.add_feature(cfeature.BORDERS.with_scale("110m"), linewidth=.35, edgecolor=mapstyle.BORDER, alpha=.6, zorder=5)
-    ax.coastlines(resolution="110m", linewidth=.6, color=mapstyle.COAST, alpha=.8, zorder=5)
     fp, fb = mapstyle.fonts()
-    for lo in (90, 180, 270):
-        ax.plot([lo, lo], [-45, 45], color=(1, 1, 1, .28), lw=.6, ls=(0, (4, 3)), transform=pc, zorder=6)
-    ax.plot([0, 359.9], [0, 0], color=(1, 1, 1, .22), lw=.5, transform=pc, zorder=6)
-    for lo, name in SECTORS_G:
-        ax.text(lo, 43, name, color=(1, 1, 1, .78), fontsize=6.5, ha="center", va="top", transform=pc, zorder=9,
-                fontproperties=fb, bbox={"boxstyle": "round,pad=0.25", "fc": (0, 0, 0, .35), "ec": "none"})
-    for lo in (60, 120, 180, 240, 300):
-        lab = f"{lo}°E" if lo < 180 else ("180°" if lo == 180 else f"{360 - lo}°W")
-        ax.text(lo + 1, -44, lab, color=mapstyle.MUTED, fontsize=6, ha="left", va="bottom", transform=pc, zorder=9,
-                fontproperties=fp)
-    w, e, sb, nb = POOL_BOX
-    ax.plot([w, e, e, w, w], [sb, sb, nb, nb, sb], color=(1, 1, 1, .9), lw=.9, ls=(0, (5, 3)), transform=pc, zorder=8)
-    ax.text(w + 1, nb + 1, "Warm-pool box", color=(1, 1, 1, .9), fontsize=6, transform=pc, zorder=9, fontproperties=fb)
+    H = 2 * ph * (1 + gap)
+    for k, (l0, l1) in enumerate(((0, 180), (180, 360))):
+        prj = ccrs.PlateCarree(central_longitude=(l0 + l1) / 2)
+        y0 = (1 - k) * (ph * (1 + 2 * gap)) / H if k == 0 else 0
+        ax = fig.add_axes([0, y0, 1, ph / H], projection=prj)
+        ax.set_extent([l0 + .01, l1 - .01, -45, 45], crs=pc)
+        ax.set_facecolor(mapstyle.SEA)
+        ax.add_feature(cfeature.LAND.with_scale("110m"), facecolor=mapstyle.LAND, edgecolor="none", zorder=0)
+        ax.spines["geo"].set_visible(False)
+        # the field's columns are 0..359 E: draw the half with a margin, in plain longitudes
+        c0, c1 = max(0, l0 - 2), min(360, l1 + 2)
+        part = fine[:, c0 * 3:c1 * 3]
+        ax.imshow(np.clip(part, -vmax, vmax), extent=[c0 - .5, c1 - .5, -45.5, 45.5], origin="upper",
+                  cmap=mapstyle.cmap(mapstyle.DIV_NARROW), norm=Normalize(-vmax, vmax), interpolation="bilinear",
+                  transform=pc, zorder=1)
+        if u is not None:
+            la = np.linspace(45, -45, u.shape[0])[::-1]
+            cols = np.arange(c0, c1) % 360
+            ax.streamplot(np.arange(c0, c1, dtype=float), la, u[:, cols][::-1], v[:, cols][::-1], density=(2.4, 1.2),
+                          color=(1, 1, 1, .26), linewidth=.5, arrowsize=.55, minlength=.15, transform=pc, zorder=3)
+        ax.add_feature(cfeature.BORDERS.with_scale("110m"), linewidth=.35, edgecolor=mapstyle.BORDER, alpha=.6, zorder=5)
+        ax.coastlines(resolution="110m", linewidth=.65, color=mapstyle.COAST, alpha=.85, zorder=5)
+        mid = (l0 + l1) / 2
+        ax.plot([mid, mid], [-45, 45], color=(1, 1, 1, .3), lw=.7, ls=(0, (4, 3)), transform=pc, zorder=6)
+        ax.plot([l0, l1], [0, 0], color=(1, 1, 1, .22), lw=.5, transform=pc, zorder=6)
+        for lo, name in SECTORS_G:
+            if l0 <= lo < l1:
+                ax.text(lo, 43, name, color=(1, 1, 1, .85), fontsize=9, ha="center", va="top", transform=pc, zorder=9,
+                        fontproperties=fb, bbox={"boxstyle": "round,pad=0.25", "fc": (0, 0, 0, .4), "ec": "none"})
+        for lo in range(l0 + 30, l1, 30):
+            lab = f"{lo}°E" if lo < 180 else ("180°" if lo == 180 else f"{360 - lo}°W")
+            ax.text(lo + 1, -44, lab, color=mapstyle.MUTED, fontsize=7.5, ha="left", va="bottom", transform=pc,
+                    zorder=9, fontproperties=fp)
+        for la_ in (30, -30):
+            ax.text(l0 + 1, la_, f"{abs(la_)}°{'N' if la_ > 0 else 'S'}", color=mapstyle.MUTED, fontsize=7.5,
+                    ha="left", va="center", transform=pc, zorder=9, fontproperties=fp)
+        if k == 0:
+            w, e, sb, nb = POOL_BOX
+            ax.plot([w, e, e, w, w], [sb, sb, nb, nb, sb], color=(1, 1, 1, .9), lw=1.1, ls=(0, (5, 3)), transform=pc,
+                    zorder=8)
+            ax.text(w + 1, nb + 1, "Warm-pool box", color=(1, 1, 1, .92), fontsize=8.5, transform=pc, zorder=9,
+                    fontproperties=fb)
     mapstyle.save(fig, path)
 
 
