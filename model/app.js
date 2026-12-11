@@ -3490,18 +3490,21 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // Pacific (E2), 7 the date line (W1), 8 the western hemisphere (W2)
   const PH_SEC = { 1: "E1", 2: "E1", 3: "E1", 4: "E2", 5: "E2", 6: "E2", 7: "W1", 8: "W2" };
   const secP = (p) => PH_SEC[p.phase];
-  const WH_TEST = { 1: "٤٢٪ في الأسبوع نفسه ثم يجف", 2: "١٤٪", 3: "١٥٪", 4: "١٥٪", 5: "٤٤٪ بعد عشرة أيام تقريبًا", 6: "٤٥٪", 7: "٥٤٪", 8: "٥٠٪" };
-  function wheelCls(p) { return p.amp < 1 ? "weak" : [6, 7, 8].includes(p.phase) ? "sup" : [2, 3, 4].includes(p.phase) ? "supr" : "mid"; }
+  const WH_TEST = { 1: "٤٢٪ في الأسبوع نفسه (وفيه وقعت حالة ٢٩ نوفمبر إلى ١ ديسمبر) ثم يجف", 2: "١٤٪", 3: "١٥٪", 4: "١٥٪", 5: "٤٤٪ بعد عشرة أيام تقريبًا", 6: "٤٥٪", 7: "٥٤٪", 8: "٥٠٪" };
+  // phase 1 supports the same week (42 %, the 29 Nov-1 Dec 2026 case fell in it; Fahad 11 Dec), 7 and 8 the week after
+  // (54 / 50 %); 6 is the weakest of the three (45 %), told as a weak support until it is retested with its sample
+  function wheelCls(p) { return p.amp < 1 ? "weak" : [7, 8, 1].includes(p.phase) ? "sup" : p.phase === 6 ? "sup6" : [2, 3, 4].includes(p.phase) ? "supr" : "mid"; }
   function wheelVerdict(old) {
     const W = ((M.st || {}).lowwarm || {}).pool, Wh = W && W.wheel;
     if (!Wh || !Wh.obs || !Wh.obs.length) return null;
     const o = Wh.obs[Wh.obs.length - 1], fc = Wh.fc || [], dd = (s) => fmtDMo.format(dOf(s));
     const cls = wheelCls(o), sec = secP(o);
-    const CW = { sup: "يدعم أمطار المملكة", supr: "يكبح أمطار المملكة", mid: "طور انتقالي", weak: "ضعيف لا يرجّح شيئًا" };
+    const CW = { sup: o.phase === 1 ? "يدعم أمطار المملكة في أسبوعه هذا، ثم يغادر الحمل إلى المحيط الهندي" : "يدعم أمطار المملكة",
+                 sup6: "تمهيد ودعم ضعيف", supr: "يكبح أمطار المملكة", mid: "طور انتقالي", weak: "ضعيف لا يرجّح شيئًا" };
     let chip = cls === "sup" ? "الدعم المداري قائم الآن" : cls === "weak" ? "التذبذب ضعيف الآن، فلا دعم مداري يُعتمد عليه" : "لا دعم مداري لأمطار المملكة الآن";
     let r = `<div class="mjo-big">${cls === "weak" ? "<span>بلا طور مؤثر</span>" : `<span>الطور <b>${num(o.phase)}</b></span>`}<span>السعة ${num(o.amp, 2)} (${strength(o.amp)})</span></div>`;
     r += `<div class="mjo-row"><span>الآن</span><span class="${cls === "sup" ? "wet" : "dry"}">${cls === "weak" ? "" : `الحمل فوق ${AR_AREA[o.phase]} في القطاع ${SEC_AR[sec]}، و`}${CW[cls]}`
-      + (cls !== "weak" ? `؛ وفي اختبار ٢٥ موسمًا كان الأسبوع بعده ممطرًا في ${WH_TEST[o.phase]} من المرات (المعتاد ٣٣٪)` : "") + `</span></div>`;
+      + (cls !== "weak" ? `؛ وفي اختبار ٢٥ موسمًا كان الأسبوع ${o.phase === 1 ? "" : "بعده "}ممطرًا في ${WH_TEST[o.phase]} من المرات (المعتاد ٣٣٪)` : "") + `</span></div>`;
     const ret = cls === "sup" ? null : fc.find((x) => wheelCls(x) === "sup"), last = fc[fc.length - 1];
     if (cls === "sup") {
       const end = fc.find((x) => wheelCls(x) !== "sup");
@@ -3516,7 +3519,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (row && row.wcls) r += `<div class="mjo-row"><span>القطاعات الآن</span><span>${row.wcls === "sup" ? "الحدث الدافئ أقوى في القطاعين الغربيين: داعم بعد ٣ إلى ٥ أيام" : row.wcls === "supr" ? "الحدث الدافئ متركز في القطاعين الشرقيين: كابح للأيام الخمسة القادمة" : "الحدث متوازن بين الشرق والغرب: إشارة محايدة"}</span></div>`;
     r += `<div class="mjo-row"><span>ما يعنيه</span><span>الطور الداعم يجهّز الرطوبة قبل الحالة بسبعة إلى عشرة أيام، والمطر يحتاج أخدودًا يلتقي بها</span></div>`;
     r += `<details class="osc-more"><summary>مؤشرات أخرى للمقارنة</summary>${old.replace(/<p class="osc-chip[^"]*">[^<]*<\/p>/, "")}</details>`;
-    r += `<p class="hint">المرجع الواحد لهذا التبويب: عجلة المراحل الثماني من مؤشر الدكتور خالد (التقاء الرياح عند ٨٠٠ هكتوباسكال بين ١٥ جنوبًا و١٥ شمالًا)، مقروءة بقطاعاته الأربعة: الأطوار ١ و٢ و٣ الشرقي الأول (أفريقيا والمحيط الهندي)، و٤ و٥ و٦ الشرقي الثاني (القارة البحرية وغرب الهادئ)، و٧ الغربي الأول، و٨ الغربي الثاني. الأطوار ٦ و٧ و٨ داعمة، و٢ و٣ و٤ كابحة. توقع العجلة من النموذج الأمريكي خمسة عشر يومًا، ودقته لم تُقَس بعد.</p>`;
+    r += `<p class="hint">المرجع الواحد لهذا التبويب: عجلة المراحل الثماني من مؤشر الدكتور خالد (التقاء الرياح عند ٨٠٠ هكتوباسكال بين ١٥ جنوبًا و١٥ شمالًا)، مقروءة بقطاعاته الأربعة: الأطوار ١ و٢ و٣ الشرقي الأول (أفريقيا والمحيط الهندي)، و٤ و٥ و٦ الشرقي الثاني (القارة البحرية وغرب الهادئ)، و٧ الغربي الأول، و٨ الغربي الثاني. الطوران ٧ و٨ داعمان للأسبوع التالي، والطور ١ داعم في أسبوعه، والطور ٦ تمهيد ودعم ضعيف، و٢ و٣ و٤ كابحة. توقع العجلة من النموذج الأمريكي خمسة عشر يومًا، ودقته لم تُقَس بعد.</p>`;
     return `<h3>الحكم المداري</h3><p class="osc-chip ${cls === "sup" ? "on" : "off"}">${chip}</p>` + r;
   }
 
@@ -3557,9 +3560,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     // the phase chart IS the doctor's wheel (Fahad 11 Dec 2026 chose «عجلة مؤشر الدكتور» as the one reference)
     const Wh = ((M.st || {}).lowwarm || {}).pool && M.st.lowwarm.pool.wheel;
     if (Wh && Wh.obs && Wh.obs.length) {
-      $("mjoPhase").innerHTML = OSC.phaseChart({ rmm_obs: Wh.obs, rmm_fc: (Wh.fc || []).slice(0, 15), tv: true, supArc: [[45, 180]], supP: [6, 7, 8] });
+      $("mjoPhase").innerHTML = OSC.phaseChart({ rmm_obs: Wh.obs, rmm_fc: (Wh.fc || []).slice(0, 15), tv: true, supArc: [[90, 225]], supP: [7, 8, 1] });
       const o = Wh.obs[Wh.obs.length - 1], c = $("mjoPhaseChip"), k = wheelCls(o);
-      if (c) { c.hidden = false; c.textContent = `الطور ${num(o.phase)} · السعة ${num(o.amp, 2)} · ${k === "weak" ? "ضعيف" : k === "sup" ? "داعم" : k === "supr" ? "كابح" : "انتقالي"} · القطاع ${SEC_AR[secP(o)]}`; c.className = "osc-chip " + (k === "sup" ? "on" : "off"); }
+      if (c) { c.hidden = false; c.textContent = `الطور ${num(o.phase)} · السعة ${num(o.amp, 2)} · ${k === "weak" ? "ضعيف" : k === "sup" ? "داعم" : k === "sup6" ? "دعم ضعيف" : k === "supr" ? "كابح" : "انتقالي"} · القطاع ${SEC_AR[secP(o)]}`; c.className = "osc-chip " + (k === "sup" ? "on" : "off"); }
       if ($("poolWheelBox")) $("poolWheelBox").dataset.moved = "1";
       return;
     }
