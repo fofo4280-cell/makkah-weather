@@ -4738,22 +4738,58 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   new MutationObserver(() => { clearTimeout(foldT); foldT = setTimeout(foldHints, 120); })
     .observe(document.getElementById("p-mjo"), { childList: true, subtree: true, characterData: true });
 
-  function zoomOpen(src) {
+  // full-screen view; when the picture's card has a day slider, the view carries the card's own ‹ ▶ › and its layer
+  // buttons, and follows every frame (Fahad, 11 Dec 2026: «ادخل على الصورة وتتكبر ... واستطيع تشغيل زر التشغيل»)
+  const ZM = { obs: [] };
+  function zoomClose() {
+    const z = document.getElementById("zoomBox"); if (!z) return;
+    plStop(); ZM.obs.forEach((o) => o.disconnect()); ZM.obs = [];
+    z.hidden = true; document.body.classList.remove("zoom-on");
+  }
+  function zoomOpen(src, img) {
     let z = document.getElementById("zoomBox");
     if (!z) {
       z = document.createElement("div");
       z.id = "zoomBox"; z.dir = "ltr";
-      z.innerHTML = `<button type="button" class="zoom-x" aria-label="إغلاق">✕</button><div class="zoom-sc"><img alt=""></div>`;
+      z.innerHTML = `<button type="button" class="zoom-x" aria-label="إغلاق">✕</button><div class="zoom-sc"><img alt=""></div><div class="zoom-bar" hidden><div class="seg zoom-seg" dir="rtl"></div><div class="zoom-row"><div class="pl-btns"><button class="icon-btn" aria-label="السابق">‹</button><button class="icon-btn play" aria-label="تشغيل">▶</button><button class="icon-btn" aria-label="التالي">›</button></div><span class="zoom-day" dir="rtl"></span></div></div>`;
       document.body.appendChild(z);
-      z.querySelector(".zoom-x").onclick = () => { z.hidden = true; document.body.classList.remove("zoom-on"); };
+      z.querySelector(".zoom-x").onclick = zoomClose;
     }
-    const im = z.querySelector("img"), sc = z.querySelector(".zoom-sc");
+    ZM.obs.forEach((o) => o.disconnect()); ZM.obs = [];
+    const im = z.querySelector("img"), sc = z.querySelector(".zoom-sc"), bar = z.querySelector(".zoom-bar");
+    const card = img && img.closest(".card"), row = card && card.querySelector(".mjo-time");
+    const pb = row && row.querySelector(".pl-btns");
+    const cb = pb ? [pb.querySelector('[aria-label="السابق"]'), pb.querySelector(".play"), pb.querySelector('[aria-label="التالي"]')] : [];
+    bar.hidden = !(cb.length === 3 && cb.every(Boolean));
+    z.classList.toggle("has-bar", !bar.hidden);
+    let first = true;
     im.onload = () => {
-      // about two and a half phone widths, never beyond the picture's own pixels
+      if (!first) return;   // a new frame keeps the place the reader scrolled to
+      first = false;
+      // about two and a half phone widths, never beyond the picture's own pixels, and never shorter than the screen allows
       const w = Math.min(im.naturalWidth, Math.max(innerWidth, Math.round(innerWidth * 2.5)));
       im.style.width = w + "px";
       sc.scrollLeft = 0; sc.scrollTop = 0;   // from the start of the time axis
     };
+    if (!bar.hidden) {
+      const zb = bar.querySelectorAll(".pl-btns button"), day = bar.querySelector(".zoom-day");
+      zb.forEach((b, i) => b.onclick = () => cb[i].click());
+      const lab = row.querySelector("span");
+      const sync = () => {
+        zb[1].textContent = cb[1].textContent; zb[1].setAttribute("aria-label", cb[1].getAttribute("aria-label"));
+        day.textContent = lab ? lab.textContent : "";
+        const s = img.src; if (s && im.src !== s) im.src = s;
+        seg.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", segs[i].classList.contains("on")));
+      };
+      const seg = bar.querySelector(".zoom-seg"), cs = card.querySelector(".seg"), segs = cs ? [...cs.querySelectorAll("button")] : [];
+      seg.hidden = !segs.length;
+      seg.innerHTML = segs.map((b) => `<button type="button">${b.textContent}</button>`).join("");
+      seg.querySelectorAll("button").forEach((b, i) => b.onclick = () => { segs[i].click(); sync(); });
+      for (const [el, o] of [[img, { attributes: true, attributeFilter: ["src"] }], [cb[1], { childList: true, characterData: true, subtree: true }], [lab || img, { childList: true, characterData: true, subtree: true }]]) {
+        const ob = new MutationObserver(sync); ob.observe(el, o); ZM.obs.push(ob);
+      }
+      sync();
+    }
     im.src = src;
     z.hidden = false; document.body.classList.add("zoom-on");
   }
@@ -4762,7 +4798,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const img = a && a.querySelector("img");
     if (!img || !img.src) return;
     e.preventDefault();
-    zoomOpen(img.currentSrc || img.src);
+    zoomOpen(img.currentSrc || img.src, img);
   });
 
   function firCard() {
