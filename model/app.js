@@ -3560,7 +3560,22 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     // the phase chart IS the doctor's wheel (Fahad 11 Dec 2026 chose «عجلة مؤشر الدكتور» as the one reference)
     const Wh = ((M.st || {}).lowwarm || {}).pool && M.st.lowwarm.pool.wheel;
     if (Wh && Wh.obs && Wh.obs.length) {
-      $("mjoPhase").innerHTML = OSC.phaseChart({ rmm_obs: Wh.obs, rmm_fc: (Wh.fc || []).slice(0, 15), tv: true, supArc: [[90, 225]], supP: [7, 8, 1] });
+      // the forecast walks day by day (Fahad 11 Dec 2026: «مؤشر يشغل توقعات mjo لخريطة التذبذب تمشي بالايام»)
+      const FC = (Wh.fc || []).slice(0, 15), r = $("phDay");
+      const draw = () => {
+        const k = Math.min(+r.value || 0, FC.length), p = k ? FC[k - 1] : Wh.obs[Wh.obs.length - 1];
+        $("mjoPhase").innerHTML = OSC.phaseChart({ rmm_obs: Wh.obs, rmm_fc: FC.slice(0, k), tv: true, supArc: [[90, 225]], supP: [7, 8, 1] });
+        $("phDayLabel").textContent = k ? `توقع ${dayLab(p.d)}` : `اليوم: ${dayLab(p.d)}`;
+        const c = wheelCls(p);
+        $("phDayLine").hidden = false;
+        $("phDayLine").textContent = `${k ? "في هذا اليوم من التوقع" : "اليوم"}: ` + (c === "weak" ? `التذبذب ضعيف (السعة ${num(p.amp, 2)})، لا طور مؤثر`
+          : `الطور ${num(p.phase)} فوق ${AR_AREA[p.phase]} (القطاع ${SEC_AR[secP(p)]}) بسعة ${num(p.amp, 2)}، ${c === "sup" ? "داعم" : c === "sup6" ? "تمهيد ودعم ضعيف" : c === "supr" ? "كابح" : "انتقالي"}`)
+          + (k > 7 ? "، وما بعد اليوم السابع أقل ثقة" : "") + ".";
+      };
+      $("phTime").hidden = !FC.length;
+      r.max = FC.length;
+      if (!mjoPhase.init) { mjoPhase.init = true; r.value = 0; r.oninput = draw; }
+      draw();
       const o = Wh.obs[Wh.obs.length - 1], c = $("mjoPhaseChip"), k = wheelCls(o);
       if (c) { c.hidden = false; c.textContent = `الطور ${num(o.phase)} · السعة ${num(o.amp, 2)} · ${k === "weak" ? "ضعيف" : k === "sup" ? "داعم" : k === "sup6" ? "دعم ضعيف" : k === "supr" ? "كابح" : "انتقالي"} · القطاع ${SEC_AR[secP(o)]}`; c.className = "osc-chip " + (k === "sup" ? "on" : "off"); }
       if ($("poolWheelBox")) $("poolWheelBox").dataset.moved = "1";
