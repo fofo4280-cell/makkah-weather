@@ -120,13 +120,31 @@ def _thr(C, d, w):
     return C["thr"][best][str(w)]
 
 
-def _mjo_cls(obs, a):
+_WHL = [None]   # the night's wheel, set by run()
+
+
+def _mjo_cls(obs, a, wh=None):
+    """the week's MJO class. With the doctor's wheel (wh): its GFS forecast day by day while in range, then its last
+    forecast day carried east at the usual speed, the same path as the report's 40-day track (report8.mjo_track), so
+    the page and the report never disagree"""
     if not obs:
         return "m0", None
     import season
-    ph = [season._proj(obs, a + timedelta(days=i)) for i in range(7)]
-    if obs.get("amp", 0) < 1:
-        return "m0", "weak"
+    if wh and wh.get("fc"):
+        import wheel as WH
+        last = wh["fc"][-1]
+        ph, amps = [], []
+        for i in range(7):
+            day = a + timedelta(days=i)
+            r = WH.day_row(wh, day)
+            ph.append(r["phase"] if r else season._proj(last, day))
+            amps.append((r or last)["amp"])
+        if sum(amps) / len(amps) < 1:
+            return "m0", "weak"
+    else:
+        ph = [season._proj(obs, a + timedelta(days=i)) for i in range(7)]
+        if obs.get("amp", 0) < 1:
+            return "m0", "weak"
     if sum(p in season.SUPP for p in ph) >= 4:
         return "m+", "sup"
     if sum(p in season.SUPR for p in ph) >= 4:
@@ -167,7 +185,7 @@ def _weeks(C, d, obs, log):
         fr = float(np.mean(np.array(r_) > tr))
         fp = float(np.mean(np.array(p_) > tp)) if p_ else None
         g = "g+" if fr >= 0.6 else "g-" if fr <= 0.2 else "g0"
-        m, mc = _mjo_cls(obs, a)
+        m, mc = _mjo_cls(obs, a, _WHL[0])
         p = _chance(C, w, g, m)
         word, cls = _word(p, w)
         weeks.append({"w": w, "a": a.isoformat(), "b": (a + timedelta(days=6)).isoformat(), "n": len(r_),
@@ -193,8 +211,14 @@ def run(st, prev, today, log=print):
         return old
     # our own index (tropverdict.py, 9 Dec 2026) when it ran: it tracks BoM RMM (r 0.91/0.92), the index the chances
     # were tested with, and does not wait for JMA
-    tvo = ((st.get("tv") or {}).get("obs") or [None])[-1]
-    obs = tvo or (st.get("rmm_jma") or st.get("rmm_obs") or [None])[-1]
+    # the doctor's wheel (wheel.py; Fahad 11 Dec 2026: one reading for the whole site), projected the same way. Tested
+    # ERA5 2001-2022 with the chances' own classes: weeks 2/3/4 sup 45/44/43 % vs supr 27/25/28 (BoM RMM 43/41/44 vs
+    # 22/25/25), so the chances calibrated on the RMM classes carry over
+    import wheel as WH
+    _WHL[0] = WH.of(st)
+    who = ((_WHL[0] or {}).get("obs") or [None])[-1]
+    tvo = None if who else ((st.get("tv") or {}).get("obs") or [None])[-1]
+    obs = who or tvo or (st.get("rmm_jma") or st.get("rmm_obs") or [None])[-1]
     weeks = _weeks(C, d, obs, log)
     if not weeks:
         return prev
@@ -224,7 +248,7 @@ def run(st, prev, today, log=print):
         if lg:
             ch = [v["p"] for v in x["log"]] + [x["p"]]
             x["steady"] = max(ch) - min(ch) <= 10
-    out = {"run": d.isoformat(), "weeks": weeks, "hist": hist, "mjo_src": "ours" if tvo else "jma" if st.get("rmm_jma") else "bom",
+    out = {"run": d.isoformat(), "weeks": weeks, "hist": hist, "mjo_src": "wheel" if who else "ours" if tvo else "jma" if st.get("rmm_jma") else "bom",
            "mjo_amp": obs.get("amp") if obs else None}
     log("weekly:", json.dumps([(x["w"], x["rain"], x["pw"], x["mjo"], x["p"]) for x in weeks]))
     return out
