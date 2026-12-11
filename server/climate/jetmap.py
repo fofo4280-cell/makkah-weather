@@ -43,6 +43,11 @@ BG = "#171717"
 # lift / sink aloft: blue .. see-through .. red (colour, alpha)
 DV = [(0.0, "#6fb6ff", .9), (0.2, "#3d86e0", .78), (0.34, "#2a5296", .42), (0.375, "#000000", 0.0),
       (0.625, "#000000", 0.0), (0.66, "#b3321f", .45), (0.8, "#ef4a2e", .8), (1.0, "#ff9a6b", .92)]   # clear inside ±DIV_ON
+import mapstyle as _MS
+if _MS.LIGHT:   # Dr. Khalid's light paper (Fahad 11 Dec 2026): pale to deep greens, darker = faster
+    SPEED = [(40, "#cfeccb", .8), (50, "#98d593", .85), (60, "#57b663", .9), (70, "#258a3d", .92), (80, "#0c5523", .95)]
+    DV = [(0.0, "#0b3d7a", .9), (0.2, "#2f6db5", .75), (0.34, "#8fbfe6", .45), (0.375, "#ffffff", 0.0),
+          (0.625, "#ffffff", 0.0), (0.66, "#f0a58c", .45), (0.8, "#d6452b", .75), (1.0, "#8e1610", .9)]
 _G = {}
 
 
@@ -117,19 +122,19 @@ def draw(path, lat, lon, f, div, spd, when=None):
     u, v = f["u250"].copy(), f["v250"].copy()
     u[spd < 40], v[spd < 40] = np.nan, np.nan
     st = 4
-    ax.streamplot(lon[::st], lat[::-st], u[::-st, ::st], v[::-st, ::st], density=1.6, color=(1, 1, 1, .38),
+    ax.streamplot(lon[::st], lat[::-st], u[::-st, ::st], v[::-st, ::st], density=1.6, color=(.1, .1, .1, .45) if MS.LIGHT else (1, 1, 1, .38),
                   linewidth=0.6, arrowsize=0.7, transform=pc, zorder=3)
     # 500 hPa heights (dam), every 6
     z = f["z500"] / 10.0
-    cs = ax.contour(lon, lat, z, levels=np.arange(500, 600, 6), colors="#e9edf1", linewidths=0.6, alpha=0.55,
+    cs = ax.contour(lon, lat, z, levels=np.arange(500, 600, 6), colors="#333333" if MS.LIGHT else "#e9edf1", linewidths=0.6, alpha=0.55,
                     transform=pc, zorder=4)
     fp, fb = MS.fonts()
     for t in ax.clabel(cs, fmt="%d", fontsize=6.5, inline=True, inline_spacing=2):
-        t.set_color("#cfd6dd")
+        t.set_color("#333333" if MS.LIGHT else "#cfd6dd")
         t.set_fontproperties(fp)
         t.set_fontsize(6.5)
     MS.overlay(ax, cities=False, grid=False)
-    halo = [pe.withStroke(linewidth=2.6, foreground=(0, 0, 0, .8))]
+    halo = [pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, .85) if MS.LIGHT else (0, 0, 0, .8))]
     w, e, s, n = EXTENT
     for name, y, x, side in PLACES:
         if not (w < x < e and s < y < n):
@@ -154,7 +159,7 @@ def legends():
         sp["stops"] += [{"p": (a - 40) / (SPEED_MAX - 40), "c": c}, {"p": (b - 40) / (SPEED_MAX - 40), "c": c}]
     dv = {"label": "Upper divergence 200-300 hPa", "unit": "1e-5 /s", "vmin": -DIV_MAX, "vmax": DIV_MAX,
           "ticks": [-4, -2, 0, 2, 4], "lo": "Sinking", "hi": "Lifting",
-          "stops": [{"p": p, "c": "#2a2a2a" if a == 0 else c} for p, c, a in DV]}
+          "stops": [{"p": p, "c": ("#f3ecd3" if _MS.LIGHT else "#2a2a2a") if a == 0 else c} for p, c, a in DV]}
     return {"jet": sp, "jetd": dv}
 
 

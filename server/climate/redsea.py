@@ -260,9 +260,10 @@ def draw_inland_dark(path, lat, lon, u, v, cape, m, hgt, conn, width_px=1400, th
     h = gaussian_filter(zoom(np.clip(sb(hgt), 0, None), up, order=3), 2)
     shade = LightSource(azdeg=315, altdeg=40).hillshade(h, vert_exag=0.02, dx=1, dy=1)
     lf = gaussian_filter(zoom(sb(m["land"]).astype(float), up, order=1), 3)
-    terr = LinearSegmentedColormap.from_list("t", ["#24272b", "#2f3236", "#3b3d41", "#484a4e"])
-    rgb = terr(np.clip(h / 2500, 0, 1))[..., :3] * (0.7 + 0.45 * shade[..., None])
-    sea = np.array([0x16, 0x1b, 0x21]) / 255
+    terr = LinearSegmentedColormap.from_list("t", ["#f3ecd3", "#e9dfbf", "#ddd0ab", "#cdbd93"] if mapstyle.LIGHT
+                                             else ["#24272b", "#2f3236", "#3b3d41", "#484a4e"])
+    rgb = terr(np.clip(h / 2500, 0, 1))[..., :3] * ((0.88 + 0.16 * shade[..., None]) if mapstyle.LIGHT else (0.7 + 0.45 * shade[..., None]))
+    sea = np.array([0xdd, 0xe9, 0xf2] if mapstyle.LIGHT else [0x16, 0x1b, 0x21]) / 255
     ax.imshow(np.where((lf > 0.5)[..., None], np.clip(rgb, 0, 1), sea), extent=ext, interpolation="bilinear",
               transform=pc, zorder=0.5)
     cm = LinearSegmentedColormap.from_list("dr", [(p, to_rgba(c)) for p, c in DR_COLS], N=512)
@@ -271,19 +272,19 @@ def draw_inland_dark(path, lat, lon, u, v, cape, m, hgt, conn, width_px=1400, th
     flo, fla = np.linspace(lo[0], lo[-1], h.shape[1]), np.linspace(la[0], la[-1], h.shape[0])
     cf = gaussian_filter(zoom(sb(conn).astype(float), up, order=1), 2)
     if cf.max() > .5:
-        ax.contour(flo, fla, cf, levels=[.5], colors=["#ffffff"], linewidths=[1.1], alpha=.75,
+        ax.contour(flo, fla, cf, levels=[.5], colors=["#222222" if mapstyle.LIGHT else "#ffffff"], linewidths=[1.1], alpha=.75,
                    linestyles=[(0, (4, 3))], transform=pc, zorder=3)
     uu, vv = sb(u)[::-1], sb(v)[::-1]
     spd = np.hypot(uu, vv)
     lw = np.clip(.4 + 1.1 * spd / max(float(np.nanpercentile(spd, 98)), 1e-6), .4, 1.5)
-    ax.streamplot(lo, la[::-1], uu, vv, density=(1.2, 1.1), color=(1, 1, 1, .45), linewidth=lw, arrowsize=.8,
+    ax.streamplot(lo, la[::-1], uu, vv, density=(1.2, 1.1), color=(.1, .1, .1, .45) if mapstyle.LIGHT else (1, 1, 1, .45), linewidth=lw, arrowsize=.8,
                   minlength=.2, transform=pc, zorder=4)
     mapstyle.overlay(ax)
     # the city names stay on this map (Fahad, 3 Dec 2026: «أضف لها أسماء المدن»), soft white with a dark halo
     from matplotlib import patheffects as pe
     import figures as F
     fp, fb = mapstyle.fonts()
-    halo = [pe.withStroke(linewidth=2.4, foreground=(0, 0, 0, 0.7))]
+    halo = [pe.withStroke(linewidth=2.4, foreground=(1, 1, 1, 0.8) if mapstyle.LIGHT else (0, 0, 0, 0.7))]
     for nm, y, x in IN_PLACES:
         if not (W < x < E and S < y < N) or nm == "الدوادمي":   # too close to Riyadh at this size
             continue
@@ -293,7 +294,7 @@ def draw_inland_dark(path, lat, lon, u, v, cape, m, hgt, conn, width_px=1400, th
         dy = {"مكة": -0.45, "الطائف": -0.05}.get(nm, 0)
         ax.text(x + (-.25 if left else .25), y + dy, F._rtl(nm), transform=pc, ha="right" if left else "left",
                 va="center", fontproperties=fp, fontsize=9,
-                color="#eef2f6", alpha=0.92, path_effects=halo, zorder=8)
+                color=mapstyle.INK, alpha=0.92, path_effects=halo, zorder=8)
     mapstyle.save(fig, path)
 
 

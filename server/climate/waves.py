@@ -6,11 +6,15 @@ A, OMEGA, G = 6.371e6, 7.292e-5, 9.80665
 WEIGHTS = {3: 0.5, 4: 1.0, 5: 1.0, 6: 1.0, 7: 1.0, 8: 1.0, 9: 0.5}
 
 
-def band(z):
-    """Keep zonal wavenumbers 4-8 (soft edges) of a lat x lon (global, 1 degree) field."""
+# planetary Rossby waves, wavenumbers 1-3 at 500 hPa (Fahad 11 Dec 2026, after Dr. Khalid's SCORPION reading)
+WEIGHTS_PLANET = {1: 1.0, 2: 1.0, 3: 1.0, 4: 0.5}
+
+
+def band(z, weights=None):
+    """Keep zonal wavenumbers 4-8 (soft edges) of a lat x lon (global, 1 degree) field, or the given weights."""
     f = np.fft.rfft(z, axis=1)
     w = np.zeros(f.shape[1])
-    for k, v in WEIGHTS.items():
+    for k, v in (weights or WEIGHTS).items():
         w[k] = v
     return np.fft.irfft(f * w[None, :], n=z.shape[1], axis=1)
 
