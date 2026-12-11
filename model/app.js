@@ -3503,6 +3503,16 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("hovFig").src = `${CL}fig/hovd.png?v=${encodeURIComponent((M.st || {}).updated || "")}`;
     hovCard.H = H;
   }
+  // the core tool (Fahad 11 Dec 2026 «انشر كل شيء وابني كل شيء بشكل متوافق»): two pictures and the tested verdict
+  function coreCard() {
+    const C = (M.st || {}).core;
+    if (!C || !$("coreCard")) return;
+    $("coreCard").hidden = false;
+    $("coreRead").textContent = C.read || "";
+    const v = encodeURIComponent((M.st || {}).maps_updated || (M.st || {}).updated || "");
+    $("coreFigS").src = `${CL}fig/core_s.png?v=${v}`;
+    $("coreFigP").src = `${CL}fig/core_p.png?v=${v}`;
+  }
   // the day of the wheel's slider marked on the Hovmoller (Fahad 11 Dec 2026: «مخطط هوفمولر ايضا لا يتحرك مع الأيام»)
   function hovMark(d) {
     const H = hovCard.H, m = $("hovMark");
@@ -3539,7 +3549,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (row && row.wcls) r += `<div class="mjo-row"><span>القطاعات الآن</span><span>${row.wcls === "sup" ? "الحدث الدافئ أقوى في القطاعين الغربيين: داعم بعد ٣ إلى ٥ أيام" : row.wcls === "supr" ? "الحدث الدافئ متركز في القطاعين الشرقيين: كابح للأيام الخمسة القادمة" : "الحدث متوازن بين الشرق والغرب: إشارة محايدة"}</span></div>`;
     const Hv = Wh.hov;
     if (Hv && Hv.read) r += `<div class="mjo-row"><span>إنذار مبكر</span><span class="${Hv.now === "warm" ? "wet" : Hv.now === "cold" ? "dry" : ""}">${Hv.read.replace(/\.$/, "")}</span></div>`;
+    const Co = (M.st || {}).core;
+    if (Co && Co.read) r += `<div class="mjo-row"><span>قلب التذبذب</span><span class="${Co.ew_word === "east" ? "wet" : Co.ew_word === "held" ? "dry" : ""}">${Co.read.replace(/\.$/, "")}</span></div>`;
     hovCard(Wh);
+    coreCard();
     r += `<div class="mjo-row"><span>ما يعنيه</span><span>الطور الداعم يجهّز الرطوبة قبل الحالة بسبعة إلى عشرة أيام، والمطر يحتاج أخدودًا يلتقي بها</span></div>`;
     r += `<details class="osc-more"><summary>مؤشرات أخرى للمقارنة</summary>${old.replace(/<p class="osc-chip[^"]*">[^<]*<\/p>/, "")}</details>`;
     r += `<p class="hint">المرجع الواحد لهذا التبويب: عجلة المراحل الثماني (التقاء الرياح عند ٨٠٠ هكتوباسكال بين ١٥ جنوبًا و١٥ شمالًا)، مقروءة بقطاعاته الأربعة: الأطوار ١ و٢ و٣ الشرقي الأول (أفريقيا والمحيط الهندي)، و٤ و٥ و٦ الشرقي الثاني (القارة البحرية وغرب الهادئ)، و٧ الغربي الأول، و٨ الغربي الثاني. الطوران ٧ و٨ داعمان للأسبوع التالي، والطور ١ داعم في أسبوعه، والطور ٦ تمهيد ودعم ضعيف، و٢ و٣ و٤ كابحة. توقع العجلة من النموذج الأمريكي خمسة عشر يومًا: ثقته عالية حتى اليوم السابع (الدعم المتوقع تحقق في ٩٥٪ من المرات)، ومتوسطة من الثامن إلى الثاني عشر (٨٨٪)، ومنخفضة بعده.</p>`;

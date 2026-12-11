@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261211h3">
+<link rel="stylesheet" href="style.css?v=20261212c1">
 </head>
 <body>
 <div class="app">
@@ -104,6 +104,13 @@
           <p class="pool-read" id="hovRead"></p>
           <div class="figwrap" dir="ltr" style="position:relative"><img loading="lazy" id="hovFig" alt="مخطط هوفمولر الرباعي" style="width:100%"><div id="hovMark" hidden style="position:absolute;height:0;border-top:2px solid #e8a33d;pointer-events:none"><span id="hovMarkLab" style="position:absolute;right:0;top:-18px;font-size:11px;background:#e8a33d;color:#111;padding:0 5px;border-radius:4px"></span></div></div>
           <p class="hint">الخريطة الرئيسية هي قيمة الحدث، وهذا المخطط تباينها، أي انحراف كل يوم عن متوسط الأيام الخمسة عشر السابقة في قطاعاته الأربعة بين ١٥ جنوبًا و١٥ شمالًا. التباين يلتقط التحول قبل وقوعه. الأحمر حدث دافئ يشتد، والأزرق حدث بارد يشتد، وتحت الخط المتقطع الرصد وفوقه توقع النموذج الأمريكي خمسة عشر يومًا. وفي اختبار ٢٥ موسمًا (نوفمبر إلى أبريل ١٩٩٨ إلى ٢٠٢٢): حين يكون تباين القطاعين الغربيين أدفأ من الشرقيين في الثلث الأعلى، كان الأسبوع الذي يبدأ بعد ٧ أيام ممطرًا في ٤٤٪ من المرات وبعد ١٠ أيام في ٤٠٪، مقابل ٢٤٪ و٢٦٪ في العكس، والمعتاد ٣٣٪، وصحّ في ٢١ موسمًا من ٢٢. فهو إنذار أبكر، والعجلة مبنية على التباين نفسه. والخط الكهرماني يتبع يوم شريط العجلة.</p>
+        </div>
+        <div data-sec="src" class="card" id="coreCard" hidden>
+          <h3>قلب التذبذب: بنيته وموجاته</h3>
+          <p class="pool-read" id="coreRead"></p>
+          <div class="figwrap" dir="ltr"><img loading="lazy" id="coreFigS" alt="بنية قلب التذبذب" style="width:100%"></div>
+          <div class="figwrap" dir="ltr" style="margin-top:10px"><img loading="lazy" id="coreFigP" alt="قلب التذبذب وموجاته فوق الحوض الدافئ" style="width:100%"></div>
+          <p class="hint">من متوسط تحليلات النموذج الأمريكي لآخر يوم كامل. اللوحة الأولى: رطوبة العمود، والمطر فوق ١٠ ملم مظلل، والمنخفضات التي يولّدها تسخين القلب وحده، وأقوى ترطيب وتجفيف، ومقطع على خط الاستواء للترطيب والتجفيف مع الرياح، وشريط رطوبة العمود شرق القلب وغربه الآن وقبل ثلاثة أيام. اللوحة الثانية: المطر، ومنخفض كلفن شرق القلب ومنخفضا روسبي غربه، وخط التقاء الطبقة الحدية، ومسار القلب. في اختبار ٢٥ موسمًا (نوفمبر إلى مارس ١٩٩٨ إلى ٢٠٢٢): إذا ترطّب العمود شرق القلب أكثر من غربه بكيلوغرامين في المتر المربع أو أكثر خلال ثلاثة أيام، تقدّم القلب شرقًا في الأسبوع التالي في ٧٦٪ من المرات، وإذا ترطّب غربه لم يتقدم إلا في ٢٦٪، وصحّ في ٢٥ موسمًا من ٢٦. أما سرعته الماضية فلا تتنبأ بحركته القادمة، فتُذكر وصفًا لما مضى فقط.</p>
         </div>
         <div data-sec="off" class="card" id="olrCard" hidden>
           <h3>الحمل الحراري المداري ومركز التذبذب</h3>
@@ -469,7 +476,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261211h3"></script>
+<script src="app.js?v=20261212c1"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>
