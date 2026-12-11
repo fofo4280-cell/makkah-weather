@@ -40,7 +40,7 @@ SECTORS = [("الشمال: ضباء والوجه وتبوك", (25.9, 29.6, 34.4,
            ("الوسط: أملج وينبع ورابغ", (22.5, 25.9, 36.6, 39.3), "#e0891c"),
            ("الجنوب: جدة ومكة والليث", (19.9, 22.5, 38.3, 40.2), "#d23a4b")]
 GATE_HJ = 200.0
-DARK_RST = True   # 4 Dec 2026 (Fahad «جهز معاينه»): dark ground, no chance under 10 %, a readable time panel
+DARK_RST = False   # 11 Dec 2026: back to the light ground of Dr. Khalid's thunderstorm outlook (Fahad «بنفس ألوان الدكتور»); was True   # 4 Dec 2026 (Fahad «جهز معاينه»): dark ground, no chance under 10 %, a readable time panel
 BG_D = "#151b22"
 PANEL_DAYS = 8                            # the panel shows the first 8 days: the Hijaz storms are a short-range reading                           # river.GATE_IVT["hj"]: the river reaches the Jeddah-Makkah coast
 

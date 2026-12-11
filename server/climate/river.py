@@ -51,6 +51,9 @@ PLACES = [("مكة", 21.42, 39.83, "n"), ("جدة", 21.54, 39.17, "w"), ("جاز
 SEAS = [("بحر العرب", 14.5, 63.0), ("البحر الأحمر", 19.3, 38.6), ("خليج عدن", 11.6, 48.6), ("المحيط الهندي", -8.0, 70.0),
         ("خليج البنغال", 15.0, 88.0), ("الخليج العربي", 27.0, 51.6),
         ("البحر المتوسط", 33.6, 24.5), ("بحر قزوين", 41.6, 50.9)]
+# 11 Dec 2026 (Fahad, after Dr. Khalid's ICON river and thunderstorm charts: «ارسم خرائطنا بنفس ألوان الدكتور»): the
+# same frame and arrows on his light ground (cream land, pale blue sea), the ARIP bands with the navy top, black arrows
+LIGHT_RIV = True
 DARK_RIV = True   # 4 Dec 2026 (Fahad «ارني»): dark map like the other maps, framed on the way to Arabia, flow arrows
 DARK_EXTENT = (25.0, 80.0, -6.0, 38.0)
 DARK_BIG = {"مكة", "جدة", "جازان", "أبها", "الرياض", "المدينة", "عدن", "صنعاء", "مسقط", "سقطرى", "مقديشو", "كراتشي", "مومباي"}
@@ -169,6 +172,8 @@ ZCLIM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "river_clim.npz
 ZMIN = 100.0           # kg/m/s: below this for the day and for its normal, no anomaly is drawn or counted
 ZFLOOR = 25.0          # kg/m/s: the smallest standard deviation used (dry interiors would turn noise into sigmas)
 ZCATS = [-2.0, -1.5, -1.0, -0.5, 0.5, 1.0, 1.5, 2.0, 3.0]
+# on the light paper (Fahad 11 Dec 2026: «ارسم خرائطنا بنفس ألوان الدكتور»): the top bands deepen to navy
+ZCOLS_L = ["#8c4a2f", "#b0663f", "#c98a5e", "#e2c3a4", None, "#9cc6e0", "#5c9fcb", "#2f73b0", "#1b4b86", "#0b1a40"]
 ZCOLS = ["#8c4a2f", "#b0663f", "#c98a5e", "#7a6a5a", None, "#3f7fb8", "#4fa3e0", "#86d0f5", "#e6f7ff", "#ffffff"]
 _zc = {}
 
@@ -290,31 +295,34 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
     kx = math.cos(math.radians((S + N) / 2))
     asp = (N - S) / ((E - W) * kx)
     leg_h = 0.10
-    bg = "#151b22"
+    L = LIGHT_RIV
+    bg = PAPER if L else "#151b22"
+    ink = "#1d2530" if L else "#dfe5ea"
     fig = plt.figure(figsize=(width_px / 200, width_px / 200 * asp * (1 + leg_h)), dpi=200)
     fig.patch.set_facecolor(bg)
     ax = fig.add_axes([0, leg_h / (1 + leg_h), 1, 1 / (1 + leg_h)])
-    ax.set_facecolor(bg)
+    ax.set_facecolor(SEA if L else bg)
     up = 4
     ext = [lo[0], lo[-1], la[-1], la[0]]
     lf = np.clip(gaussian_filter(zoom(sb(land).astype(float), up, order=1), 1.0), 0, 1)
-    sea, ground = np.array([0.12, 0.16, 0.21]), np.array([0.22, 0.22, 0.21])
+    from matplotlib.colors import to_rgb
+    sea, ground = (np.array(to_rgb(SEA)), np.array(to_rgb(LAND))) if L else (np.array([0.12, 0.16, 0.21]), np.array([0.22, 0.22, 0.21]))
     rgb = sea[None, None, :] * (1 - lf[..., None]) + ground[None, None, :] * lf[..., None]
     ax.imshow(rgb, extent=ext, interpolation="bilinear", zorder=0)
     flo, fla = np.linspace(lo[0], lo[-1], lf.shape[1]), np.linspace(la[0], la[-1], lf.shape[0])
     if anom is None:
         m = gaussian_filter(zoom(sb(mag), up, order=1), 1.2)
-        cm = ListedColormap(CAT_COLS[:-1] + ["#f2f2f2"])          # the top band white: navy vanishes on a dark ground
+        cm = ListedColormap(CAT_COLS if L else CAT_COLS[:-1] + ["#f2f2f2"])   # dark ground: the top band white (navy vanishes)
         lv = CATS + [5000]
         ax.contourf(flo, fla, m, levels=lv, cmap=cm, norm=BoundaryNorm(lv, cm.N), zorder=1, antialiased=True, alpha=.92)
     else:   # the standardized anomaly: blue above the normal of the date, brown below, near normal left plain
         za = gaussian_filter(zoom(np.nan_to_num(sb(anom), nan=0.0), up, order=1), 1.2)
         lv = [-50] + ZCATS + [50]
-        for a, b, c in zip(lv[:-1], lv[1:], ZCOLS):
+        for a, b, c in zip(lv[:-1], lv[1:], ZCOLS_L if L else ZCOLS):
             if c is not None:
                 ax.contourf(flo, fla, za, levels=[a, b], colors=[c], zorder=1, antialiased=True, alpha=.9)
-        ax.contour(flo, fla, za, levels=[1.0], colors=["#e6f7ff"], linewidths=[.7], zorder=2)
-    ax.contour(flo, fla, lf, levels=[0.5], colors=["#8a96a3"], linewidths=[.55], zorder=3)
+        ax.contour(flo, fla, za, levels=[1.0], colors=["#0b1a40" if L else "#e6f7ff"], linewidths=[.7], zorder=2)
+    ax.contour(flo, fla, lf, levels=[0.5], colors=["#5d6670" if L else "#8a96a3"], linewidths=[.55], zorder=3)
     if flow is not None:   # the direction of the transport, on the river only
         qu, qv = flow
         st = 6
@@ -323,23 +331,23 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
         k = M >= CATS[0] if anom is None else (M >= CATS[0]) | (np.nan_to_num(sb(anom)[::st, ::st]) >= 1.0)
         if k.any():
             nn = np.hypot(U, V) + 1e-6
-            ax.quiver(LO[k], LA[k], (U / nn)[k], (V / nn)[k], color="#ffffff", alpha=.8, scale=48, width=0.0022,
+            ax.quiver(LO[k], LA[k], (U / nn)[k], (V / nn)[k], color="#111111" if L else "#ffffff", alpha=.8, scale=48, width=0.0022,
                       headwidth=4, headlength=4.5, zorder=4)
     halo = [pe.withStroke(linewidth=2.8, foreground=bg)]
     for nm, y, x in SEAS:
         if W < x < E and S < y < N:
-            ax.text(x, y, F.en(nm), ha="center", va="center", fontsize=8.5, color="#7f93a8", family=fam, zorder=5,
+            ax.text(x, y, F.en(nm), ha="center", va="center", fontsize=8.5, color="#6f88a0" if L else "#7f93a8", family=fam, zorder=5,
                     path_effects=halo, alpha=.9)
     for nm, y, x, side in PLACES:
         if nm not in DARK_BIG or not (W < x < E and S < y < N):
             continue
-        ax.plot(x, y, "o", ms=3.2, color="#ffffff", mec=bg, mew=.6, zorder=6)
+        ax.plot(x, y, "o", ms=3.2, color="#2b333d" if L else "#ffffff", mec=bg, mew=.6, zorder=6)
         dx, dy, ha = {"e": (.45, .05, "left"), "w": (-.45, -.35, "right"), "n": (.2, .95, "center"), "s": (0, -.55, "center")}[side]
-        ax.text(x + dx, y + dy, F.en(nm), ha=ha, va="center", fontsize=9.5, color="#f2f5f8", family=fam,
+        ax.text(x + dx, y + dy, F.en(nm), ha=ha, va="center", fontsize=9.5, color="#1d2530" if L else "#f2f5f8", family=fam,
                 path_effects=halo, zorder=6)
     if track is not None:
         import riverstorm as RS
-        RS.draw_track(ax, *track, fam, F, dark=True)
+        RS.draw_track(ax, *track, fam, F, dark=not L)
     ax.set_xlim(W, E)
     ax.set_ylim(S, N)
     ax.set_aspect(1 / kx)
@@ -347,7 +355,7 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
     hh = leg_h / (1 + leg_h)
     x0, wbar = 0.10, 0.80
     if anom is not None:
-        cols = [c or "#2a3038" for c in ZCOLS]
+        cols = [c or ("#efe9d8" if L else "#2a3038") for c in (ZCOLS_L if L else ZCOLS)]
         labs = ["below 2", "1.5–2", "1–1.5", "0.5–1", "near normal", "0.5–1", "1–1.5", "1.5–2", "2–3", "3+"]
         n = len(cols)
         for k, (c, t) in enumerate(zip(cols, labs)):
@@ -356,14 +364,14 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
             bx.set_xticks([]); bx.set_yticks([])
             for sp_ in bx.spines.values():
                 sp_.set_visible(False)
-            fig.text(x0 + wbar * (k + .5) / n, 0.24 * hh, t, ha="center", va="center", fontsize=7, color="#dfe5ea",
+            fig.text(x0 + wbar * (k + .5) / n, 0.24 * hh, t, ha="center", va="center", fontsize=7, color=ink,
                      family=fam)
         fig.text(0.5, 0.84 * hh, "River anomaly vs ERA5 2000-2022 same date (sigma)  •  brown below  •  blue above",
-                 ha="center", va="center", fontsize=8.5, color="#dfe5ea", family=fam)
+                 ha="center", va="center", fontsize=8.5, color=ink, family=fam)
         n = 0
     else:
         n = len(CATS)
-    cols = CAT_COLS[:-1] + ["#f2f2f2"]
+    cols = CAT_COLS if L else CAT_COLS[:-1] + ["#f2f2f2"]
     for k, (c, v) in enumerate(zip(cols, CATS[:n])):
         bx = fig.add_axes([x0 + wbar * k / n, 0.46 * hh, wbar / n, 0.18 * hh])
         bx.set_facecolor(c)
@@ -371,11 +379,11 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
         for sp_ in bx.spines.values():
             sp_.set_visible(False)
         rng = f"{v}–{CATS[k + 1] - 1}" if k + 1 < n else f"{v}+"
-        fig.text(x0 + wbar * (k + .5) / n, 0.24 * hh, rng, ha="center", va="center", fontsize=8.5, color="#dfe5ea",
+        fig.text(x0 + wbar * (k + .5) / n, 0.24 * hh, rng, ha="center", va="center", fontsize=8.5, color=ink,
                  family=fam)
     if anom is None:
         fig.text(0.5, 0.84 * hh, "Water vapour transport, surface to 600 hPa (kg/m/s)  •  arrows: its direction",
-                 ha="center", va="center", fontsize=8.5, color="#dfe5ea", family=fam)
+                 ha="center", va="center", fontsize=8.5, color=ink, family=fam)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     fig.savefig(path, dpi=200, facecolor=bg)
     plt.close(fig)
