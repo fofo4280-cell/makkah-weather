@@ -18,7 +18,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEEP = 400
-SUP, SUPR = (6, 7, 8), (2, 3, 4)
+SUP, SUPR = (7, 8, 1), (2, 3, 4)   # Fahad 11 Dec 2026: 7, 8 and 1 support; 6 weak support
 
 
 def _w():
@@ -101,13 +101,13 @@ def run(CH, today, state=None, log=print):
 
 WHERE = {1: "غرب الكرة وأفريقيا", 2: "المحيط الهندي", 3: "المحيط الهندي", 4: "القارة البحرية", 5: "القارة البحرية",
          6: "غرب الهادئ", 7: "غرب الهادئ", 8: "غرب الكرة وأفريقيا"}
-WET = {1: 30, 2: 14, 3: 15, 4: 15, 5: 32, 6: 45, 7: 54, 8: 50}
+WET = {1: 42, 2: 14, 3: 15, 4: 15, 5: 32, 6: 45, 7: 54, 8: 50}
 
 
 def cls(r):
     if r["amp"] < 1:
         return "weak"
-    return "sup" if r["phase"] in SUP else "supr" if r["phase"] in SUPR else "mid"
+    return "sup" if r["phase"] in SUP else "supr" if r["phase"] in SUPR else "sup6" if r["phase"] == 6 else "mid"
 
 
 def _ard(d):
@@ -128,10 +128,12 @@ def read(obs, fc):
     if c == "weak":
         t += "، والتذبذب ضعيف فلا حكم للطور"
     else:
-        t += f"، {'وهو داعم' if c == 'sup' else 'وهو كابح' if c == 'supr' else 'وهو طور انتقالي'}: تاريخيًا يصير الأسبوع الذي يبدأ بعد ٣ أيام ممطرًا في {ar(WET[o['phase']])}٪ من المرات مقابل ٣٣٪ معتادًا"
+        t += f"، {'وهو داعم' if c == 'sup' else 'وهو كابح' if c == 'supr' else 'وهو تمهيد ودعم ضعيف' if c == 'sup6' else 'وهو طور انتقالي'}: تاريخيًا يصير الأسبوع الذي يبدأ بعد ٣ أيام ممطرًا في {ar(WET[o['phase']])}٪ من المرات مقابل ٣٣٪ معتادًا"
     nxt = next((r for r in fc if cls(r) == "sup"), None) if c != "sup" else None
     if nxt:
-        t += f". ويتوقع النموذج الأمريكي أن تبلغ العجلة الأطوار الداعمة قرابة {_ard(nxt['d'])} (توقع لم تُقَس دقته بعد)"
+        k = (date.fromisoformat(nxt['d']) - date.fromisoformat(o['d'])).days
+        cf = "عالية" if k <= 7 else "متوسطة" if k <= 12 else "منخفضة"
+        t += f". ويتوقع النموذج الأمريكي أن تبلغ العجلة الأطوار الداعمة قرابة {_ard(nxt['d'])}، والثقة {cf}"
     elif fc:
         e = fc[-1]
         t += f". وفي آخر التوقع ({_ard(e['d'])}) الطور {ar(e['phase'])} بسعة {ar(nm(e['amp']))}"
