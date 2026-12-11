@@ -285,9 +285,13 @@ def s_wave(C, base):
     # the warm pool week by week (lowwarm.pool_read; Fahad, 11 Dec 2026, after Dr. Khalid's IPWP reading): a warning
     # line for the next 3-10 days, tested; it never moves the wave date
     try:
-        pr = (((C["st"].get("lowwarm") or {}).get("pool") or {}).get("read"))
+        pool = ((C["st"].get("lowwarm") or {}).get("pool") or {})
+        pr = pool.get("read")
         if pr:
             lead.append({"p": "الحوض الدافئ: " + pr})
+        wr = (pool.get("wheel") or {}).get("read")       # the eight-phase wheel from the same index (wheel.py)
+        if wr:
+            lead.append({"p": wr})
     except Exception as e:  # noqa: BLE001
         print("report8: warm pool line failed:", repr(e), flush=True)
     # «غدًا تبدأ ...» is said once, in the summary (_starts)
