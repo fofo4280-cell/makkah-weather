@@ -54,6 +54,17 @@ SCALES = {
             "label": "Wind speed 500 hPa (~5.5 km)", "unit": "m/s", "ticks": [0, 10, 20, 30, 40, 50]},
 }
 
+# the light paper (Fahad, 11 Dec 2026 night, «التبويبات وخرائطه بشكلها الجديد»): cream relief, pale sea, ink lines,
+# a softer dry brown and a pale calm wind; False brings the dark relief back
+KSA_LIGHT = True
+if KSA_LIGHT:
+    for _k in ("krh7", "krh5"):
+        SCALES[_k]["cols"] = [(0, "#a8743d"), (.15, "#cfa66f"), (.3, "#e6d1aa"), (.45, "#f4ede0"), (.55, "#c6e6bb"),
+                              (.7, "#6cc487"), (.82, "#239c66"), (.92, "#0e7468"), (1, "#0b4a66")]
+    for _k in ("kw7", "kw5"):
+        SCALES[_k]["cols"] = [(0, "#f4f0e4"), (.15, "#d9ecd2"), (.3, "#a9d8a6"), (.45, "#63b97a"), (.6, "#e9d65a"),
+                              (.75, "#f29a3c"), (.88, "#d9472f"), (1, "#8e1f5a")]
+
 # reference places for naming a low (name, lat, lon)
 PLACES = [("جدة", 21.54, 39.17), ("مكة", 21.42, 39.83), ("ينبع", 24.09, 38.06), ("الوجه", 26.23, 36.47),
           ("ضباء", 27.35, 35.69), ("تبوك", 28.38, 36.57), ("المدينة", 24.47, 39.61), ("الليث", 20.15, 40.27),
@@ -262,17 +273,31 @@ def draw(path, kind, f, lws=(), trough=None, width_px=1000, when=None, model="ا
     dpi = 200
     fig_w = width_px / dpi
     fig = plt.figure(figsize=(fig_w, fig_w * (n - s) / (e - w)), dpi=dpi)
-    fig.patch.set_facecolor("#0c1118")
+    fig.patch.set_facecolor("#faf8f3" if KSA_LIGHT else "#0c1118")
     pc = ccrs.PlateCarree()
     ax = fig.add_axes([0, 0, 1, 1], projection=pc)
     ax.set_extent([w, e, s, n], crs=pc)
-    try:
+    if KSA_LIGHT:
+        ax.set_facecolor("#dde9f2")
+        ax.add_feature(cfeature.LAND.with_scale("50m"), facecolor="#f3ecd3", edgecolor="none", zorder=0)
+        try:
+            from PIL import Image
+            rw, re_, rs, rn = F.RELIEF["box"]
+            rel = np.asarray(Image.open(F.RELIEF["path"]).convert("L")).astype(float)
+            cm_ = LinearSegmentedColormap.from_list("rel", ["#cfc6ad", "#e2dbc4", "#efe8d3", "#f6f1e2"])
+            ax.imshow(rel, extent=[rw, re_, rs, rn], origin="upper", cmap=cm_, vmin=40, vmax=230, transform=pc,
+                      interpolation="lanczos", zorder=0.5)
+        except Exception as ex:
+            print("relief unavailable:", str(ex)[:80])
+        ax.add_feature(cfeature.OCEAN.with_scale("50m"), facecolor="#dde9f2", edgecolor="none", zorder=0.6)
+    else:
+      try:
         from PIL import Image
         rw, re_, rs, rn = F.RELIEF["box"]
         rel = np.asarray(Image.open(F.RELIEF["path"]).convert("L"))
         ax.imshow(rel, extent=[rw, re_, rs, rn], origin="upper", cmap="gray", vmin=0, vmax=255, transform=pc,
                   interpolation="lanczos", zorder=0)
-    except Exception as ex:
+      except Exception as ex:
         print("relief unavailable:", str(ex)[:80])
         ax.add_feature(cfeature.LAND.with_scale("50m"), facecolor="#c9c9c9")
         ax.add_feature(cfeature.OCEAN.with_scale("50m"), facecolor="#4f4f4f")
@@ -296,18 +321,19 @@ def draw(path, kind, f, lws=(), trough=None, width_px=1000, when=None, model="ا
     halo = [pe.withStroke(linewidth=2.2, foreground="#10161d")]
     dig = lambda x: f"{int(round(x))}".replace("-", "−")
     if kind in ("krh7", "krh5"):
-        cs = ax.contour(flo, fla, gaussian_filter(fine, 3), levels=[50, 70, 90], colors=["#f4efe2", "#d8f3dc", "#ffffff"],
+        cs = ax.contour(flo, fla, gaussian_filter(fine, 3), levels=[50, 70, 90],
+                        colors=["#6b5a3e", "#2f6b4a", "#0e3f4f"] if KSA_LIGHT else ["#f4efe2", "#d8f3dc", "#ffffff"],
                         linewidths=[0.7, 0.9, 1.1], transform=pc, zorder=3)
         lab = []   # the page writes the values (tap) and the names itself, at a constant size (Fahad, 18 Nov 2026)
     elif kind in ("kw7", "kw5"):
         # isotachs every 5 m/s, labelled every 10; the arrows are drawn by the page, denser as it zooms in
         lv = np.arange(5, 80, 5)
-        cs = ax.contour(flo, fla, gaussian_filter(fine, 3), levels=lv, colors="#f4f6f8",
-                        linewidths=[0.8 if x % 10 == 0 else 0.35 for x in lv], alpha=0.8, transform=pc, zorder=3)
+        cs = ax.contour(flo, fla, gaussian_filter(fine, 3), levels=lv, colors="#2b2b2b" if KSA_LIGHT else "#f4f6f8",
+                        linewidths=[0.8 if x % 10 == 0 else 0.35 for x in lv], alpha=0.6 if KSA_LIGHT else 0.8, transform=pc, zorder=3)
         lab = []
     elif kind == "kt5":
         lv = np.arange(-40, 6, 1)
-        cs = ax.contour(flo, fla, gaussian_filter(fine, 3), levels=lv, colors="#f4f6f8",
+        cs = ax.contour(flo, fla, gaussian_filter(fine, 3), levels=lv, colors="#2b2b2b" if KSA_LIGHT else "#f4f6f8",
                         linewidths=[0.95 if x % 2 == 0 else 0.4 for x in lv], linestyles="solid", transform=pc, zorder=3)
         lab = []
     else:
