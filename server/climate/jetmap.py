@@ -54,6 +54,7 @@ SHOW_DIV = not _MS.LIGHT
 # the lift places again without colour (Fahad 12 Dec 2026, «اماكن الرفع»): a soft grey dotted fill and a dashed ink
 # edge where the upper divergence is DIV_ON or more; False hides them (green and 500 heights only)
 LIFT_INK = _MS.LIGHT
+SHOW_NAMES = False   # no city names on the jet map (Fahad 12 Dec 2026: «احذف اسماء المدن لا احتاجها»)
 _G = {}
 
 
@@ -151,7 +152,7 @@ def draw(path, lat, lon, f, div, spd, when=None):
     MS.overlay(ax, cities=False, grid=False)
     halo = [pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, .85) if MS.LIGHT else (0, 0, 0, .8))]
     w, e, s, n = EXTENT
-    for name, y, x, side in PLACES:
+    for name, y, x, side in (PLACES if SHOW_NAMES else []):
         if not (w < x < e and s < y < n):
             continue
         ax.plot([x], [y], marker="o", markersize=4.2, color="#ffffff", markeredgecolor="#111111", markeredgewidth=.7,
