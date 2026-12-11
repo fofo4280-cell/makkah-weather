@@ -519,10 +519,10 @@ def _warn1(C):
     AREA = WH.WHERE
     said = []
     if now == "weak":
-        said.append(f"عجلة المراحل الثماني من مؤشر الدكتور: التذبذب ضعيف (السعة {_sn(v['amp'])})، فلا طور مؤثر")
+        said.append(f"عجلة المراحل الثماني: التذبذب ضعيف (السعة {_sn(v['amp'])})، فلا طور مؤثر")
     else:
         word = {"sup": "داعم", "supr": "كابح", "sup6": "تمهيد ودعم ضعيف", "mid": "طور انتقالي"}[now]
-        said.append(f"عجلة المراحل الثماني من مؤشر الدكتور: الطور {ar(int(v['phase']))} فوق {AREA[v['phase']]} بسعة "
+        said.append(f"عجلة المراحل الثماني: الطور {ar(int(v['phase']))} فوق {AREA[v['phase']]} بسعة "
                     f"{_sn(v['amp'])}، {word}")
     sup_from = None
     if now == "sup":

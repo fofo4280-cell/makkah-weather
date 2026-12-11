@@ -292,7 +292,7 @@ def read(obs, fc):
         return None
     o = obs[-1]
     nm = lambda x: f"{x:.1f}".replace(".", "٫")
-    t = f"عجلة المراحل الثماني من مؤشر الدكتور: الطور {ar(o['phase'])} ({WHERE[o['phase']]}) بسعة {ar(nm(o['amp']))}"
+    t = f"عجلة المراحل الثماني: الطور {ar(o['phase'])} ({WHERE[o['phase']]}) بسعة {ar(nm(o['amp']))}"
     c = cls(o)
     if c == "weak":
         t += "، والتذبذب ضعيف فلا حكم للطور"
