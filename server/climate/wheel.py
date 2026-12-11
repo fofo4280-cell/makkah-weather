@@ -51,7 +51,7 @@ def phase_of(a):
     return int(((np.degrees(a) - 180) % 360) // 45) + 1
 
 
-def run(CH, today, state=None, log=print):
+def run(CH, today, state=None, log=print, fig_dir=None):
     """CH {date: 800 hPa velocity potential, 1 degree}; days <= today are analyses (cached), later ones forecasts"""
     W = _w()
     lo = W["lo"]
@@ -95,6 +95,12 @@ def run(CH, today, state=None, log=print):
     fc = [r for r in rows if r["fc"]]
     out = {"obs": obs, "fc": fc}
     out["read"] = read(obs, fc)
+    try:
+        out["hov"] = hov(A, days, today, lo)
+        if fig_dir:
+            draw_hov(out["hov"], os.path.join(fig_dir, "hovd.png"))
+    except Exception as e:  # noqa: BLE001
+        log("wheel hovmoller failed:", repr(e))
     log("wheel:", [(r["d"][5:], r["phase"], r["amp"]) for r in obs[-3:]], "fc", [(r["d"][5:], r["phase"], r["amp"]) for r in fc[::3]])
     return out
 
@@ -138,3 +144,90 @@ def read(obs, fc):
         e = fc[-1]
         t += f". وفي آخر التوقع ({_ard(e['d'])}) الطور {ar(e['phase'])} بسعة {ar(nm(e['amp']))}"
     return t + "."
+
+
+# ------------------------------------------------------------------------------ four-stage Hovmoller of the departure
+# Dr. Khalid (11 Dec 2026): the main map is the value, his four-stage Hovmoller is its departure («تباين») and catches the
+# reversal before it happens. Ours: each day minus the mean of the previous 15 days (seasonal cycle removed first),
+# 15S-15N, his four sectors. N = 15 matched his 11-26 Dec 2026 Hovmoller best (corr 0.74; 120 days 0.11).
+# Test ERA5 850 hPa Nov-Apr 1998-2022, Kingdom wet weeks (base 33 %): W (W1+W2) minus E (E1+E2) departure top vs bottom
+# third -> week starting 7 days later wet 44 vs 24 %, 10 days 40 vs 26 % (21 of 22 seasons at 7 d); the value itself
+# (no departure) gives 39/24 and 35/29 there, so the departure is the earlier warning. The near verdict stays the wheel
+# (support phases 45 vs 14 % at 3 days; a 15-day-departure wheel only 40 vs 20 %, Fahad 11 Dec chose to keep it).
+# ERA5 terciles -1.03/+0.99 scaled to the GFS 800 hPa spread (sd 1.88 vs 2.30) -> +-0.85.
+HOV_N = 15
+HOV_ON = 0.85
+HOV_TEST = {"warm": (44, 40), "cold": (24, 26)}
+HOV_SEC = (("E1", 0, 90), ("E2", 90, 180), ("W1", 180, 270), ("W2", 270, 360))
+
+
+def hov(A, days, today, lo):
+    rows = []
+    for i in range(HOV_N, len(days)):
+        b = A[i] - A[i - HOV_N:i].mean(0)
+        v = [float(b[(lo >= a) & (lo < z)].mean()) for _, a, z in HOV_SEC]
+        rows.append({"d": days[i].isoformat(), "s": [round(x, 2) for x in v],
+                     "we": round((v[2] + v[3]) / 2 - (v[0] + v[1]) / 2, 2), "fc": days[i] > today})
+    rows = [r for r in rows if (date.fromisoformat(r["d"]) - today).days >= -30]
+    now = [r for r in rows if not r["fc"]]
+    cur = now[-1] if now else None
+    cls = lambda r: None if r is None else "warm" if r["we"] >= HOV_ON else "cold" if r["we"] <= -HOV_ON else "mid"
+    nxt = None
+    if cur and cls(cur) != "warm":
+        nxt = next((r for r in rows if r["fc"] and cls(r) == "warm"
+                    and (date.fromisoformat(r["d"]) - today).days <= 12), None)
+    return {"rows": rows, "on": HOV_ON, "n": HOV_N, "now": cls(cur), "we": cur["we"] if cur else None,
+            "next": nxt["d"] if nxt else None, "test": HOV_TEST, "read": hov_read(cur, cls(cur), nxt)}
+
+
+def hov_read(cur, c, nxt):
+    if cur is None:
+        return None
+    from report2 import ar
+    if c == "warm":
+        t = (f"تباين الغرب دافئ اليوم: إنذار مبكر، فالأسبوع الذي يبدأ بعد ٧ أيام ممطر تاريخيًا في {ar(HOV_TEST['warm'][0])}٪ "
+             f"من المرات وبعد ١٠ أيام في {ar(HOV_TEST['warm'][1])}٪ مقابل ٣٣٪ معتادًا")
+    elif c == "cold":
+        t = (f"تباين الشرق دافئ اليوم: الأسبوع الذي يبدأ بعد ٧ إلى ١٠ أيام أقل مطرًا تاريخيًا "
+             f"({ar(HOV_TEST['cold'][0])}٪ إلى {ar(HOV_TEST['cold'][1])}٪ مقابل ٣٣٪)")
+    else:
+        t = "التباين بين الغرب والشرق متوازن اليوم: لا إنذار مبكر من مخطط التباين"
+    if nxt:
+        t += f"، ويتوقع النموذج الأمريكي أن يدفأ تباين الغرب قرابة {_ard(nxt['d'])} (توقع التباين لم تُقَس دقته)"
+    return t + "."
+
+
+def draw_hov(H, path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from scipy.ndimage import zoom
+    rows = H["rows"]
+    if len(rows) < 10:
+        return
+    M = np.array([r["s"] for r in rows])
+    k0 = max([k for k, r in enumerate(rows) if not r["fc"]] or [0])
+    fig, ax = plt.subplots(figsize=(6.4, 7.6), dpi=170)
+    fig.patch.set_facecolor("#faf8f3")
+    Z = zoom(M, (4, 8), order=3)
+    y = np.linspace(0, len(rows) - 1, Z.shape[0])
+    x = np.linspace(-0.5, 3.5, Z.shape[1])
+    v = max(float(np.nanpercentile(np.abs(M), 98)), 1.0)
+    cf = ax.contourf(x, y, Z, levels=np.linspace(-v, v, 21), cmap="RdBu_r", extend="both")
+    ax.set_xticks(range(4))
+    ax.set_xticklabels(["MJO-EAST 1\nAfrica / W Indian", "MJO-EAST 2\nE Indian / Maritime", "MJO-WEST 1\nCentral Pacific",
+                        "MJO-WEST 2\nAtlantic"], fontsize=7.5)
+    mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    yt = list(range(0, len(rows), 3))
+    ax.set_yticks(yt)
+    ax.set_yticklabels([f"{int(rows[k]['d'][8:])} {mon[int(rows[k]['d'][5:7]) - 1]}" for k in yt], fontsize=8)
+    ax.axhline(k0, color="#111", lw=1.2, ls="--")
+    ax.text(3.45, k0 + 0.35, "today · GFS forecast above", ha="right", fontsize=7.5, color="#111")
+    ax.set_title(f"Four-stage Hovmöller: departure from the previous {H['n']} days\n"
+                 "800 hPa convergence potential 15S-15N   + warm event   − cold event", fontsize=9.5)
+    c = fig.colorbar(cf, ax=ax, shrink=0.82)
+    c.set_label("10⁶ m² s⁻¹", fontsize=8)
+    c.ax.tick_params(labelsize=7)
+    fig.tight_layout()
+    fig.savefig(path, facecolor="#faf8f3")
+    plt.close(fig)
