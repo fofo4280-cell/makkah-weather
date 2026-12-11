@@ -1146,7 +1146,7 @@ def main():
     try:
         import lowwarm
         lw_out = lowwarm.run(gfs_fields, cycle, [dt.date() for dt in days], os.path.join(out, "fig"),
-                             log=lambda *a: print(*a, flush=True))
+                             log=lambda *a: print(*a, flush=True), state=state)
     except Exception as e:  # noqa: BLE001
         print("lowwarm failed:", repr(e), flush=True)
     if tc_thread.is_alive() or tc_thread.ident:
