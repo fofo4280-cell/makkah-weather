@@ -571,7 +571,9 @@ body.zoom-on { overflow: hidden; }
 
 /* Kelvin and Rossby maps in the dark style (3 Dec 2026): orange holds rain back */
 .wv-key .ln.red { border-color: #ef7a2c; }
-#twCard .tw-stage { background: #171717; }
+/* Dr. Khalid's light paper look (11 Dec 2026): the whole belt fits the card width, no sideways scroll */
+#twCard .tw-panel { width: 100%; }
+#twCard .tw-stage { height: auto; width: 100%; aspect-ratio: 2400 / 830; background: #faf8f3; border-radius: 10px; overflow: hidden; }
 .tp-now { margin-bottom: 8px; }
 .tp-now.mapv-box { padding: 7px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: .88rem; line-height: 1.6; }
 
