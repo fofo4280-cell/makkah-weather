@@ -161,7 +161,7 @@ def maps_cycle():
 
 # the keys of mjo.json that the maps refresh replaces (the page's maps and their tables); the report and everything
 # it reads stay as the night run wrote them (Fahad: the report once a day at midnight)
-MAP_KEYS = ("rmm_now", "rmm_obs", "rmm_fc", "fit", "rmm_today", "waves", "rmm_jma", "tb", "tc", "olr", "tv", "lowwarm", "pw", "pw_ec",
+MAP_KEYS = ("rmm_now", "rmm_obs", "rmm_fc", "fit", "rmm_today", "waves", "rmm_jma", "tb", "tc", "olr", "tv", "core", "lowwarm", "pw", "pw_ec",
             "pw_model", "pw_reg", "days", "legends", "bounds", "geo", "figs", "marks", "tw", "twf", "ksa", "taifc",
             "rsflow", "river", "belt_stack", "mjof", "fig_count", "jet", "fir")
 
@@ -1149,6 +1149,20 @@ def main():
                              log=lambda *a: print(*a, flush=True), state=state)
     except Exception as e:  # noqa: BLE001
         print("lowwarm failed:", repr(e), flush=True)
+    # the core tool (coretool.py; Fahad 11 Dec 2026 «انشر كل شيء وابني كل شيء بشكل متوافق»): the core's structure and
+    # waves, and the tested east-west moistening verdict (76 % east / 26 %), on the core of the tropical verdict
+    core_out = None
+    try:
+        import coretool
+        cdir = os.path.join(state, "hist") if state else None
+        if cdir:
+            os.makedirs(cdir, exist_ok=True)
+        core_out = coretool.live(tv_out, datetime.now(timezone.utc).date(), os.path.join(out, "fig"), cache=cdir,
+                                 log=lambda *a: print(*a, flush=True))
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        print("core tool failed:", repr(e), flush=True)
     if tc_thread.is_alive() or tc_thread.ident:
         tc_thread.join(timeout=1800)
     surge = []
@@ -1163,7 +1177,7 @@ def main():
         # the official index lags by two days; today's value is the calibrated GFS estimate
         "rmm_today": next((x for x in fc_rmm if x["d"] == t0.strftime("%Y-%m-%d")), None),
         "waves": wave_rows, "conv": conv_rows, "collide": collide_out, "plains": plains_out, "strat": strat_out, "pattern": pattern_out, "ar": ar_data,
-        "wet_season": wet_season, "enso": enso, "iod": bg.get("iod"), "qbo": bg.get("qbo"), "rmm_jma": rmm_jma, "tb": tb_out, "fir": fir_out, "tc": tc_box.get("tc"), "olr": olr_out, "tv": tv_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
+        "wet_season": wet_season, "enso": enso, "iod": bg.get("iod"), "qbo": bg.get("qbo"), "rmm_jma": rmm_jma, "tb": tb_out, "fir": fir_out, "tc": tc_box.get("tc"), "olr": olr_out, "tv": tv_out, "core": core_out, "lowwarm": lw_out, "cold_season": cold_season, "surge": surge, "pw": pw_rows, "pw_ec": pw_ec, "pw_model": pw_model, "pw_reg": pw_reg, "ao": ao, "ao_cold": ao_cold,
         "days": [dt.strftime("%Y-%m-%d") for dt in days],
         "legends": {"pw": legend(PWA, "الماء القابل للهطول نسبة إلى المعدل", "٪", -100, 300)},
         "bounds": {"pw": [[6, 25], [39, 65]]},
