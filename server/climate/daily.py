@@ -612,7 +612,7 @@ def main():
                 ref = figures.wave_vec_ref(list(vecs.values()), wla)
                 for k, i in enumerate(rng):
                     figures.draw_wave(os.path.join(out, "fig", f"{kd}_{k:02d}.png"), wk[fam][i] / 1e6, wla, LON1, kd,
-                                      vecs[i], ref)
+                                      vecs[i], ref, day=tw["days"][i])
             twf = {"days": [tw["days"][i] for i in rng], "t0": rng.index(i0)}
             print("wave frames:", len(rng), flush=True)
         except Exception as e:  # noqa: BLE001
