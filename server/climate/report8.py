@@ -282,6 +282,14 @@ def s_wave(C, base):
             lead.append({"p": t})
     except Exception as e:  # noqa: BLE001
         print("report8: mjo track failed:", repr(e), flush=True)
+    # the warm pool week by week (lowwarm.pool_read; Fahad, 11 Dec 2026, after Dr. Khalid's IPWP reading): a warning
+    # line for the next 3-10 days, tested; it never moves the wave date
+    try:
+        pr = (((C["st"].get("lowwarm") or {}).get("pool") or {}).get("read"))
+        if pr:
+            lead.append({"p": "الحوض الدافئ: " + pr})
+    except Exception as e:  # noqa: BLE001
+        print("report8: warm pool line failed:", repr(e), flush=True)
     # «غدًا تبدأ ...» is said once, in the summary (_starts)
     return sec(HEAD[2], "wave", lead + B)
 
