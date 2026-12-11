@@ -854,7 +854,7 @@ def wave_vec_ref(vectors_list, lat):
                1e-6)
 
 
-def draw_wave(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400):
+def _draw_wave_dark(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400):
     """The tropical belt (0-360, 35S-35N) in the style of the mid-level wave map: grey shaded relief, the filtered
     200 hPa velocity potential as thin contours (blue below zero: divergence aloft that supports convection; gold
     above: convergence that suppresses it) with their values, the zero line dash-dot, every centre marked with its
@@ -983,6 +983,91 @@ def draw_wave(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400):
                 alpha=0.8, path_effects=[pe.withStroke(linewidth=1.6, foreground="#2b2f34")], zorder=5)
     ax.spines["geo"].set_visible(False)
     _save_png(fig, path)
+
+
+WAVE_TITLE = {"twr": ("Westward planetary chi 200 hPa  •  Rossby family 5-90 d, 0.5-25 m/s, k 1-9", "Rossby"),
+              "twk": ("Eastward planetary chi 200 hPa  •  Kelvin family 2-30 d, 8-60 m/s, k 1-9", "Kelvin")}
+
+
+def draw_wave(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400, day=None):
+    """Dr. Khalid's look for the Kelvin and Rossby families (Fahad, 11 Dec 2026: «نفس ألوان الدكتور ... ما حبيت الألوان
+    الداكنة»): cream paper, blue-white-red shading of the filtered 200 hPa velocity potential (blue = divergence aloft,
+    supports convection), faint white contours, white divergent-wind arrows, thin black coasts, the whole globe 40 S-40 N
+    with the date line in the middle, title and colour bar. field 10^6 m2/s, vectors (u, v) m/s on lat x lon (0..359)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import cartopy.crs as ccrs
+    from matplotlib.axes import Axes
+    from matplotlib.colors import Normalize
+    from scipy.ndimage import zoom
+    import lowwarm as lw
+    sc = SCALES[kind]
+    vmax = sc["vmax"]
+    pc, pc180 = ccrs.PlateCarree(), ccrs.PlateCarree(central_longitude=180)
+    o_ = np.argsort(lat)[::-1]                        # rows north to south
+    la, f = lat[o_], field[o_]
+    j = (la <= 40) & (la >= -40)
+    la, f = la[j], f[j]
+    u, v = vectors[0][o_][j], vectors[1][o_][j]
+    W, H = 12.0, 4.15
+    fig = plt.figure(figsize=(W, H), dpi=width_px / W, facecolor=lw.PAPER)
+    fp, fb = lw._fonts()
+    x0, x1, y0, y1 = .055, .99, .25, .86
+    ax = fig.add_axes([x0, y0, x1 - x0, y1 - y0], projection=pc180)
+    ax.set_extent([-180, 179.99, -40, 40], crs=pc180)
+    ax.set_facecolor(lw.PAPER)
+    for sp in ax.spines.values():
+        sp.set_edgecolor("#bdb7aa"); sp.set_linewidth(.8)
+    cmap = plt.get_cmap("RdBu_r")
+    fine = zoom(np.hstack([f, f[:, :1]]), 3, order=3)
+    im = ax.imshow(np.clip(fine, -vmax, vmax), extent=[-180, 180, la[-1], la[0]], origin="upper", cmap=cmap,
+                   norm=Normalize(-vmax, vmax), interpolation="bilinear", transform=pc180, zorder=1)
+    st = sc["step"]
+    lv = [x for x in np.arange(-12 * st, 12 * st + st / 2, st) if abs(x) > st / 2]
+    fw = np.hstack([f, f[:, :1]])
+    ax.contour(np.arange(-180.0, 181.0), la, fw, levels=lv, colors="white", linewidths=.45, alpha=.55,
+               transform=pc180, zorder=2)
+    # the divergent wind as white arrows every 5 degrees (out of the blue centres, into the red ones)
+    sl = slice(2, None, 5)
+    jj = np.arange(len(la))[sl]
+    ii = np.arange(0, 360, 5)
+    X, Y = np.meshgrid(ii - 180.0, la[jj])
+    uu, vv = u[np.ix_(jj, ii)], v[np.ix_(jj, ii)]
+    ref = max(float(vec_ref), 1e-6)
+    Axes.quiver(ax, X, Y, uu / ref, vv / ref, color="white", alpha=.85, scale=60, width=.0012, headwidth=3.8,
+                headlength=3.8, headaxislength=3.4, zorder=3)
+    ax.coastlines("50m", lw=.5, color="#111", zorder=5)
+    ax.plot([0, 359.9], [0, 0], color="#555", lw=.6, transform=pc, zorder=4)
+    for l_ in (30, -30):
+        ax.plot([0, 359.9], [l_, l_], color=lw.GRID, lw=.4, transform=pc, zorder=4)
+    for lo in (60, 120, 180, 240, 300):
+        ax.plot([lo, lo], [-40, 40], color=lw.GRID, lw=.4, alpha=.7, transform=pc, zorder=4)
+    for l_ in (30, 0, -30):
+        ax.text(-.006, (l_ + 40) / 80, "EQ" if l_ == 0 else f"{abs(l_)}°{'N' if l_ > 0 else 'S'}",
+                transform=ax.transAxes, ha="right", va="center", fontproperties=fb, fontsize=8.5, color=lw.MUTED)
+    for lo in range(0, 361, 60):
+        ax.text(lo / 360, -.03, lw._lonE(lo), transform=ax.transAxes, ha="center", va="top", fontproperties=fb,
+                fontsize=8.5, color=lw.MUTED)
+    t1, _ = WAVE_TITLE.get(kind, (sc["label"], ""))
+    fig.text(x0, .955, t1, fontproperties=fb, fontsize=12.5, color=lw.INK, ha="left", va="top")
+    if day is not None:
+        fig.text(x1, .95, f"GFS  •  {day}", fontproperties=fp, fontsize=9.5, color=lw.MUTED, ha="right", va="top")
+    cax = fig.add_axes([.33, .085, .34, .045])
+    cb = plt.colorbar(im, cax=cax, orientation="horizontal")
+    tk = sc["ticks"]
+    cb.set_ticks(tk); cb.set_ticklabels([lw._n(f"{t:g}") for t in tk])
+    cb.outline.set_edgecolor("#888"); cb.outline.set_linewidth(.6)
+    cax.tick_params(length=2.5, color="#888")
+    for t in cax.get_xticklabels():
+        t.set_fontproperties(fb); t.set_color(lw.MUTED); t.set_fontsize(8.5)
+    fig.text(.32, .107, "Divergence aloft: supports convection", fontproperties=fb, fontsize=8.5,
+             color=lw.COLD_INK, ha="right", va="center")
+    fig.text(.68, .107, "Convergence aloft: suppresses", fontproperties=fb, fontsize=8.5, color=lw.WARM_INK,
+             ha="left", va="center")
+    fig.text(.5, .0, "m²/s (×10⁶)", fontproperties=fb, fontsize=8.5, color=lw.MUTED, ha="center", va="bottom")
+    lw._save(fig, path)
+    plt.close(fig)
 
 
 WAVE_SHADE = 1.0          # on/off (the see-through middle of mapstyle's scale does the fading); was opacity of the red-blue shading under the contours (0 = contours only)
