@@ -210,6 +210,16 @@ def s_summary(C, rows):
         print("report8: wave focus failed:", repr(e), flush=True)
         wf = []
     B += wf
+    try:   # one line of the unified tropical verdict (wheel.unified; its full reading is in section 3)
+        import wheel as WH
+        u = WH.unified(C["st"], d0)
+        if u:
+            W = {"داعم": "داعم", "كابح": "كابح", "يميل إلى الدعم": "يميل إلى الدعم", "يميل إلى الكبح": "يميل إلى الكبح",
+                 "متعارض": "متعارض الإشارات", "محايد": "محايد"}
+            B.append({"p": f"المصدر المداري: الأسبوع الذي يبدأ بعد ثلاثة أيام {W[u['a']]}، والذي يليه {W[u['b']]} "
+                           "(التفصيل في قسم أقرب موجة)."})
+    except Exception as e:  # noqa: BLE001
+        print("report8: tropical summary line failed:", repr(e), flush=True)
     g = glimpses(C)
     if g:
         B.append({"p": "لمحات:"})
@@ -231,69 +241,77 @@ SECT_W = ("W1", "W2")
 
 
 def mjo_track(C):
-    """the FIR beat projected 40 days at its present eastward speed: when the active centre sits over the western half
-    (W1/W2, the half that supports the Kingdom) and how strong it is. A projection, said so; the five components are
-    read only inside the model range"""
-    m = ((C["st"].get("fir") or {}).get("mjo") or {})
-    tr = m.get("track") or []
-    if len(tr) < 6:
+    """the 40-day path of the doctor's wheel (Fahad 11 Dec 2026: one reference): the GFS forecast of the wheel to day 15,
+    then its last state carried east at the usual speed (8 degrees a day, as the seasonal outlook). Days in phases 7, 8, 1
+    with amplitude >= 1 support the Kingdom. The projection beyond day 15 is said so; tested only as weeks 2-4 classes
+    (ERA5 2001-2022: supportive projected weeks wet 43-45 % vs 25-28 %)"""
+    import wheel as WH
+    import season as SE
+    wh = WH.of(C["st"])
+    if not wh or not wh.get("obs"):
         return None
-    spd = ((tr[-1]["lon"] - tr[-6]["lon"]) % 360) / 5
-    if not 2 <= spd <= 15:
-        return (f"مسار التذبذب للأيام الأربعين القادمة: قلبه فوق {R7.SECT[m['sector']]} وحركته غير منتظمة الليلة "
-                f"({R2.n1(spd)} درجة يوميًا)، فلا يُسقط مساره.")
-    d0, edge = C["day0"], _d(m["edge"])
+    d0 = C["day0"]
+    rows = {r["d"]: r for r in (wh.get("obs") or []) + (wh.get("fc") or [])}
+    last = (wh.get("fc") or wh["obs"])[-1]
     seg, cur = [], None
     for k in range(0, 41):
-        lon = (m["lon"] + spd * ((d0 - edge).days + k)) % 360
-        w = ("E1", "E2", "W1", "W2")[int(lon // 90) % 4]        # firbeat.SECTORS
-        sup = w in SECT_W
+        d = d0 + timedelta(days=k)
+        r = rows.get(d.isoformat())
+        if r is not None:
+            sup = WH.cls(r) == "sup"
+        else:
+            if last["amp"] < 1:
+                sup = False
+            else:
+                sup = SE._proj(last, d) in WH.SUP
         if cur is None or cur[0] != sup:
             cur = [sup, k, k]
             seg.append(cur)
         cur[2] = k
-    strong = m["amp"] >= m["median"]
-    dam = tr[-1]["a"] - tr[-6]["a"]
+    fc_end = (_d(last["d"]) - d0).days
     parts = []
     for sup, a, b in seg:
-        da, db = d0 + timedelta(days=a), d0 + timedelta(days=b)
-        parts.append(f"{'داعم' if sup else 'غير داعم'} من {ar_date(da, weekday=False)} إلى {ar_date(db, weekday=False)}")
+        parts.append(f"{'داعم' if sup else 'غير داعم'} من {ar_date(d0 + timedelta(days=a), weekday=False)} إلى "
+                     f"{ar_date(d0 + timedelta(days=b), weekday=False)}")
+    t = ("مسار العجلة للأيام الأربعين القادمة (توقع النموذج الأمريكي حتى "
+         f"{ar_date(_d(last['d']), weekday=False)} ثم إسقاط بالسرعة المعتادة): " + "، ثم ".join(parts) + ". ")
     nxt = next(((a, b) for sup, a, b in seg if sup and a > 0), None)
-    t = (f"مسار التذبذب للأيام الأربعين القادمة (نبض التذبذب بمنهج فير، مُسقط بسرعته الحالية {ar(int(round(spd)))} "
-         f"درجات يوميًا): " + "، ثم ".join(parts) + ". ")
-    t += (f"والسعة {R2.n1(m['amp'])} {'فوق' if strong else 'دون'} وسيطها و{'تقوى' if dam > 0 else 'تضعف'}، ")
     if seg[0][0]:
-        t += ("فالإشارة المدارية الحالية داعمة" + (" وقوية" if strong else " لكنها ضعيفة لا تكفي وحدها لموجة خصب")
-              + "؛ وأي موجة فيها تحتاج المكونات الخمسة داخل مدى النماذج.")
+        t += "فالإشارة المدارية الحالية داعمة، وأي موجة فيها تحتاج المكونات الخمسة داخل مدى النماذج."
     elif nxt:
-        t += (f"وأقرب عودة للنصف الداعم نحو {ar_date(d0 + timedelta(days=nxt[0]), weekday=False)}، وهي النافذة "
-              "المرشحة لموجة الخصب القادمة، وتُقرأ مكوناتها الخمسة حين تدخل مدى النماذج.")
+        far = nxt[0] > fc_end
+        t += (f"وأقرب عودة للأطوار الداعمة نحو {ar_date(d0 + timedelta(days=nxt[0]), weekday=False)}"
+              + (" من الإسقاط بعد مدى التوقع، فهي نافذة مرشحة لا موعد" if far else "")
+              + "، وتُقرأ مكوناتها الخمسة حين تدخل مدى النماذج.")
     else:
-        t += "ولا يعود القلب إلى النصف الداعم خلال الأيام الأربعين."
+        t += "ولا تعود العجلة إلى الأطوار الداعمة خلال الأيام الأربعين."
     return t
 
 
 def s_wave(C, base):
     B = list(base.get("blocks") or [])
     lead = []
-    try:
-        t = mjo_track(C)
-        if t:
-            lead.append({"p": t})
-    except Exception as e:  # noqa: BLE001
-        print("report8: mjo track failed:", repr(e), flush=True)
     # the warm pool week by week (lowwarm.pool_read; Fahad, 11 Dec 2026, after Dr. Khalid's IPWP reading): a warning
     # line for the next 3-10 days, tested; it never moves the wave date
-    try:
-        pool = ((C["st"].get("lowwarm") or {}).get("pool") or {})
-        pr = pool.get("read")
-        if pr:
-            lead.append({"p": "الحوض الدافئ: " + pr})
-        wr = (pool.get("wheel") or {}).get("read")       # the eight-phase wheel from the same index (wheel.py)
-        if wr:
-            lead.append({"p": wr})
+    try:   # ONE tropical verdict (wheel.unified; Fahad 11 Dec 2026 «وحد القراءة»): the tested signals of the doctor's
+        # chain on their lead windows, then the wheel's 40-day path. The separate wheel / departure / warm-pool lines are
+        # inside it (they stay on the page cards), so the section does not repeat them
+        import wheel as WH
+        u = WH.unified(C["st"], C["day0"])
+        if u:
+            lead.append({"p": u["p"]})
+        else:
+            pr = ((C["st"].get("lowwarm") or {}).get("pool") or {}).get("read")
+            if pr:
+                lead.append({"p": "الحوض الدافئ: " + pr})
+        try:
+            t = mjo_track(C)      # its 40-day path
+            if t:
+                lead.append({"p": t})
+        except Exception as e:  # noqa: BLE001
+            print("report8: mjo track failed:", repr(e), flush=True)
     except Exception as e:  # noqa: BLE001
-        print("report8: warm pool line failed:", repr(e), flush=True)
+        print("report8: tropical verdict failed:", repr(e), flush=True)
     # «غدًا تبدأ ...» is said once, in the summary (_starts)
     return sec(HEAD[2], "wave", lead + B)
 
