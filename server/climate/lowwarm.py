@@ -406,13 +406,13 @@ def draw_global(field, kind, path, u=None, v=None, day=None):
         sp.set_edgecolor("#bdb7aa"); sp.set_linewidth(.8)
     vmax = GLOBAL_VMAX[kind]
     f = gaussian_filter(np.nan_to_num(field), GLOBAL_SIGMA * .7, mode=("nearest", "wrap"))
-    f = np.concatenate([f[:, 180:], f[:, :180]], axis=1)          # columns from 180 E, so x = lon - 180
+    # map x = lon - 180 in the date-line-centred projection, so column 0 (0 E) sits at x = -180: no column shift
     fine = zoom(f, 3, order=3)
     im = ax.imshow(np.clip(fine, -vmax, vmax), extent=[-180.5, 179.5, la[-1] - .5, la[0] + .5], origin="upper",
                    cmap=_cmap(), norm=Normalize(-vmax, vmax), interpolation="bilinear", transform=pc180, zorder=1)
     if u is not None and u.shape[0] == ny:
-        uu = np.concatenate([u[:, 180:], u[:, :180]], axis=1)[::-1]
-        vv = np.concatenate([v[:, 180:], v[:, :180]], axis=1)[::-1]
+        uu = u[::-1]
+        vv = v[::-1]
         spd = np.hypot(uu, vv)
         lw = np.clip(.3 + 1.6 * spd / max(float(np.nanpercentile(spd, 98)), 1e-6), .3, 1.9)
         Axes.streamplot(ax, np.arange(-180.0, 180.0), la[::-1], uu, vv, density=(5.5, 2.6), color=(1, 1, 1, .85),
