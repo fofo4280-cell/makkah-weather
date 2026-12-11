@@ -386,7 +386,11 @@ def strength(st, d):
     # verdict, weights unchanged): our index on the day replaces the JMA phase, and the MJO component over the Kingdom
     # counts in full only on supportive days (phases 7, 8, 1), half on weak days, not at all in phases 2-6
     tvd = None
-    if st.get("tv"):
+    import wheel as WH
+    whd = WH.day_row(WH.of(st), d)       # the doctor's wheel first (Fahad 11 Dec 2026: one reading), then our old index
+    if whd:
+        tvd = m = whd
+    elif st.get("tv"):
         import tropverdict
         tvd = tropverdict.day_cls(st["tv"], d)
         if tvd:
@@ -398,7 +402,9 @@ def strength(st, d):
     c["trough"] = min(max(-v["tr"][0] / 60, 0), 1) if v["tr"] else 0.0
     ref = (st.get("mjof") or {}).get("z_ref") or 10
     c["mjof"] = min(max(-v["mf"][0] / (2 * ref), 0), 1) if v["mf"] else 0.0
-    if tvd:
+    if whd:
+        c["mjof"] *= {"sup": 1.0, "sup6": 0.5, "weak": 0.5}.get(WH.cls(whd), 0.0)
+    elif tvd:
         import tropverdict
         c["mjof"] *= {"sup": 1.0, "weak": 0.5}.get(tropverdict.cls_of(tvd), 0.0)
     r = _tw(st, d, "ros")
