@@ -1280,7 +1280,8 @@ def _draw_waves_relief(path, zp, fx, fy, lat, lon, extent, marks, width_px=2000)
 # shown by three arrows around the strong centres only. Region: the Kingdom and the troughs that reach it.
 WAVE_REGION = (10, 82, 8, 52)
 import mapstyle as _ms  # noqa: E402
-SCALES["wave"] = {"vmin": -100, "vmax": 100, "cols": _ms.stops(), "label": "Mid-level wave height (500 hPa, wavenumbers 4–8)",
+SCALES["wave"] = {"vmin": -100, "vmax": 100, "cols": [(round(k / 10, 2), __import__("matplotlib").colors.to_hex(__import__("matplotlib").colormaps["RdBu_r"](k / 10))) for k in range(11)],
+                  "label": "Mid-level wave height (500 hPa, wavenumbers 4–8)",
                   "unit": "gpm", "ticks": [-100, -50, 0, 50, 100]}
 
 
@@ -1295,7 +1296,7 @@ def _wave_labels(marks, extent):
     return keep
 
 
-def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
+def _draw_waves_dark(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
     """see above; extent is ignored (WAVE_REGION), fx, fy kept in the signature"""
     import mapstyle
     import cartopy.crs as ccrs
@@ -1345,6 +1346,84 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
         ax.text(x, y, en(name), transform=pc, ha="center", va="center", fontsize=9, fontproperties=fp,
                 color="#aeb7c1", alpha=0.6, zorder=4)
     mapstyle.save(fig, path)
+
+def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
+    """the mid-level wave map on Dr. Khalid's light paper with the Kelvin/Rossby colours (Fahad, 11 Dec 2026: «غير
+    ألوان موجات روسبي بنفس ألوان كلفن وروسبي، الأحمر والأزرق»): blue troughs, red ridges (RdBu), thin coloured
+    contours, black coasts, the flow arrows around the strong centres, L/H boxes. extent ignored (WAVE_REGION)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import cartopy.crs as ccrs
+    import cartopy.feature as cfeature
+    from matplotlib.colors import Normalize
+    from scipy.ndimage import zoom
+    import lowwarm as lw
+    ext = WAVE_REGION
+    w, e, s, n = ext
+    pc = ccrs.PlateCarree()
+    dpi = 200
+    fw = width_px / dpi
+    fig = plt.figure(figsize=(fw, fw * (n - s) / (e - w)), dpi=dpi, facecolor=lw.PAPER)
+    ax = fig.add_axes([0, 0, 1, 1], projection=pc)
+    ax.set_extent([w, e, s, n], crs=pc)
+    ax.set_facecolor(lw.PAPER)
+    j = (lat >= s - 3) & (lat <= n + 3)
+    i = (lon >= w - 3) & (lon <= e + 3)
+    la, lo = lat[j], lon[i]
+    z = zp[np.ix_(j, i)]
+    o = np.argsort(la)
+    la, z = la[o], z[o]
+    fz = zoom(z, 4, order=3)
+    flo = np.linspace(lo[0], lo[-1], fz.shape[1])
+    fla = np.linspace(la[0], la[-1], fz.shape[0])
+    vmax = SCALES["wave"]["vmax"]
+    ax.imshow(np.clip(fz, -vmax, vmax), extent=[flo[0], flo[-1], fla[0], fla[-1]], origin="lower",
+              cmap=plt.get_cmap("RdBu_r"), norm=Normalize(-vmax, vmax), interpolation="bilinear", transform=pc, zorder=1)
+    ax.contour(flo, fla, fz, levels=[v for v in range(-150, 151, 30) if v], colors="white", linewidths=.6, alpha=.6,
+               transform=pc, zorder=2)
+    ax.contour(flo, fla, fz, levels=[0], colors="#555", linewidths=.6, alpha=.6, linestyles=[(0, (5, 3))],
+               transform=pc, zorder=2)
+    ax.add_feature(cfeature.BORDERS.with_scale("50m"), edgecolor="#555", linewidth=.35, alpha=.6, zorder=3)
+    ax.coastlines("50m", lw=.55, color="#111", zorder=4)
+    for x in range(20, 81, 10):
+        ax.plot([x, x], [s, n], color=lw.GRID, lw=.35, alpha=.7, transform=pc, zorder=3)
+    for y in range(10, 51, 10):
+        ax.plot([w, e], [y, y], color=lw.GRID, lw=.35, alpha=.7, transform=pc, zorder=3)
+    fp, fb = lw._fonts()
+    for x in range(20, 81, 10):
+        ax.text(x, s + .4, f"{x}°E", transform=pc, ha="center", va="bottom", fontproperties=fb, fontsize=7.5,
+                color=lw.MUTED, zorder=6)
+    for y in range(10, 51, 10):
+        ax.text(w + .4, y, f"{y}°N", transform=pc, ha="left", va="center", fontproperties=fb, fontsize=7.5,
+                color=lw.MUTED, zorder=6)
+    labs = _wave_labels(marks, ext)
+    strong = [m for m in marks if abs(m[3]) >= 35]
+    for kind, pts in _flow_arcs(zp, lat, lon, strong, ext, rings_of=lambda v: [(6.0, 3)]):
+        if len(pts) < 8:
+            continue
+        xs, ys = zip(*pts)
+        col = "#13305e" if kind == "L" else "#7a0f12"
+        ax.plot(xs, ys, color=col, linewidth=1.5, alpha=.85, transform=pc, zorder=7, solid_capstyle="round")
+        k = max(1, len(pts) // 6)
+        ax.annotate("", xy=pts[-1], xytext=pts[-1 - k], xycoords=pc._as_mpl_transform(ax),
+                    arrowprops=dict(arrowstyle="-|>,head_length=0.7,head_width=0.38", color=col, lw=1.5, alpha=.9,
+                                    mutation_scale=14, shrinkA=0, shrinkB=0), zorder=7)
+    for kind, y, x, val in labs:
+        col = "#2a568f" if kind == "L" else "#b2301f"
+        ax.plot([x], [y], marker="o", markersize=6, color="white", markeredgecolor=col, markeredgewidth=1.6,
+                transform=pc, zorder=9)
+        ax.text(x, y + 1.0, f"{'L' if kind == 'L' else 'H'}  {val:+.0f}".replace("-", "−"), transform=pc, ha="center",
+                va="bottom", fontproperties=fb, fontsize=13, color="white", zorder=9,
+                bbox=dict(boxstyle="round,pad=0.28,rounding_size=0.6", fc=col, ec="none", alpha=.95))
+    for name, y, x, kd in WAVE_PLACES:
+        if kd != "sea" or not (w + 2 < x < e - 2 and s + 1 < y < n - 1):
+            continue
+        ax.text(x, y, en(name), transform=pc, ha="center", va="center", fontsize=9, fontproperties=fp,
+                color="#33404d", alpha=.7, zorder=5)
+    ax.spines["geo"].set_visible(False)
+    lw._save(fig, path)
+    plt.close(fig)
 
 # ------------------------------------------------------------------ the card style (Fahad, 19 Nov 2026: «الصور مع
 # الشرح جميلة جدا عملية اجعلها هكذا»): a dark box top right with the title, the model, the day and hour in Makkah time
