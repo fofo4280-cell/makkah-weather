@@ -47,7 +47,10 @@ import mapstyle as _MS
 if _MS.LIGHT:   # Dr. Khalid's light paper (Fahad 11 Dec 2026): pale to deep greens, darker = faster
     SPEED = [(40, "#cfeccb", .8), (50, "#98d593", .85), (60, "#57b663", .9), (70, "#258a3d", .92), (80, "#0c5523", .95)]
     DV = [(0.0, "#0b3d7a", .9), (0.2, "#2f6db5", .75), (0.34, "#8fbfe6", .45), (0.375, "#ffffff", 0.0),
-          (0.625, "#ffffff", 0.0), (0.66, "#f0a58c", .45), (0.8, "#d6452b", .75), (1.0, "#8e1610", .9)]
+          (0.625, "#ffffff", 0.0), (0.66, "#ffffff", 0.0), (0.8, "#ffffff", 0.0), (1.0, "#ffffff", 0.0)]
+    # no lift / sink shading at all (Fahad 11 Dec 2026: «اللون الاحمر احذفه.. أستطيع قراءة خطوط الكنتور في طبقة
+    # 500»، ثم «حتى الأزرق احذفه»): the jet greens and the 500 hPa heights only
+SHOW_DIV = not _MS.LIGHT
 _G = {}
 
 
@@ -116,8 +119,9 @@ def draw(path, lat, lon, f, div, spd, when=None):
     dv = DV
     dcm = LinearSegmentedColormap.from_list("lift", [(p, (*to_rgba(c)[:3], a)) for p, c, a in dv], N=256)
     d = np.clip(div, -DIV_MAX, DIV_MAX)
-    ax.imshow(zoom(d, 2, order=1), extent=ext, origin="upper", cmap=dcm, vmin=-DIV_MAX, vmax=DIV_MAX,
-              interpolation="bilinear", transform=pc, zorder=2)
+    if SHOW_DIV:
+        ax.imshow(zoom(d, 2, order=1), extent=ext, origin="upper", cmap=dcm, vmin=-DIV_MAX, vmax=DIV_MAX,
+                  interpolation="bilinear", transform=pc, zorder=2)
     # jet direction: faint streamlines where the wind is 40 m/s or more
     u, v = f["u250"].copy(), f["v250"].copy()
     u[spd < 40], v[spd < 40] = np.nan, np.nan
@@ -158,9 +162,9 @@ def legends():
         b = SPEED[k + 1][0] if k + 1 < len(SPEED) else SPEED_MAX
         sp["stops"] += [{"p": (a - 40) / (SPEED_MAX - 40), "c": c}, {"p": (b - 40) / (SPEED_MAX - 40), "c": c}]
     dv = {"label": "Upper divergence 200-300 hPa", "unit": "1e-5 /s", "vmin": -DIV_MAX, "vmax": DIV_MAX,
-          "ticks": [-4, -2, 0, 2, 4], "lo": "Sinking", "hi": "Lifting",
+          "ticks": [-4, -2, 0, 2, 4], "lo": "Sinking", "hi": "" if _MS.LIGHT else "Lifting",
           "stops": [{"p": p, "c": ("#f3ecd3" if _MS.LIGHT else "#2a2a2a") if a == 0 else c} for p, c, a in DV]}
-    return {"jet": sp, "jetd": dv}
+    return {"jet": sp, "jetd": dv} if SHOW_DIV else {"jet": sp}
 
 
 def _frame(job):
