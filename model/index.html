@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261211wv1">
+<link rel="stylesheet" href="style.css?v=20261211u1">
 </head>
 <body>
 <div class="app">
@@ -85,9 +85,9 @@
           <h3>مخطط أطوار التذبذب</h3>
           <p id="mjoPhaseChip" class="osc-chip" hidden></p>
           <div id="mjoPhase"></div>
-          <div class="osc-key"><span><i style="background:#f4f4f4"></i>الرصد</span><span><i class="dash"></i>التوقع</span><span><i class="sup"></i>داعمة ٧ و٨ و١</span></div>
-          <p class="hint">آخر ٤٥ يومًا من مؤشرنا للتذبذب، يبهت الخط كلما قدُم، ثم توقع خمسة عشر يومًا من النظام الموسمي الأمريكي بالكهرماني المتقطع. الدائرة المتقطعة حد التذبذب الضعيف. الأطوار ٧ و٨ و١ داعمة للأمطار على المملكة، و٢ إلى ٦ لا تدعمها. مؤشرنا محسوب بطريقة المؤشر الأسترالي نفسها من حقول السحب والرياح، ويوافقه بارتباط ٠٫٩١ و٠٫٩٢، ولا ينتظر نشر الوكالات.</p>
-          <div class="osc-sum">
+          <div class="osc-key"><span><i style="background:#f4f4f4"></i>الرصد</span><span><i class="dash"></i>التوقع</span><span><i class="sup"></i>داعمة ٦ و٧ و٨</span></div>
+          <p class="hint">عجلة المراحل الثماني من مؤشر الدكتور خالد: المكوّنان الرئيسيان لالتقاء الرياح عند ٨٠٠ هكتوباسكال بين ١٥ جنوبًا و١٥ شمالًا حول الكرة، بعد طرح الدورة الموسمية ومتوسط الأيام المئة والعشرين السابقة. وتقابل قطاعات الدكتور الأربعة: الأطوار ١ و٢ و٣ أفريقيا والمحيط الهندي (الشرقي الأول)، و٤ و٥ و٦ القارة البحرية وغرب الهادئ (الشرقي الثاني)، و٧ خط التاريخ (الغربي الأول)، و٨ غرب الكرة (الغربي الثاني). آخر ٤٥ يومًا بالأبيض، وتوقع النموذج الأمريكي خمسة عشر يومًا بالكهرماني المتقطع، والدائرة المتقطعة حد الضعف. في اختبار ٢٥ موسمًا (١٩٩٨ إلى ٢٠٢٢) كان الأسبوع الذي يبدأ بعد ٣ أيام ممطرًا في ٤٥٪ و٥٤٪ و٥٠٪ من المرات في الأطوار ٦ و٧ و٨، وفي ١٤٪ إلى ١٥٪ فقط في الأطوار ٢ و٣ و٤، والمعتاد ٣٣٪.</p>
+          <div class="osc-sum" hidden>
             <h4>الاستفادة من كل طور حسب المنطقة والشهور</h4>
             <div class="osc-seg" id="phSumSeg"></div>
             <div id="phSumTbl"></div>
@@ -154,7 +154,7 @@
           </div>
           <p class="hint" id="lweHint"></p>
         </div>
-        <div data-sec="src" class="card" id="firCard" hidden>
+        <div data-sec="off" class="card" id="firCard" hidden>
           <h3>نبض التذبذب في أربعة قطاعات</h3>
           <p id="firWin" class="osc-chip" hidden></p>
           <div class="fir-grid"><div><h4 class="fir-t">موجة التذبذب</h4><div id="firMjo"></div></div><div><h4 class="fir-t">السحب</h4><div id="firOlr"></div></div></div>
@@ -167,7 +167,7 @@
           <div class="figwrap" dir="ltr"><a id="tvHovLink" target="_blank" rel="noopener"><img loading="lazy" id="tvHovFig" alt="مسار السحب المدارية على خط الاستواء" style="width:100%;display:block;border-radius:12px"></a></div>
           <p class="hint">كل صف يوم، وكل عمود خط طول على خط الاستواء من أفريقيا إلى الأمريكتين: ٤٥ يومًا مرصودة، وتحت الخط الأبيض ١٥ يومًا من توقع النظام الموسمي الأمريكي. الأزرق سحب ركامية أكثر من المعتاد، والبني أقل. الخطوط شذوذ الرياح عند ٨٥٠: المتصلة غربية، والمتقطعة شرقية. الخط الكهرماني مركز غلاف التذبذب من مؤشرنا، ويُرسم فقط حين تبلغ سعته ١ فأكثر. الشريط الأزرق أعلى اللوحة حيث يدعم الغلاف أمطار المملكة (الأطوار ٧ و٨ و١). علامة العودة التي نراقبها: أن يعبر الغلاف خط ١٢٠ شرقًا ثم ١٨٠. المس اللوحة لتكبيرها.</p>
         </div>
-        <div data-sec="src" class="card" id="tvStripCard" hidden>
+        <div data-sec="off" class="card" id="tvStripCard" hidden>
           <h3>شريط المسار</h3>
           <div id="tvStrip" dir="ltr"></div>
           <p id="tvStripLine" style="margin:.6em 0 0;font-weight:600"></p>
@@ -458,7 +458,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261211k1"></script>
+<script src="app.js?v=20261211u1"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>
