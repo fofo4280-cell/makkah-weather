@@ -86,7 +86,7 @@ def index(f, day, C):
     return smooth(np.nan_to_num(i)).astype(np.float32)
 
 
-def run(gfs_fields, cycle, days, fig_dir, log=print):
+def run(gfs_fields, cycle, days, fig_dir, log=print, state=None):
     C = {k: v.astype(np.float32) for k, v in np.load(os.path.join(HERE, "lw_clim.npz")).items()}
     try:          # the same climatology pole to pole (GFS 2021-2025), for the whole-globe maps only
         CG = {k: v.astype(np.float32) for k, v in np.load(os.path.join(HERE, "lw_clim_g.npz")).items()}
@@ -141,7 +141,7 @@ def run(gfs_fields, cycle, days, fig_dir, log=print):
     log("lowwarm maps:", len(out_days), "makkah low ground", box[:3], "taif", hbox[:3])
     pool = None
     try:
-        pool = pool_week(IF, UV, [_d(x) for x in out_days], fig_dir, log, UP=UPAST, G=G)
+        pool = pool_week(IF, UV, [_d(x) for x in out_days], fig_dir, log, UP=UPAST, G=G, state=state, today=t0.date())
     except Exception as e:  # noqa: BLE001
         log("lowwarm pool week failed:", repr(e))
     return {"days": out_days, "low": box, "high": hbox, "regions": regs, "energy": True,   # energy: lwe maps exist
@@ -318,7 +318,7 @@ def chi_class(we):
     return None if we is None else "sup" if we >= CHI_SUP else "supr" if we <= CHI_SUPR else "mid"
 
 
-def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None):
+def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, today=None):
     UP = UP or {}
     G = G or {}
     B = {d: box_mean(i) for d, i in IF.items()}
@@ -387,6 +387,11 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None):
         cf = pool_conf(k, r["ch"]) if k else None
         r["conf"] = list(cf) if cf else None
     out["read"] = pool_read(rows)
+    try:              # the eight-phase wheel from the same index (wheel.py; Fahad 11 Dec 2026)
+        import wheel
+        out["wheel"] = wheel.run(CH, today or days[0], state, log) if CH else None
+    except Exception as e:  # noqa: BLE001
+        log("wheel failed:", repr(e))
     log("lowwarm pool week:", [(r["d"][5:], r["ch"], r["cls"], r.get("we"), r.get("wcls")) for r in rows[:12]])
     return out
 
