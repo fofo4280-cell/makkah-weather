@@ -30,6 +30,33 @@ DIV_NARROW = [(0.00, "#9fd0ff", 1.0), (0.14, "#4f9bf0", .96), (0.32, "#2f63b0", 
 DIV_RAIN = [(0.00, "#f0b468", 1.0), (0.14, "#d2873a", .96), (0.30, "#94561f", .86), (0.44, "#4d3220", .45),
             (0.50, "#1c1f23", 0.0), (0.56, "#1f4a33", .45), (0.70, "#2f8f57", .86), (0.86, "#4fc77f", .96),
             (1.00, "#a8f0b9", 1.0)]
+# Dr. Khalid's light paper (Fahad, 11 Dec 2026: «ارسم خرائطنا بنفس ألوان الدكتور»): cream land, pale blue sea, black
+# coasts, dark ink; the same meaning of the colours (blue cold / below, orange warm / above), clear middle.
+# LIGHT = False brings the 3 Dec dark style back.
+LIGHT = True
+DARK = dict(BG=BG, SEA=SEA, LAND=LAND, COAST=COAST, BORDER=BORDER, INK=INK, MUTED=MUTED)
+if LIGHT:
+    BG, SEA, LAND = "#faf8f3", "#dde9f2", "#f3ecd3"
+    COAST, BORDER, KSA = "#111111", "#6d6d6d", "#333333"
+    INK, MUTED = "#1d1d1d", "#5f6670"
+DIV_L = [(0.00, "#0b1f45", 1.0), (0.14, "#1f4f8f", .95), (0.30, "#4f86c3", .85), (0.44, "#a9c6e3", .55),
+         (0.50, "#ffffff", 0.0), (0.56, "#f3c9a2", .55), (0.70, "#e0813f", .85), (0.86, "#c0461b", .95),
+         (1.00, "#6e1a0b", 1.0)]
+DIV_NARROW_L = [(0.00, "#0b1f45", 1.0), (0.14, "#1f4f8f", .95), (0.32, "#4f86c3", .88), (0.46, "#a9c6e3", .6),
+                (0.50, "#ffffff", 0.0), (0.54, "#f3c9a2", .6), (0.68, "#e0813f", .88), (0.86, "#c0461b", .95),
+                (1.00, "#6e1a0b", 1.0)]
+DIV_RAIN_L = [(0.00, "#6b3a12", 1.0), (0.14, "#a5652a", .95), (0.30, "#d29a5c", .85), (0.44, "#ecd2ad", .55),
+              (0.50, "#ffffff", 0.0), (0.56, "#b9e0c2", .55), (0.70, "#4fae6e", .85), (0.86, "#1f7a43", .95),
+              (1.00, "#0b4422", 1.0)]
+
+
+def _l(div):
+    """the light twin of a dark scale"""
+    if not LIGHT:
+        return div
+    return {id(DIV): DIV_L, id(DIV_NARROW): DIV_NARROW_L, id(DIV_RAIN): DIV_RAIN_L}.get(id(div), div)
+
+
 CITIES = [("مكة", 21.42, 39.83, "e"), ("الرياض", 24.71, 46.68, "e"), ("المدينة", 24.47, 39.61, "w"),
           ("جدة", 21.54, 39.17, "w"), ("الدمام", 26.43, 50.10, "e"), ("أبها", 18.22, 42.50, "e"),
           ("تبوك", 28.38, 36.57, "w"), ("حائل", 27.52, 41.69, "e")]
@@ -37,12 +64,12 @@ CITIES = [("مكة", 21.42, 39.83, "e"), ("الرياض", 24.71, 46.68, "e"), ("
 
 def stops(div=DIV):
     """the scale for the page's colour key (solid colours: the key sits on the dark card)"""
-    return [(p, c) for p, c, _ in div]
+    return [(p, c) for p, c, _ in _l(div)]
 
 
 def cmap(div=DIV):
     from matplotlib.colors import LinearSegmentedColormap, to_rgb
-    return LinearSegmentedColormap.from_list("darkdiv", [(p, (*to_rgb(c), a)) for p, c, a in div], N=512)
+    return LinearSegmentedColormap.from_list("darkdiv", [(p, (*to_rgb(c), a)) for p, c, a in _l(div)], N=512)
 
 
 def fonts():
@@ -79,7 +106,8 @@ def frame(extent, width_px=1400, dpi=200, relief=False, base=True):
             rw, re_, rs, rn = figures.RELIEF["box"]
             rel = np.asarray(Image.open(figures.RELIEF["path"]).convert("L")).astype(float)
             from matplotlib.colors import LinearSegmentedColormap
-            cm = LinearSegmentedColormap.from_list("rel", ["#101317", "#15191e", "#2b2e33", "#3b3e43"])
+            cm = LinearSegmentedColormap.from_list("rel", ["#101317", "#15191e", "#2b2e33", "#3b3e43"] if not LIGHT
+                                                   else ["#cfc6ad", "#e2dbc4", "#efe8d3", "#f6f1e2"])
             ax.imshow(rel, extent=[rw, re_, rs, rn], origin="upper", cmap=cm, vmin=40, vmax=230, transform=pc,
                       interpolation="lanczos", zorder=0.5)
         except Exception as ex:  # noqa: BLE001
@@ -130,22 +158,22 @@ def overlay(ax, cities=False, grid=True, avoid=()):   # no city names (Fahad, 3 
     pc = ccrs.PlateCarree()
     w, e, s, n = ax.get_extent(pc)
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=0.6, edgecolor=BORDER, alpha=0.85, zorder=5)
-    ax.coastlines(resolution="50m", linewidth=0.8, color=COAST, alpha=0.8, zorder=5)
+    ax.coastlines(resolution="50m", linewidth=0.6 if LIGHT else 0.8, color=COAST, alpha=0.9 if LIGHT else 0.8, zorder=5)
     # no Kingdom outline (Fahad, 3 Dec 2026: «أي خريطة ... حدود للمملكة بيضاء ... احذفها»): its borders are drawn like the others
     fp, fb = fonts()
     if grid:
         for x in range(int(np.ceil(w / 10) * 10), int(e) + 1, 10):
-            ax.plot([x, x], [s, n], color="#ffffff", alpha=0.06, linewidth=0.5, transform=pc, zorder=4)
+            ax.plot([x, x], [s, n], color="#000000" if LIGHT else "#ffffff", alpha=0.1 if LIGHT else 0.06, linewidth=0.5, transform=pc, zorder=4)
             ax.text(x + 0.3, s + 0.35, f"{x}°E", transform=pc, fontproperties=fp, fontsize=8, color=MUTED,
                     alpha=0.8, ha="left", va="bottom", zorder=7)
         for y in range(int(np.ceil(s / 10) * 10), int(n) + 1, 10):
-            ax.plot([w, e], [y, y], color="#ffffff", alpha=0.12 if y == 0 else 0.06, linewidth=0.5, transform=pc,
+            ax.plot([w, e], [y, y], color="#000000" if LIGHT else "#ffffff", alpha=(0.2 if y == 0 else 0.1) if LIGHT else (0.12 if y == 0 else 0.06), linewidth=0.5, transform=pc,
                     zorder=4)
             ax.text(w + 0.3, y + 0.3, "Eq" if y == 0 else f"{abs(y)}°{'N' if y > 0 else 'S'}", transform=pc,
                     fontproperties=fp, fontsize=8, color=MUTED, alpha=0.8, ha="left", va="bottom", zorder=7)
     if cities:
         import figures
-        halo = [pe.withStroke(linewidth=2.6, foreground=(0, 0, 0, 0.75))]
+        halo = [pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, 0.8) if LIGHT else (0, 0, 0, 0.75))]
         for name, y, x, side in CITIES:
             if not (w < x < e and s < y < n):
                 continue
