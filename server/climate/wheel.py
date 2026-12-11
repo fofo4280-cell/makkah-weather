@@ -275,6 +275,15 @@ def unified(st, day0=None):
     elif nxt and hv.get("now") != "warm":
         t += (f" وأبكر إشارة دعم قادمة: يتوقع النموذج الأمريكي أن يدفأ تباين الغرب قرابة {_ard(nxt)}، فإن تحقق كان "
               "الأسبوع الذي يليه بسبعة إلى عشرة أيام مرشحًا (توقع التباين لم تُقَس دقته).")
+    core = (st or {}).get("core") or {}
+    if core.get("read"):     # the core tool (coretool.live): where the core goes next, read beside the wheel's path
+        t += " " + core["read"]
+        w = core.get("ew_word")
+        if w == "east":
+            t += (" ويتفق هذا مع مسار العجلة نحو الأطوار الداعمة." if v.get("ret") or v.get("now") == "sup"
+                  else " لكن العجلة لا تبلغ الأطوار الداعمة خلال مدى توقعها، فالتقدم بطيء.")
+        elif w == "held" and v.get("ret"):
+            t += " وهذا يخالف مسار العجلة، فموعد عودة الدعم أقل ثقة مما تقوله العجلة وحدها."
     t += " والإشارة المدارية تجهّز الرطوبة ولا تصنع المطر وحدها دون أخدود أو تصادم."
     return {"p": t, "a": wa, "b": wb}
 
