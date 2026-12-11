@@ -1347,6 +1347,12 @@ def _draw_waves_dark(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
                 color="#aeb7c1", alpha=0.6, zorder=4)
     mapstyle.save(fig, path)
 
+# Fahad 11 Dec 2026 night («حتى الاخدود على طبقة 500 لا زالت الاحمر والازرق»): the paper alone, the troughs dashed and
+# the ridges solid in ink, no red/blue shading (as the jet map); False brings the RdBu shading back
+WAVE_PAPER = True
+WAVE_INK = "#2b2b2b"
+
+
 def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400, ext=None, vmax=None, title=None):
     """the mid-level wave map on Dr. Khalid's light paper with the Kelvin/Rossby colours (Fahad, 11 Dec 2026: «غير
     ألوان موجات روسبي بنفس ألوان كلفن وروسبي، الأحمر والأزرق»): blue troughs, red ridges (RdBu), thin coloured
@@ -1378,12 +1384,23 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400, ext=Non
     flo = np.linspace(lo[0], lo[-1], fz.shape[1])
     fla = np.linspace(la[0], la[-1], fz.shape[0])
     vmax = vmax or SCALES["wave"]["vmax"]
-    ax.imshow(np.clip(fz, -vmax, vmax), extent=[flo[0], flo[-1], fla[0], fla[-1]], origin="lower",
-              cmap=plt.get_cmap("RdBu_r"), norm=Normalize(-vmax, vmax), interpolation="bilinear", transform=pc, zorder=1)
-    ax.contour(flo, fla, fz, levels=[v for v in range(-150, 151, 30) if v], colors="white", linewidths=.6, alpha=.6,
-               transform=pc, zorder=2)
-    ax.contour(flo, fla, fz, levels=[0], colors="#555", linewidths=.6, alpha=.6, linestyles=[(0, (5, 3))],
-               transform=pc, zorder=2)
+    if WAVE_PAPER:   # the plain paper: cream land, pale sea, the waves as ink lines only
+        ax.set_facecolor("#dde9f2")
+        ax.add_feature(cfeature.LAND.with_scale("50m"), facecolor="#f3ecd3", edgecolor="none", zorder=0)
+        lvn = [v for v in range(-150, 0, 30)]
+        lvp = [v for v in range(30, 151, 30)]
+        ax.contour(flo, fla, fz, levels=lvn, colors=WAVE_INK, linewidths=[1.5 if v <= -60 else .9 for v in lvn],
+                   linestyles=[(0, (5, 3))], alpha=.85, transform=pc, zorder=2)
+        ax.contour(flo, fla, fz, levels=lvp, colors=WAVE_INK, linewidths=[1.5 if v >= 60 else .9 for v in lvp],
+                   alpha=.7, transform=pc, zorder=2)
+    else:
+        ax.imshow(np.clip(fz, -vmax, vmax), extent=[flo[0], flo[-1], fla[0], fla[-1]], origin="lower",
+                  cmap=plt.get_cmap("RdBu_r"), norm=Normalize(-vmax, vmax), interpolation="bilinear", transform=pc,
+                  zorder=1)
+        ax.contour(flo, fla, fz, levels=[v for v in range(-150, 151, 30) if v], colors="white", linewidths=.6,
+                   alpha=.6, transform=pc, zorder=2)
+        ax.contour(flo, fla, fz, levels=[0], colors="#555", linewidths=.6, alpha=.6, linestyles=[(0, (5, 3))],
+                   transform=pc, zorder=2)
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), edgecolor="#555", linewidth=.35, alpha=.6, zorder=3)
     ax.coastlines("50m", lw=.55, color="#111", zorder=4)
     gx = 10 if e - w <= 90 else 30
@@ -1409,14 +1426,14 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400, ext=Non
         if len(pts) < 8:
             continue
         xs, ys = zip(*pts)
-        col = "#13305e" if kind == "L" else "#7a0f12"
+        col = WAVE_INK if WAVE_PAPER else ("#13305e" if kind == "L" else "#7a0f12")
         ax.plot(xs, ys, color=col, linewidth=1.5, alpha=.85, transform=pc, zorder=7, solid_capstyle="round")
         k = max(1, len(pts) // 6)
         ax.annotate("", xy=pts[-1], xytext=pts[-1 - k], xycoords=pc._as_mpl_transform(ax),
                     arrowprops=dict(arrowstyle="-|>,head_length=0.7,head_width=0.38", color=col, lw=1.5, alpha=.9,
                                     mutation_scale=14, shrinkA=0, shrinkB=0), zorder=7)
     for kind, y, x, val in labs:
-        col = "#2a568f" if kind == "L" else "#b2301f"
+        col = WAVE_INK if WAVE_PAPER else ("#2a568f" if kind == "L" else "#b2301f")
         ax.plot([x], [y], marker="o", markersize=6, color="white", markeredgecolor=col, markeredgewidth=1.6,
                 transform=pc, zorder=9)
         ax.text(x, y + 1.0, f"{'L' if kind == 'L' else 'H'}  {val:+.0f}".replace("-", "−"), transform=pc, ha="center",
@@ -1436,6 +1453,12 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400, ext=Non
 # and an explanation line; cities with their names; a dark legend box bottom left with a caption over the colour bar.
 CARD_BG = (0.06, 0.08, 0.11, 0.86)
 CARD_INK, CARD_MUTED = "#eef2f6", "#b9c3cd"
+# the light paper for the card maps too (Fahad, 11 Dec 2026 night: «التبويبات وخرائطه بشكلها الجديد»): a paper
+# legend box with dark ink, dark names with a paper halo; False brings the dark card back
+CARD_LIGHT = True
+if CARD_LIGHT:
+    CARD_BG = (0.98, 0.973, 0.953, 0.92)
+    CARD_INK, CARD_MUTED = "#1d1d1d", "#5f6670"
 CARD_CITIES = ["عرعر", "سكاكا", "تبوك", "حائل", "بريدة", "الرياض", "الدمام", "الأحساء", "المدينة", "ينبع", "جدة", "مكة",
                "الطائف", "الباحة", "أبها", "نجران", "جازان", "وادي الدواسر"]
 AR_DIG = str.maketrans("0123456789.-", "٠١٢٣٤٥٦٧٨٩٫−")
@@ -1545,15 +1568,19 @@ def card_cities(ax, transform=None, names=None, fontsize=None, skip=()):
     fs = fontsize or ax.figure.get_figwidth() * 1.2
     kw = {"transform": transform} if transform is not None else {}
     halo = [pe.withStroke(linewidth=1.5, foreground=(0.05, 0.07, 0.09, 0.7))]   # softer (Fahad, 23 Nov 2026)
+    dot, dot_e, ink = "#dfe5ea", "#0c1118", "#cfd7de"
+    if CARD_LIGHT:
+        halo = [pe.withStroke(linewidth=1.8, foreground=(0.98, 0.973, 0.953, 0.8))]
+        dot, dot_e, ink = "#ffffff", "#1d1d1d", "#1d1d1d"
     gap = 0.22
     for name, la, lo, where, _ in city_points(names):
         if name in skip:
             continue
-        ax.plot(lo, la, marker="o", markersize=fs * 0.30, color="#dfe5ea", markeredgecolor="#0c1118",
+        ax.plot(lo, la, marker="o", markersize=fs * 0.30, color=dot, markeredgecolor=dot_e,
                 markeredgewidth=0.5, zorder=8, **kw)
         dx, dy, ha, va = {"n": (0, gap, "center", "bottom"), "s": (0, -gap, "center", "top"),
                           "e": (gap, 0, "left", "center"), "w": (-gap, 0, "right", "center")}[where]
-        ax.text(lo + dx, la + dy, en(name), ha=ha, va=va, fontsize=fs * 0.92, color="#cfd7de", family=fam,
+        ax.text(lo + dx, la + dy, en(name), ha=ha, va=va, fontsize=fs * 0.92, color=ink, family=fam,
                 fontweight="normal", path_effects=halo, zorder=8, **kw)
 
 
@@ -1593,13 +1620,14 @@ def card_frame(fig, title, when, lines=(), legend=None):
     if bbs:
         fig.patches.append(FancyBboxPatch((left / W, bottom / H), (W - m - left) / W, (H - m - bottom) / H,
                                           boxstyle="round,pad=0,rounding_size=0.008", transform=fig.transFigure,
-                                          fc=CARD_BG, ec=(1, 1, 1, 0.06), lw=0.6, zorder=19))
+                                          fc=CARD_BG, ec=(0, 0, 0, 0.12) if CARD_LIGHT else (1, 1, 1, 0.06), lw=0.6, zorder=19))
     # ---- legend box
     if legend:
         lw_, lh = 0.40, 0.065 * W / H
         lx, ly = m / W, m / H
         fig.patches.append(FancyBboxPatch((lx, ly), lw_, lh, boxstyle="round,pad=0,rounding_size=0.008",
-                                          transform=fig.transFigure, fc=CARD_BG, ec=(1, 1, 1, 0.06), lw=0.6, zorder=19))
+                                          transform=fig.transFigure, fc=CARD_BG,
+                                          ec=(0, 0, 0, 0.12) if CARD_LIGHT else (1, 1, 1, 0.06), lw=0.6, zorder=19))
         cap = fig.text(lx + lw_ / 2, ly + lh * 0.80, en(legend["caption"]), ha="center", va="center",
                        fontsize=base * 0.78, color=CARD_MUTED, family=fam, zorder=21)
         cw = cap.get_window_extent(r).width
