@@ -159,6 +159,52 @@ def gate_values(mag, qu, qv, masks):
             for k, m in masks.items()}
 
 
+# ---------------------------------------------------------------- the standardized anomaly (Fahad, 11 Dec 2026)
+# Dr. Khalid reads rivers as standardized anomalies («يركز على الانحرافات المعيارية»). river_clim.npz: the IVT of
+# the same integration (1000-600 hPa, cut at the ground) from ERA5 (WeatherBench2 1 deg, 12 UTC, 2000-2022), its mean
+# and standard deviation for every day of the year (+-15 days, 23 years) fitted with 3 harmonics per point.
+# Test 3266 days Nov-Mar 2000-22 against Hijaz rain (share of the region wet, same or next day; base 13 %): Jeddah-Makkah
+# gate p90 >= 200 -> 29 % vs 7 %; gate anomaly >= 1 -> 36 % vs 8 %; >= 200 but normal for the season -> 18 %.
+ZCLIM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "river_clim.npz")
+ZMIN = 100.0           # kg/m/s: below this for the day and for its normal, no anomaly is drawn or counted
+ZFLOOR = 25.0          # kg/m/s: the smallest standard deviation used (dry interiors would turn noise into sigmas)
+ZCATS = [-2.0, -1.5, -1.0, -0.5, 0.5, 1.0, 1.5, 2.0, 3.0]
+ZCOLS = ["#8c4a2f", "#b0663f", "#c98a5e", "#7a6a5a", None, "#3f7fb8", "#4fa3e0", "#86d0f5", "#e6f7ff", "#ffffff"]
+_zc = {}
+
+
+def clim_at(day, lat, lon):
+    """mean and standard deviation of the river for the date, on the map grid (None when the file is missing)"""
+    if "c" not in _zc:
+        _zc["c"] = np.load(ZCLIM) if os.path.exists(ZCLIM) else None
+    c = _zc["c"]
+    if c is None:
+        return None
+    from scipy.ndimage import map_coordinates
+    w = 2 * np.pi * (day.timetuple().tm_yday - 1) / 365.25
+    basis = np.array([1, np.cos(w), np.sin(w), np.cos(2 * w), np.sin(2 * w), np.cos(3 * w), np.sin(3 * w)])
+    mean = np.tensordot(basis, c["mean"], 1)
+    sd = np.tensordot(basis, c["sd"], 1)
+    clat, clon = c["lat"], c["lon"]          # ascending, 1 deg
+    LA, LO = np.meshgrid(lat, lon, indexing="ij")
+    yi = (LA - clat[0]) / (clat[1] - clat[0])
+    xi = (LO - clon[0]) / (clon[1] - clon[0])
+    m = map_coordinates(mean, [yi, xi], order=1, mode="nearest")
+    s = map_coordinates(sd, [yi, xi], order=1, mode="nearest")
+    return m.astype(np.float32), np.maximum(s, ZFLOOR).astype(np.float32)
+
+
+def anomaly(mag, day, lat, lon):
+    """sigmas; NaN (left plain) where both the river and its normal are weak (< ZMIN): a desert going from 20 to 45
+    kg/m/s is many sigmas but carries no river, and painted it hid the real plumes (first preview, 11 Dec 2026)"""
+    c = clim_at(day, lat, lon)
+    if c is None:
+        return None
+    z = (mag - c[0]) / c[1]
+    z[(mag < ZMIN) & (c[0] < ZMIN)] = np.nan
+    return z.astype(np.float32)
+
+
 def lines(rows):
     """the Arabic line of each day + the first arrival of every gate. rows: [{"d", "g": {gate: ivt90}}]"""
     import figures as F
@@ -218,13 +264,13 @@ def _blend(rgb, col, a):
     return rgb * (1 - a) + np.asarray(col, dtype=float)[None, None, :] * a
 
 
-def draw(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=None):
-    if DARK_RIV:
-        return draw_dark(path, mag, lat, lon, land, hgt, width_px, track, flow)
+def draw(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=None, anom=None):
+    if DARK_RIV or anom is not None:
+        return draw_dark(path, mag, lat, lon, land, hgt, width_px, track, flow, anom)
     return draw_light(path, mag, lat, lon, land, hgt, width_px, track)
 
 
-def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=None):
+def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=None, anom=None):
     """the dark river map (4 Dec 2026): the same six IVT bands on the dark ground of the other maps, framed from East
     Africa to India so Arabia stays large, the transport direction as light arrows on the river only, bigger names"""
     import math
@@ -256,17 +302,25 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
     rgb = sea[None, None, :] * (1 - lf[..., None]) + ground[None, None, :] * lf[..., None]
     ax.imshow(rgb, extent=ext, interpolation="bilinear", zorder=0)
     flo, fla = np.linspace(lo[0], lo[-1], lf.shape[1]), np.linspace(la[0], la[-1], lf.shape[0])
-    m = gaussian_filter(zoom(sb(mag), up, order=1), 1.2)
-    cm = ListedColormap(CAT_COLS[:-1] + ["#f2f2f2"])          # the top band white: navy vanishes on a dark ground
-    lv = CATS + [5000]
-    ax.contourf(flo, fla, m, levels=lv, cmap=cm, norm=BoundaryNorm(lv, cm.N), zorder=1, antialiased=True, alpha=.92)
+    if anom is None:
+        m = gaussian_filter(zoom(sb(mag), up, order=1), 1.2)
+        cm = ListedColormap(CAT_COLS[:-1] + ["#f2f2f2"])          # the top band white: navy vanishes on a dark ground
+        lv = CATS + [5000]
+        ax.contourf(flo, fla, m, levels=lv, cmap=cm, norm=BoundaryNorm(lv, cm.N), zorder=1, antialiased=True, alpha=.92)
+    else:   # the standardized anomaly: blue above the normal of the date, brown below, near normal left plain
+        za = gaussian_filter(zoom(np.nan_to_num(sb(anom), nan=0.0), up, order=1), 1.2)
+        lv = [-50] + ZCATS + [50]
+        for a, b, c in zip(lv[:-1], lv[1:], ZCOLS):
+            if c is not None:
+                ax.contourf(flo, fla, za, levels=[a, b], colors=[c], zorder=1, antialiased=True, alpha=.9)
+        ax.contour(flo, fla, za, levels=[1.0], colors=["#e6f7ff"], linewidths=[.7], zorder=2)
     ax.contour(flo, fla, lf, levels=[0.5], colors=["#8a96a3"], linewidths=[.55], zorder=3)
     if flow is not None:   # the direction of the transport, on the river only
         qu, qv = flow
         st = 6
         U, V, M = sb(qu)[::st, ::st], sb(qv)[::st, ::st], sb(mag)[::st, ::st]
         LO, LA = np.meshgrid(lo[::st], la[::st])
-        k = M >= CATS[0]
+        k = M >= CATS[0] if anom is None else (M >= CATS[0]) | (np.nan_to_num(sb(anom)[::st, ::st]) >= 1.0)
         if k.any():
             nn = np.hypot(U, V) + 1e-6
             ax.quiver(LO[k], LA[k], (U / nn)[k], (V / nn)[k], color="#ffffff", alpha=.8, scale=48, width=0.0022,
@@ -292,9 +346,25 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
     ax.axis("off")
     hh = leg_h / (1 + leg_h)
     x0, wbar = 0.10, 0.80
-    n = len(CATS)
+    if anom is not None:
+        cols = [c or "#2a3038" for c in ZCOLS]
+        labs = ["below 2", "1.5–2", "1–1.5", "0.5–1", "near normal", "0.5–1", "1–1.5", "1.5–2", "2–3", "3+"]
+        n = len(cols)
+        for k, (c, t) in enumerate(zip(cols, labs)):
+            bx = fig.add_axes([x0 + wbar * k / n, 0.46 * hh, wbar / n, 0.18 * hh])
+            bx.set_facecolor(c)
+            bx.set_xticks([]); bx.set_yticks([])
+            for sp_ in bx.spines.values():
+                sp_.set_visible(False)
+            fig.text(x0 + wbar * (k + .5) / n, 0.24 * hh, t, ha="center", va="center", fontsize=7, color="#dfe5ea",
+                     family=fam)
+        fig.text(0.5, 0.84 * hh, "River anomaly vs ERA5 2000-2022 same date (sigma)  •  brown below  •  blue above",
+                 ha="center", va="center", fontsize=8.5, color="#dfe5ea", family=fam)
+        n = 0
+    else:
+        n = len(CATS)
     cols = CAT_COLS[:-1] + ["#f2f2f2"]
-    for k, (c, v) in enumerate(zip(cols, CATS)):
+    for k, (c, v) in enumerate(zip(cols, CATS[:n])):
         bx = fig.add_axes([x0 + wbar * k / n, 0.46 * hh, wbar / n, 0.18 * hh])
         bx.set_facecolor(c)
         bx.set_xticks([]); bx.set_yticks([])
@@ -303,8 +373,9 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
         rng = f"{v}–{CATS[k + 1] - 1}" if k + 1 < n else f"{v}+"
         fig.text(x0 + wbar * (k + .5) / n, 0.24 * hh, rng, ha="center", va="center", fontsize=8.5, color="#dfe5ea",
                  family=fam)
-    fig.text(0.5, 0.84 * hh, "Water vapour transport, surface to 600 hPa (kg/m/s)  •  arrows: its direction",
-             ha="center", va="center", fontsize=8.5, color="#dfe5ea", family=fam)
+    if anom is None:
+        fig.text(0.5, 0.84 * hh, "Water vapour transport, surface to 600 hPa (kg/m/s)  •  arrows: its direction",
+                 ha="center", va="center", fontsize=8.5, color="#dfe5ea", family=fam)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     fig.savefig(path, dpi=200, facecolor=bg)
     plt.close(fig)
@@ -409,11 +480,11 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
         return None
     t0 = datetime.strptime(cycle, "%Y%m%d%H")
     d0 = (t0 + timedelta(days=1)).date() if t0.hour >= 12 else t0.date()
-    rows, masks, land, hgt, mags, grid, flows = [], None, None, None, [], None, []
+    rows, masks, land, hgt, mags, grid, flows, zs = [], None, None, None, [], None, [], []
     days = [d0 + timedelta(days=k) for k in range(DAYS)]
     fhs = [int((datetime(d.year, d.month, d.day, 12) - t0).total_seconds() // 3600) for d in days]
     for d, fh in zip(days, fhs):
-        r, m = {"d": d.isoformat()}, None
+        r, m, za = {"d": d.isoformat()}, None, None
         try:
             try:
                 m, qu, qv, lat, lon = fetch_step(cycle, fh)
@@ -427,6 +498,9 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
                 land, hgt = static_from(cycle, lat, lon, gfs_fields)
                 masks = gate_masks(lat, lon, land, hgt)
             r["g"] = gate_values(m, qu, qv, masks)
+            za = anomaly(m, d, lat, lon)
+            if za is not None:
+                r["gz"] = {k: (round(float(np.nanmean(za[mk])), 1) if np.isfinite(za[mk]).any() else None) for k, mk in masks.items()}
             r["peak"] = round(float(np.nanmax(np.where(~land, m, np.nan))), 0)
             log("river", d, r["g"], r["peak"], flush=True)
         except Exception as e:  # noqa: BLE001
@@ -435,6 +509,7 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
         rows.append(r)
         mags.append(m)
         flows.append(None if m is None else (qu, qv))
+        zs.append(None if m is None else za)
     cores = RS.track(mags, *grid) if grid is not None else [None] * DAYS
     # the dated line on the maps: the branch over the Red Sea and Arabia (Fahad, 29 Nov 2026)
     path = RS.track(mags, *grid, box=RS.ARABIA_BOX, cmin=RS.ARABIA_MIN) if grid is not None else [None] * DAYS
@@ -471,6 +546,9 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
             continue
         try:
             draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k), flow=flows[k])
+            if zs[k] is not None:
+                draw(os.path.join(out_fig, f"riz_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k), flow=flows[k],
+                     anom=zs[k])
             if probs[k] is not None:
                 RS.draw(os.path.join(out_fig, f"rst_{k:02d}.png"), probs[k], *grid, land, dser,
                         _dt(days[k].year, days[k].month, days[k].day, 15), mag=m, gate=gate)
@@ -488,7 +566,7 @@ def run(cycle, out_fig, log=print, gfs_fields=None):
     storm_days = sum(p is not None for p in probs)
     return {"days": [r["d"] for r in rows], "rows": rows, "first": first, "first_text": first_line(first, d0),
             "extent": list(DARK_EXTENT if DARK_RIV else EXTENT), "gate": GATE_IVT, "model": "ecmwf", "storm_days": storm_days,
-            "storm_box": list(RS.STORM_BOX), "storm_hrs": hrs}
+            "storm_box": list(RS.STORM_BOX), "storm_hrs": hrs, "anom": any(z is not None for z in zs)}
 
 
 def static_from(cycle, lat, lon, gfs_fields=None):
