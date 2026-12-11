@@ -897,7 +897,7 @@ def draw_flow(u, v, path):
     uu, vv = u[np.ix_(j, i)][::-1], v[np.ix_(j, i)][::-1]
     spd = np.hypot(uu, vv)
     lw = np.clip(.5 + 1.4 * spd / max(float(np.nanpercentile(spd, 98)), 1e-6), .5, 1.9)
-    ax.streamplot(lo, la, uu, vv, density=(1.3, 1.05), color=(1, 1, 1, .66), linewidth=lw, arrowsize=.9,
+    ax.streamplot(lo, la, uu, vv, density=(1.3, 1.05), color=(0.1, 0.1, 0.1, .6) if mapstyle.LIGHT else (1, 1, 1, .66), linewidth=lw, arrowsize=.9,
                   minlength=.18, transform=ccrs.PlateCarree(), zorder=3)
     ax.set_extent([w, e, s, n], crs=ccrs.PlateCarree())
     mapstyle.save(fig, path, transparent=True)

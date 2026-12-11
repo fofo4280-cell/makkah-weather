@@ -133,22 +133,22 @@ def draw(olr, t1, jma, path, fc=False, tv=None, fir_lon=None, lead=0, tv_on=Fals
     lon = np.arange(nx) * 360.0 / nx
     j = (lat <= 40) & (lat >= -30)
     lat, v = lat[j], olr[j]
-    fig = plt.figure(figsize=(15, 5.2), dpi=150, facecolor="#111")
+    fig = plt.figure(figsize=(15, 5.2), dpi=150, facecolor="#faf8f3")
     ax = plt.axes(projection=ccrs.PlateCarree(central_longitude=110))
-    ax.set_facecolor("#1b2330")
+    ax.set_facecolor("#dde9f2")
     ax.set_extent([15, 215, -25, 38], ccrs.PlateCarree())
-    ax.add_feature(cf.LAND.with_scale("50m"), facecolor="#3a3a3a", zorder=0)
+    ax.add_feature(cf.LAND.with_scale("50m"), facecolor="#f3ecd3", zorder=0)
     lev = [120, 140, 160, 180, 200, 220, 240]
     cmap = LinearSegmentedColormap.from_list("c", ["#e0306a", "#a01f8f", "#5a2a9e", "#2b4fb0", "#3a7fd8", "#7fb8f0", "#cfe8ff"])
     cm = ax.contourf(lon, lat, v, levels=lev, cmap=cmap, extend="min", transform=ccrs.PlateCarree(), alpha=.95)
-    ax.coastlines("50m", lw=.6, color="#bbb")
-    ax.add_feature(cf.BORDERS.with_scale("50m"), lw=.3, edgecolor="#888")
+    ax.coastlines("50m", lw=.6, color="#111")
+    ax.add_feature(cf.BORDERS.with_scale("50m"), lw=.3, edgecolor="#6d6d6d")
     ax.plot([0, 200], [0, 0], color="#666", lw=.6, ls="--", transform=ccrs.PlateCarree())
     # English on the picture (Fahad, 29 Nov 2026: «أريد بيانات الخرائط كلها باللغة الانجليزية»)
     for a, b, t in [(40, 60, "Phase 1"), (60, 100, "Phases 2-3: Indian Ocean"),
                     (100, 140, "Phases 4-5: Maritime Continent"), (140, 180, "Phases 6-7: West Pacific"), (180, 214, "Phase 8")]:
-        ax.plot([a, a], [-25, -18], color="#ddd", lw=.8, transform=ccrs.PlateCarree())
-        ax.text((a + b) / 2, -22, t, fontproperties=fp, fontsize=10.5, color="#eee", ha="center", va="center",
+        ax.plot([a, a], [-25, -18], color="#1d1d1d", lw=.8, transform=ccrs.PlateCarree())
+        ax.text((a + b) / 2, -22, t, fontproperties=fp, fontsize=10.5, color="#1d1d1d", ha="center", va="center",
                 transform=ccrs.PlateCarree())
     sub = "The deeper the colour, the deeper and higher the convective clouds"
     if jma and jma.get("r1") is not None:
@@ -156,15 +156,15 @@ def draw(olr, t1, jma, path, fc=False, tv=None, fir_lon=None, lead=0, tv_on=Fals
         ang = math.degrees(math.atan2(jma["r2"], jma["r1"])) % 360
         x = 40 + ((ang - 180) % 360) * 20 / 45
         d = datetime.strptime(jma["d"], "%Y-%m-%d")
-        ax.plot([x, x], [-17, 37], color="#ffd34d", lw=2.2, transform=ccrs.PlateCarree(), zorder=6)
+        ax.plot([x, x], [-17, 37], color="#b45309", lw=2.2, transform=ccrs.PlateCarree(), zorder=6)
         ax.text(x, 34.5, f"{'Projected ' if jma.get('proj') else ''}MJO centre: phase {jma['phase']}", fontproperties=fb,
-                fontsize=12, color="#ffd34d", ha="right", va="center", transform=ccrs.PlateCarree(), zorder=7,
-                bbox=dict(boxstyle="round,pad=0.25", fc="#111", ec="none", alpha=.75))
+                fontsize=12, color="#b45309", ha="right", va="center", transform=ccrs.PlateCarree(), zorder=7,
+                bbox=dict(boxstyle="round,pad=0.25", fc="#faf8f3", ec="none", alpha=.75))
         if jma.get("proj"):
-            sub = (f"Yellow line: MJO centre carried at its usual speed from JMA's last index ({d:%b} {d.day}), "
+            sub = (f"Amber line: MJO centre carried at its usual speed from JMA's last index ({d:%b} {d.day}), "
                    f"phase {jma['phase']}. " + sub)
         else:
-            sub = (f"Yellow line: MJO centre from the JMA index on {d:%b} {d.day}, phase {jma['phase']}, "
+            sub = (f"Amber line: MJO centre from the JMA index on {d:%b} {d.day}, phase {jma['phase']}, "
                    f"amplitude {round(float(jma['amp']), 1)}. " + sub)
     # our index (tropverdict.py; Fahad, 9 Dec 2026): the MJO cloud-envelope centre of the day, the 850 hPa wind anomaly
     # along the equator as arrows, and the FIR beat centre (day 0 only) as a faint dashed reference
@@ -175,48 +175,48 @@ def draw(olr, t1, jma, path, fc=False, tv=None, fir_lon=None, lead=0, tv_on=Fals
             if u8 is not None:
                 xs = np.arange(20, 211, 7.5)
                 us = np.interp(xs % 360, np.arange(144) * 2.5, u8, period=360)
-                ax.quiver(xs, np.zeros_like(xs), us, np.zeros_like(xs), transform=ccrs.PlateCarree(), color="#f2f2f2",
+                ax.quiver(xs, np.zeros_like(xs), us, np.zeros_like(xs), transform=ccrs.PlateCarree(), color="#222222",
                           scale=70, width=.0022, headwidth=4, headlength=4.5, zorder=6, alpha=.9)
                 sub = "Arrows on the equator: 850 hPa wind anomaly (right = westerly). " + sub
             x = env if env >= 15 else env + 360
             if amp >= 1 and 15 <= x <= 215:
-                ax.plot([x, x], [-17, 37], color="#ffd34d", lw=2.2, transform=ccrs.PlateCarree(), zorder=6)
-                ax.text(x, 34.5, f"MJO envelope: phase {ph}, amplitude {amp:.1f}", fontproperties=fb, fontsize=12, color="#ffd34d",
+                ax.plot([x, x], [-17, 37], color="#b45309", lw=2.2, transform=ccrs.PlateCarree(), zorder=6)
+                ax.text(x, 34.5, f"MJO envelope: phase {ph}, amplitude {amp:.1f}", fontproperties=fb, fontsize=12, color="#b45309",
                         ha="right", va="center", transform=ccrs.PlateCarree(), zorder=7,
-                        bbox=dict(boxstyle="round,pad=0.25", fc="#111", ec="none", alpha=.75))
-                sub = "Yellow line: centre of the MJO cloud envelope from our index. " + sub
+                        bbox=dict(boxstyle="round,pad=0.25", fc="#faf8f3", ec="none", alpha=.75))
+                sub = "Amber line: centre of the MJO cloud envelope from our index. " + sub
             elif amp >= 1:
                 side = "east of the map (Americas)" if x > 215 else "west of the map (Africa)"
                 ax.text(212 if x > 215 else 18, 34.5, f"MJO envelope {side}: phase {ph}, amplitude {amp:.1f}", fontproperties=fb,
-                        fontsize=12, color="#ffd34d", ha="right" if x > 215 else "left", va="center", transform=ccrs.PlateCarree(),
-                        zorder=7, bbox=dict(boxstyle="round,pad=0.25", fc="#111", ec="none", alpha=.75))
+                        fontsize=12, color="#b45309", ha="right" if x > 215 else "left", va="center", transform=ccrs.PlateCarree(),
+                        zorder=7, bbox=dict(boxstyle="round,pad=0.25", fc="#faf8f3", ec="none", alpha=.75))
             else:
                 ax.text(212, 34.5, f"MJO weak (amplitude {amp:.1f}): no centre drawn", fontproperties=fb, fontsize=12,
-                        color="#ddd", ha="right", va="center", transform=ccrs.PlateCarree(), zorder=7,
-                        bbox=dict(boxstyle="round,pad=0.25", fc="#111", ec="none", alpha=.75))
+                        color="#1d1d1d", ha="right", va="center", transform=ccrs.PlateCarree(), zorder=7,
+                        bbox=dict(boxstyle="round,pad=0.25", fc="#faf8f3", ec="none", alpha=.75))
         if fir_lon is not None and not fc and 15 <= (fir_lon if fir_lon >= 15 else fir_lon + 360) <= 215:
             xf = fir_lon if fir_lon >= 15 else fir_lon + 360
-            ax.plot([xf, xf], [-17, 37], color="#ffffff", lw=1.2, ls="--", alpha=.45, transform=ccrs.PlateCarree(), zorder=5)
+            ax.plot([xf, xf], [-17, 37], color="#333333", lw=1.2, ls="--", alpha=.45, transform=ccrs.PlateCarree(), zorder=5)
         if fc and lead > 7:
-            ax.text(18, 34.5, f"Day {lead}: lower confidence", fontproperties=fb, fontsize=12, color="#ff9b7a", ha="left",
-                    va="center", transform=ccrs.PlateCarree(), zorder=7, bbox=dict(boxstyle="round,pad=0.25", fc="#111", ec="none", alpha=.75))
+            ax.text(18, 34.5, f"Day {lead}: lower confidence", fontproperties=fb, fontsize=12, color="#b91c1c", ha="left",
+                    va="center", transform=ccrs.PlateCarree(), zorder=7, bbox=dict(boxstyle="round,pad=0.25", fc="#faf8f3", ec="none", alpha=.75))
     mk = t1 + timedelta(hours=3)
     stamp = f"{mk:%H}:00 Makkah time, {mk:%a %b} {mk.day}"
     if fc:
         title = f"Forecast tropical convection: 24 hours to {stamp}"
     else:
         title = f"Tropical convection, last 24 hours to {stamp}"
-    fig.text(.5, .93, title, fontproperties=fb, fontsize=17, color="#fff", ha="center")
-    fig.text(.5, .875, sub, fontproperties=fp, fontsize=11.5, color="#bbb", ha="center")
+    fig.text(.5, .93, title, fontproperties=fb, fontsize=17, color="#1d1d1d", ha="center")
+    fig.text(.5, .875, sub, fontproperties=fp, fontsize=11.5, color="#555", ha="center")
     cax = fig.add_axes([.3, .075, .4, .022])
     cb = plt.colorbar(cm, cax=cax, orientation="horizontal")
     cb.set_ticks(lev)
     cb.set_ticklabels([str(x) for x in lev])
     cb.outline.set_edgecolor("#555")
     for t in cb.ax.get_xticklabels():
-        t.set_fontproperties(fp); t.set_color("#ddd")
+        t.set_fontproperties(fp); t.set_color("#1d1d1d")
     foot = ("Outgoing longwave radiation at the cloud tops (W/m²), GFS " + ("forecast" if fc else "analyses")
             + "; below 240 convection, below 180 deep convection")
-    fig.text(.5, -.005, foot, fontproperties=fp, fontsize=10.5, color="#aaa", ha="center")
-    fig.savefig(path, facecolor="#111", bbox_inches="tight")
+    fig.text(.5, -.005, foot, fontproperties=fp, fontsize=10.5, color="#666", ha="center")
+    fig.savefig(path, facecolor="#faf8f3", bbox_inches="tight")
     plt.close(fig)

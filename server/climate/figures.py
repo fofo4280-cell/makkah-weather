@@ -1347,7 +1347,7 @@ def _draw_waves_dark(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
                 color="#aeb7c1", alpha=0.6, zorder=4)
     mapstyle.save(fig, path)
 
-def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
+def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400, ext=None, vmax=None, title=None):
     """the mid-level wave map on Dr. Khalid's light paper with the Kelvin/Rossby colours (Fahad, 11 Dec 2026: «غير
     ألوان موجات روسبي بنفس ألوان كلفن وروسبي، الأحمر والأزرق»): blue troughs, red ridges (RdBu), thin coloured
     contours, black coasts, the flow arrows around the strong centres, L/H boxes. extent ignored (WAVE_REGION)."""
@@ -1359,7 +1359,7 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
     from matplotlib.colors import Normalize
     from scipy.ndimage import zoom
     import lowwarm as lw
-    ext = WAVE_REGION
+    ext = ext or WAVE_REGION
     w, e, s, n = ext
     pc = ccrs.PlateCarree()
     dpi = 200
@@ -1377,7 +1377,7 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
     fz = zoom(z, 4, order=3)
     flo = np.linspace(lo[0], lo[-1], fz.shape[1])
     fla = np.linspace(la[0], la[-1], fz.shape[0])
-    vmax = SCALES["wave"]["vmax"]
+    vmax = vmax or SCALES["wave"]["vmax"]
     ax.imshow(np.clip(fz, -vmax, vmax), extent=[flo[0], flo[-1], fla[0], fla[-1]], origin="lower",
               cmap=plt.get_cmap("RdBu_r"), norm=Normalize(-vmax, vmax), interpolation="bilinear", transform=pc, zorder=1)
     ax.contour(flo, fla, fz, levels=[v for v in range(-150, 151, 30) if v], colors="white", linewidths=.6, alpha=.6,
@@ -1386,15 +1386,21 @@ def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400):
                transform=pc, zorder=2)
     ax.add_feature(cfeature.BORDERS.with_scale("50m"), edgecolor="#555", linewidth=.35, alpha=.6, zorder=3)
     ax.coastlines("50m", lw=.55, color="#111", zorder=4)
-    for x in range(20, 81, 10):
+    gx = 10 if e - w <= 90 else 30
+    xs_ = [x for x in range(int(np.ceil(w / gx)) * gx, int(e) + 1, gx) if w < x < e]
+    ys_ = [y for y in range(10, 81, 10) if s < y < n]
+    for x in xs_:
         ax.plot([x, x], [s, n], color=lw.GRID, lw=.35, alpha=.7, transform=pc, zorder=3)
-    for y in range(10, 51, 10):
+    for y in ys_:
         ax.plot([w, e], [y, y], color=lw.GRID, lw=.35, alpha=.7, transform=pc, zorder=3)
     fp, fb = lw._fonts()
-    for x in range(20, 81, 10):
-        ax.text(x, s + .4, f"{x}°E", transform=pc, ha="center", va="bottom", fontproperties=fb, fontsize=7.5,
-                color=lw.MUTED, zorder=6)
-    for y in range(10, 51, 10):
+    for x in xs_:
+        ax.text(x, s + .4, f"{abs(x)}°{'E' if x >= 0 else 'W'}", transform=pc, ha="center", va="bottom",
+                fontproperties=fb, fontsize=7.5, color=lw.MUTED, zorder=6)
+    if title:
+        ax.text(w + 1, n - 1, title, transform=pc, ha="left", va="top", fontproperties=fb, fontsize=9, color=lw.INK,
+                zorder=10, bbox=dict(boxstyle="round,pad=0.3", fc=lw.PAPER, ec="none", alpha=.85))
+    for y in ys_:
         ax.text(w + .4, y, f"{y}°N", transform=pc, ha="left", va="center", fontproperties=fb, fontsize=7.5,
                 color=lw.MUTED, zorder=6)
     labs = _wave_labels(marks, ext)
