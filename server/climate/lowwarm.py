@@ -389,7 +389,7 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
     out["read"] = pool_read(rows)
     try:              # the eight-phase wheel from the same index (wheel.py; Fahad 11 Dec 2026)
         import wheel
-        out["wheel"] = wheel.run(CH, today or days[0], state, log) if CH else None
+        out["wheel"] = wheel.run(CH, today or days[0], state, log, fig_dir=fig_dir) if CH else None
     except Exception as e:  # noqa: BLE001
         log("wheel failed:", repr(e))
     log("lowwarm pool week:", [(r["d"][5:], r["ch"], r["cls"], r.get("we"), r.get("wcls")) for r in rows[:12]])
