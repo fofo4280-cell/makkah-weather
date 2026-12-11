@@ -203,6 +203,24 @@
           </div>
           <p class="hint" id="mjoHint"></p>
         </div>
+        <div data-sec="warm" class="card" id="poolCard" hidden>
+          <h3>الحوض الدافئ والتذبذب: الحدث الدافئ والبارد حول الكرة</h3>
+          <div class="seg" id="poolLayer">
+            <button data-l="lwG" class="on">المؤشر</button><button data-l="lwGd">تغير ٢٤ ساعة</button><button data-l="lwg">تغير الأسبوع</button>
+          </div>
+          <div class="mapv" id="poolV" hidden></div>
+          <div class="figwrap dk" id="poolFigWrap" dir="ltr"><a id="poolFigLink" target="_blank" rel="noopener"><img loading="lazy" id="poolFig" alt="خريطة الحدث الدافئ والبارد حول الكرة"></a></div>
+          <p class="pool-swipe">اسحب الخريطة أفقيًا لترى المحيط الهادئ والأمريكتين.</p>
+          <div class="legend mjo-legend" id="poolLegend" hidden></div>
+          <div class="mjo-time">
+            <input type="range" id="poolDay" min="0" max="15" value="0" dir="ltr" aria-label="اليوم">
+            <span id="poolDayLabel"></span>
+          </div>
+          <p class="pool-stats" id="poolStats"></p>
+          <div id="poolWind"></div>
+          <p class="pool-read" id="poolRead" hidden></p>
+          <p class="hint" id="poolHint"></p>
+        </div>
         <div data-sec="lwe" class="card" id="lweCard" hidden>
           <h3>طاقة الحمل في الحدث</h3>
           <div class="figwrap lw-mid" id="lweFigWrap" dir="ltr"><a id="lweFigLink" target="_blank" rel="noopener"><img loading="lazy" id="lweFig" alt="خريطة طاقة الحمل"></a></div>
@@ -437,7 +455,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261210st2"></script>
+<script src="app.js?v=20261211wp1"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>

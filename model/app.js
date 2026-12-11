@@ -3200,7 +3200,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); rivCard(); rstCard(); tropCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); poolCard(); rivCard(); rstCard(); tropCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "report", true);
   }
 
@@ -4514,6 +4514,79 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (on) fl.src = `${CL}fig/lwf_${lwIdx(st, k)}.png?v=${encodeURIComponent(st.updated)}`;
     const d = st.days[k];
     $("mjoDayLabel").textContent = d ? dayLab(d) : "";
+  }
+
+
+  // the warm pool around the globe (Fahad, 11 Dec 2026, after Dr. Khalid's two SCORPION maps: the warm/cold event index
+  // at 2 m / 800 hPa over 45 N-45 S with the MJO sectors, its change, and the equatorial Indian Ocean wind at 800 hPa).
+  // Maps fig/lwG_KK (index), lwGd_KK (24 h change), lwg_KK (7-day change); the tested reading st.lowwarm.pool.read
+  const POOL_HINT = {
+    lwG: "مؤشر الحدث الدافئ والبارد قرب الأرض حول الكرة بين ٤٥ شمالًا و٤٥ جنوبًا، مقسومًا على قطاعات التذبذب الأربعة كما يقرؤه الدكتور خالد العتيبي. البرتقالي بيئة تهيئ للحمل العميق، والأزرق حدث بارد يكبته. المربع المتقطع هو الحوض الدافئ (القارة البحرية وغرب الهادئ).",
+    lwGd: "تغير المؤشر خلال ٢٤ ساعة حول الكرة. البرتقالي اشتداد الدفء أو ضعف البرد، والأزرق تقدم الحدث البارد. التغير اليومي وحده لم يحمل إشارة في اختبارنا، فالعبرة بتراكمه أسبوعًا.",
+    lwg: "تغير المؤشر خلال أسبوع. حين يتقدم الحدث البارد نحو مربع الحوض صار الأسبوع الذي يبدأ بعد ٣ إلى ٧ أيام أكثر مطرًا من المعتاد في المملكة في ٤٢ إلى ٤٨٪ من المرات، مقابل ٢٥٪ حين يتدفأ الحوض (إعادة التحليل الأوروبية ١٩٩٨-٢٠٢٢، ثم مؤشرنا نفسه ٢٠٢١-٢٠٢٦)، وبقي ذلك داخل كل طور من أطوار التذبذب. بعد أسبوعين لا أثر له. سطر تنبيه لا يغيّر موعد الموجة.",
+  };
+  const P = { layer: "lwG" };
+  const lonLab = (i) => { const l = ((i % 360) + 360) % 360; return l === 0 || l === 180 ? `${num(l)}°` : l < 180 ? `${num(l)} شرقًا` : `${num(360 - l)} غربًا`; };
+  const latLab = (j) => j === 0 ? "خط الاستواء" : j > 0 ? `${num(j)} شمالًا` : `${num(-j)} جنوبًا`;
+  const sgn = (x, d = 1) => (x < 0 ? "−" : "+") + AR_DIG(Math.abs(x).toFixed(d));
+  function poolWind(pool, d0) {
+    const u = pool.u || [];
+    if (u.length < 5) return "";
+    const W = 420, H = 150, L = 34, R = 10, T = 22, B = 24;
+    const vs = u.map((x) => x[1]), lo = Math.min(-3, ...vs), hi = Math.max(3, ...vs);
+    const X = (i) => L + i / (u.length - 1) * (W - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+    let g = `<svg viewBox="0 0 ${W} ${H}" direction="ltr" font-family="Inter, -apple-system, Segoe UI, sans-serif" style="background:#171717;border-radius:14px">`;
+    g += `<text x="${L}" y="14" font-size="10.5" fill="#e9edf1" font-weight="600">Indian Ocean equatorial wind at 800 hPa (m/s)</text>`;
+    g += `<rect x="${L}" y="${Y(pool.u_east)}" width="${W - L - R}" height="${Y(lo) - Y(pool.u_east)}" fill="rgba(79,155,240,.12)"/>`;
+    g += `<text x="${W - R - 2}" y="${Y(lo) - 4}" text-anchor="end" font-size="9" fill="#4f9bf0">EASTERLY: SUPPORTS 3–7 DAYS</text>`;
+    for (const v of [lo, 0, hi].map((x) => Math.round(x))) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v === 0 ? .25 : .07}"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#8d96a0">${v < 0 ? "−" + -v : v}</text>`;
+    const i0 = Math.max(0, u.findIndex((x) => x[0] === d0));
+    g += `<polyline fill="none" stroke="#e9edf1" stroke-width="1.6" points="${u.slice(0, i0 + 1).map((x, i) => `${X(i).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(" ")}"/>`;
+    g += `<polyline fill="none" stroke="#f0b468" stroke-width="1.6" stroke-dasharray="4 3" points="${u.slice(i0).map((x, i) => `${X(i + i0).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(" ")}"/>`;
+    g += `<line x1="${X(i0)}" x2="${X(i0)}" y1="${T}" y2="${H - B}" stroke="#fff" stroke-opacity=".4" stroke-dasharray="3 3"/><text x="${X(i0)}" y="${H - 8}" text-anchor="middle" font-size="9.5" fill="#e9edf1">TODAY</text>`;
+    const dl = (s) => { const d = new Date(s + "T12:00:00"); return `${d.getDate()} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]}`; };
+    g += `<text x="${L}" y="${H - 8}" font-size="9" fill="#8d96a0">${dl(u[0][0])}</text><text x="${W - R}" y="${H - 8}" text-anchor="end" font-size="9" fill="#8d96a0">${dl(u[u.length - 1][0])}</text>`;
+    return g + "</svg>";
+  }
+  function poolCard() {
+    const st = M.st || {}, lw = st.lowwarm, pool = lw && lw.pool;
+    const have = !!(pool && pool.rows && pool.rows.length && st.figs && st.figs.lwG);
+    $("poolCard").hidden = !have;
+    if (!have) return;
+    const days = st.days || [];
+    if (!poolCard.init) {
+      poolCard.init = true;
+      document.querySelectorAll("#poolLayer button").forEach((b) => b.onclick = () => {
+        document.querySelectorAll("#poolLayer button").forEach((x) => x.classList.toggle("on", x === b));
+        P.layer = b.dataset.l; show();
+      });
+      $("poolDay").value = todayIdx(days);
+      $("poolDay").oninput = () => show();
+    }
+    $("poolDay").max = Math.max(0, days.length - 1);
+    function show() {
+      const k = +$("poolDay").value || 0, d = days[k], lay = P.layer;
+      const i = pool.rows.findIndex((r) => r.d === d), row = pool.rows[i];
+      const url = `${CL}fig/${lay}_${String(Math.max(0, i)).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
+      $("poolFig").src = url; $("poolFigLink").href = url;
+      $("poolLegend").hidden = !st.figs[lay];
+      if (st.figs[lay]) $("poolLegend").innerHTML = legendHTML(st.figs[lay]);
+      $("poolDayLabel").textContent = d ? dayLab(d) : "";
+      $("poolHint").textContent = POOL_HINT[lay];
+      const c = row && row.cls;
+      if (!row || c == null) mapVerdict("poolV", "", "");
+      else if (c === "cool") mapVerdict("poolV", "wet", "الحدث البارد يتقدم نحو الحوض خلال الأسبوع: داعم بعد ٣ إلى ٧ أيام", `تغير الأسبوع ${sgn(row.ch, 2)}`);
+      else if (c === "warm") mapVerdict("poolV", "dry", "الحوض يتدفأ خلال الأسبوع: لا دعم من هذا الجانب للأيام السبعة القادمة", `تغير الأسبوع ${sgn(row.ch, 2)}`);
+      else mapVerdict("poolV", "mid", "لا تغير واضح في الحوض خلال الأسبوع: إشارة محايدة", `تغير الأسبوع ${sgn(row.ch, 2)}`);
+      const S = row && row.st;
+      $("poolStats").textContent = S ? `يغطي الحدث الدافئ ${num(S.cov)}٪ من الحزام بين ٤٥ شمالًا و٤٥ جنوبًا، ومتوسط الحزام ${sgn(S.mean, 2)}. `
+        + `أدفأ نقطة ${sgn(S.max[0])} عند ${lonLab(S.max[1])} و${latLab(S.max[2])}، وأبرد نقطة ${sgn(S.min[0])} عند ${lonLab(S.min[1])} و${latLab(S.min[2])}. `
+        + `مؤشر مربع الحوض ${sgn(S.pool, 2)}` + (S.up != null ? `، ويقوى الدفء على ${num(S.up)}٪ من الحزام خلال ٢٤ ساعة.` : ".") : "";
+      $("poolWind").innerHTML = poolWind(pool, d);
+      $("poolRead").hidden = !(pool.read && k === todayIdx(days));
+      if (pool.read) $("poolRead").textContent = "قراءة الليلة: " + pool.read;
+    }
+    show();
   }
 
   // the convective energy of the event, its own tab (Fahad, 25 Nov 2026); maps fig/lwe_KK.png from that night on
