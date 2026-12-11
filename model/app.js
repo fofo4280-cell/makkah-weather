@@ -159,7 +159,7 @@
   ];
   const names = L.layerGroup(NAMES.map(([k, t, la, lo]) => L.marker([la, lo], { pane: "labels", interactive: false, keyboard: false,
     icon: L.divIcon({ className: "map-name map-name-" + k.split(" ")[0] + " " + k.split(" ").slice(1).join(" "), html: `<span>${t}</span>`, iconSize: [0, 0] }) })));
-  const bases = { "تضاريس (صور فضائية)": sat, "داكنة": dark, "فاتحة": light, "تفصيلية: القرى والمعالم (أسماء عربية)": osm };
+  const bases = { "تضاريس (صور فضائية)": sat, "داكنة": dark };   // «فاتحة» and «تفصيلية» removed from the menu (Fahad 11 Dec 2026); light, osm kept
   const DARK_BASES = new Set(["داكنة"]);
   const baseKey = bases[store.get("base3")] ? store.get("base3") : "تضاريس (صور فضائية)";
   bases[baseKey].addTo(map);
