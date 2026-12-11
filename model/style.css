@@ -598,3 +598,7 @@ body.zoom-on { overflow: hidden; }
 .pool-stats { margin: 10px 0 6px; font-size: .86rem; line-height: 1.8; color: var(--muted); }
 .pool-read { margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: .92rem; line-height: 1.85; }
 #poolWind svg { display: block; width: 100%; margin-top: 6px; }
+
+/* the mid-level wave map on light paper with the Kelvin/Rossby colours (11 Dec 2026) */
+#waveWrap.figwrap.dk, #waveWrap.figwrap.dk .wv-stage { background: #faf8f3; }
+#waveWrap.figwrap.dk ~ .wv-key .ln.lo { border-color: #2a568f; } #waveWrap.figwrap.dk ~ .wv-key .ln.hi { border-color: #b2301f; }
