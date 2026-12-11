@@ -4320,19 +4320,41 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const st = M.st, R = st.river, rows = R && R.rows ? R.rows : [];
     $("rivCard").hidden = !rows.some((r) => r.g);
     if ($("rivCard").hidden) return;
-    const url = (k) => `${CL}fig/riv_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated + (R.ver || ""))}`;   // ver: a hand redraw
+    // the standardized anomaly view (Fahad, 11 Dec 2026, Dr. Khalid's method): riz_KK.png + the gate in sigmas
+    const hasZ = !!R.anom;
+    $("rivMode").hidden = !hasZ;
+    const zm = () => hasZ && (rivCard.mode || "r") === "z";
+    const url = (k) => `${CL}fig/${zm() ? "riz" : "riv"}_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated + (R.ver || ""))}`;   // ver: a hand redraw
+    const AR = (t) => String(t).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[c]).replace(".", "٫");
+    const zLine = (r) => {
+      const z = r.gz && r.gz.hj;
+      if (z == null) return "";
+      const a = AR(Math.abs(z).toFixed(1));
+      const w = z >= 1 ? `فوق معتاده بانحراف ${a}، وهذه أيام أمطرت فيها الحجاز في ٣٦٪ من الحالات في الاختبار`
+        : z >= 0.5 ? `فوق معتاده قليلًا (${a})` : z > -0.5 ? "قريب من معتاده لهذا الوقت من السنة"
+        : `دون معتاده بانحراف ${a}`;
+      return `<div>النهر عند ساحل جدة ومكة ${w}.</div>`;
+    };
     const show = () => {
       const k = +$("rivDay").value || 0, r = rows[k] || {};
+      $("rivHintZ").hidden = !zm(); $("rivHint").hidden = zm();
       $("rivFig").src = url(k);
       if (rows[k + 1]) { const n = new Image(); n.src = url(k + 1); }
       $("rivDayLabel").textContent = r.d ? dayLab(r.d) : "";
       txRivAt(r.d);
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
       $("rivNow").innerHTML = (r.text ? `<div><b>${r.text}${fut}.</b></div>` : "<div>لا تتوفر بيانات لهذا اليوم.</div>")
+        + (zm() ? zLine(r) : "")
         + (R.first_text ? `<div>${R.first_text}.</div>` : "");
     };
     if (!rivCard.done) {
       rivCard.done = true;
+      $("rivMode").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-m]"); if (!b) return;
+        rivCard.mode = b.dataset.m;
+        $("rivMode").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+        show();
+      });
       $("rivDay").max = Math.max(0, rows.length - 1); $("rivDay").value = todayIdx(R.days);
       $("rivDay").oninput = show;
       $("rivDay")._tOf = (i) => rows[i] && rows[i].d && rows[i].d + "T15";
@@ -4750,7 +4772,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         p.after(b);
       }
       p.classList.toggle("fold", long);
-      if (b) b.hidden = !long;
+      if (b) b.hidden = !long || p.hidden;   // a hidden hint (one of two swapped by a layer button) keeps its button hidden
     });
   }
   let foldT = 0;
