@@ -402,6 +402,9 @@ def draw(path, lat, lon, u, v, cape, m, hgt, z, width_px=1600, cmax=CAPE_MAX, ca
     from matplotlib.colors import LightSource, LinearSegmentedColormap, to_rgba
     from scipy.ndimage import zoom, gaussian_filter
     import figures as F
+    import mapstyle as MS
+    L = MS.LIGHT and DARK_RSF   # Dr. Khalid's light paper (Fahad 11 Dec 2026)
+    BG = MS.BG if L else globals()["BG"]
     fam = _font()
     W, E, S, N = EXTENT
     j = (lat >= S - .5) & (lat <= N + .5)
@@ -419,8 +422,10 @@ def draw(path, lat, lon, u, v, cape, m, hgt, z, width_px=1600, cmax=CAPE_MAX, ca
     shade = LightSource(azdeg=315, altdeg=40).hillshade(h, vert_exag=0.02, dx=1, dy=1)
     lf = gaussian_filter(zoom(sb(m["land"]).astype(float), up, order=1), 3)
     if DARK_RSF:   # land: soft relief grey; sea: dark slate blue, so the sea reads as sea and never as missing data
-        g = (0.17 + 0.22 * shade)[..., None] * np.array([1.0, 0.98, 0.95])
-        ax.imshow(np.clip(np.where((lf > 0.5)[..., None], g, np.array([0.13, 0.19, 0.25])), 0, 1), extent=ext,
+        g = ((0.86 + 0.18 * shade)[..., None] * np.array([0xf3, 0xec, 0xd3]) / 255 if L
+             else (0.17 + 0.22 * shade)[..., None] * np.array([1.0, 0.98, 0.95]))
+        seac = np.array([0xdd, 0xe9, 0xf2]) / 255 if L else np.array([0.13, 0.19, 0.25])
+        ax.imshow(np.clip(np.where((lf > 0.5)[..., None], g, seac), 0, 1), extent=ext,
                   interpolation="bilinear", zorder=0)
     else:
         ax.imshow(np.where(lf > 0.5, 0.18 + 0.32 * shade, 0.07), extent=ext, cmap="gray", vmin=0, vmax=1,
@@ -429,8 +434,8 @@ def draw(path, lat, lon, u, v, cape, m, hgt, z, width_px=1600, cmax=CAPE_MAX, ca
     cp = np.clip(gaussian_filter(zoom(sb(cape), up, order=1), 3), 0, None)
     ax.imshow(cp, extent=ext, cmap=cm, vmin=0, vmax=cmax, alpha=.8, interpolation="bilinear", zorder=1)
     flo, fla = np.linspace(lo[0], lo[-1], h.shape[1]), np.linspace(la[0], la[-1], h.shape[0])
-    ax.contour(flo, fla, lf, levels=[0.5], colors=["#7d8a99"], linewidths=[.6], zorder=2)
-    ax.contour(flo, fla, h, levels=[1500], colors=["#aab3bd"], linewidths=[.4], zorder=2)
+    ax.contour(flo, fla, lf, levels=[0.5], colors=["#111111" if L else "#7d8a99"], linewidths=[.6], zorder=2)
+    ax.contour(flo, fla, h, levels=[1500], colors=["#9a8d6b" if L else "#aab3bd"], linewidths=[.4], zorder=2)
     st = 4
     uu, vv = sb(u)[::st, ::st], sb(v)[::st, ::st]
     LO, LA = np.meshgrid(lo[::st], la[::st])
@@ -443,13 +448,14 @@ def draw(path, lat, lon, u, v, cape, m, hgt, z, width_px=1600, cmax=CAPE_MAX, ca
         L2, A2 = np.meshgrid(lo[::3], la[::3])
         a2 = -0.5 * u2 + 0.866 * v2
         n2 = gaussian_filter(sb(m["sea"]).astype(float), 2)[::3, ::3] > 0.08
-        c2 = np.where(a2 > 1, "#ffc65c", np.where(a2 < -1, "#8ccfff", "#e8edf2"))
+        c2 = (np.where(a2 > 1, "#c2410c", np.where(a2 < -1, "#1f5fa8", "#333333")) if L
+              else np.where(a2 > 1, "#ffc65c", np.where(a2 < -1, "#8ccfff", "#e8edf2")))
         ax.quiver(L2[n2], A2[n2], u2[n2], v2[n2], color=list(c2[n2].ravel()), scale=190, width=0.0042, headwidth=3.4,
                   headlength=3.8, zorder=4, edgecolor=BG, linewidth=0.3)
         u3, v3 = sb(u)[::7, ::7], sb(v)[::7, ::7]
         L3, A3 = np.meshgrid(lo[::7], la[::7])
         f3 = gaussian_filter(sb(m["sea"]).astype(float), 2)[::7, ::7] <= 0.08
-        ax.quiver(L3[f3], A3[f3], u3[f3], v3[f3], color="#c9d0d6", alpha=.32, scale=260, width=0.0026, headwidth=3.6,
+        ax.quiver(L3[f3], A3[f3], u3[f3], v3[f3], color="#444444" if L else "#c9d0d6", alpha=.32, scale=260, width=0.0026, headwidth=3.6,
                   headlength=4, zorder=3)
     else:
         ax.quiver(LO, LA, uu, vv, color=col.ravel(), scale=200, width=0.0040, headwidth=3.4, headlength=3.8, zorder=4,
@@ -468,13 +474,13 @@ def draw(path, lat, lon, u, v, cape, m, hgt, z, width_px=1600, cmax=CAPE_MAX, ca
         band = np.where(sea_f & near_z & (np.abs(A) < 2.2) & (conv > 0), 1.0 - np.abs(A) / 2.2, 0.0)
         band = gaussian_filter(band, 4)
         ax.imshow(np.ma.masked_less(band, .05), extent=ext, cmap=LinearSegmentedColormap.from_list(
-            "meet", [(0, (1, 1, 1, 0)), (1, (1, .93, .85, .55))]), vmin=0, vmax=.8, interpolation="bilinear",
+            "meet", [(0, (1, 1, 1, 0)), (1, (.95, .62, .3, .45) if L else (1, .93, .85, .55))]), vmin=0, vmax=.8, interpolation="bilinear",
             zorder=3.5)
         Am = np.where(sea_f & near_z, A, np.nan)
-        ax.contour(flo, fla, Am, levels=[0], colors=["#fff1c9"], linewidths=[2.0], zorder=5,
-                   path_effects=[pe.withStroke(linewidth=4.5, foreground="#8a3b0c")])
+        ax.contour(flo, fla, Am, levels=[0], colors=["#8a3b0c" if L else "#fff1c9"], linewidths=[2.0], zorder=5,
+                   path_effects=[pe.withStroke(linewidth=4.5, foreground="#fff1c9" if L else "#8a3b0c")])
         x0, yl = xs.min() - .3, z - (.75 if abs(z - 19.62) < .8 else 0)   # clear of Port Sudan's name
-        ax.text(x0, yl, "Meeting zone", ha="right", va="center", fontsize=10, color="#ffd9a0", family=fam,
+        ax.text(x0, yl, "Meeting zone", ha="right", va="center", fontsize=10, color="#8a3b0c" if L else "#ffd9a0", family=fam,
                 path_effects=[pe.withStroke(linewidth=3, foreground=BG)], zorder=6)
     elif len(xs) and 15 < z < 27:
         x0, x1 = xs.min() - .2, xs.max() + .2
@@ -489,7 +495,7 @@ def draw(path, lat, lon, u, v, cape, m, hgt, z, width_px=1600, cmax=CAPE_MAX, ca
             dx, dy, ha, va = {"e": (.16, 0, "left", "center"), "w": (-.16, 0, "right", "center"),
                               "n": (0, .16, "center", "bottom")}[SIDE.get(nm, "e")]
             ax.plot(x, y, "o", ms=3.6, color="#ffffff", mec=BG, mew=.8, zorder=6)
-            ax.text(x + dx, y + dy, F.en(nm), ha=ha, va=va, fontsize=11, color="#f2f5f8", family=fam,
+            ax.text(x + dx, y + dy, F.en(nm), ha=ha, va=va, fontsize=11, color=MS.INK if L else "#f2f5f8", family=fam,
                     path_effects=[pe.withStroke(linewidth=3.2, foreground=BG)], zorder=6)
             continue
         ax.plot(x, y, "o", ms=2.6, color="#ffffff", mec=BG, mew=.6, zorder=6)
@@ -531,7 +537,7 @@ def _finish(ax, fig, path, card, W, E, S, N, plt):
     if card:   # the card style title box (Fahad, 19 Nov 2026)
         import figures as F
         F.card_frame(fig, *card)
-    fig.savefig(path, dpi=200, facecolor=BG)
+    fig.savefig(path, dpi=200, facecolor=(__import__("mapstyle").BG if __import__("mapstyle").LIGHT else BG))
     plt.close(fig)
     try:
         from PIL import Image
