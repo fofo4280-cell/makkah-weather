@@ -51,6 +51,10 @@ if _MS.LIGHT:   # Dr. Khalid's light paper (Fahad 11 Dec 2026): pale to deep gre
     # no lift / sink shading at all (Fahad 11 Dec 2026: «اللون الاحمر احذفه.. أستطيع قراءة خطوط الكنتور في طبقة
     # 500»، ثم «حتى الأزرق احذفه»): the jet greens and the 500 hPa heights only
 SHOW_DIV = not _MS.LIGHT
+# the lift places again without colour (Fahad 12 Dec 2026, «اماكن الرفع»): a soft grey dotted fill and a dashed ink
+# edge where the upper divergence is DIV_ON or more; False hides them (green and 500 heights only)
+LIFT_INK = _MS.LIGHT
+SHOW_NAMES = False   # no city names on the jet map (Fahad 12 Dec 2026: «احذف اسماء المدن لا احتاجها»)
 _G = {}
 
 
@@ -122,6 +126,14 @@ def draw(path, lat, lon, f, div, spd, when=None):
     if SHOW_DIV:
         ax.imshow(zoom(d, 2, order=1), extent=ext, origin="upper", cmap=dcm, vmin=-DIV_MAX, vmax=DIV_MAX,
                   interpolation="bilinear", transform=pc, zorder=2)
+    elif LIFT_INK:
+        import matplotlib as _mpl
+        _mpl.rcParams["hatch.color"] = (0.15, 0.15, 0.15, 0.55)
+        _mpl.rcParams["hatch.linewidth"] = 0.6
+        ax.contourf(lon, lat, d, levels=[DIV_ON, 99], colors=[(0.2, 0.2, 0.2, 0.10)], hatches=["...."],
+                    transform=pc, zorder=2)
+        ax.contour(lon, lat, d, levels=[DIV_ON], colors=["#1d1d1d"], linewidths=0.9, linestyles=[(0, (4, 2.5))],
+                   alpha=0.8, transform=pc, zorder=2)
     # jet direction: faint streamlines where the wind is 40 m/s or more
     u, v = f["u250"].copy(), f["v250"].copy()
     u[spd < 40], v[spd < 40] = np.nan, np.nan
@@ -140,7 +152,7 @@ def draw(path, lat, lon, f, div, spd, when=None):
     MS.overlay(ax, cities=False, grid=False)
     halo = [pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, .85) if MS.LIGHT else (0, 0, 0, .8))]
     w, e, s, n = EXTENT
-    for name, y, x, side in PLACES:
+    for name, y, x, side in (PLACES if SHOW_NAMES else []):
         if not (w < x < e and s < y < n):
             continue
         ax.plot([x], [y], marker="o", markersize=4.2, color="#ffffff", markeredgecolor="#111111", markeredgewidth=.7,
