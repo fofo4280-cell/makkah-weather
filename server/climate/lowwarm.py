@@ -115,7 +115,7 @@ def run(gfs_fields, cycle, days, fig_dir, log=print):
             prev = None
             continue
         if CG is not None and f["t2"].shape[0] == 181:
-            G[d] = (index(f, d, CG), f["u8"], f["v8"])
+            G[d] = (index(f, d, CG), f["u8"], f["v8"], f.get("cape"))
         f = {n: a[J0:J1] for n, a in f.items()}
         i = index(f, d, C)
         IF[d], UV[d] = i, (f["u8"], f["v8"])
@@ -191,7 +191,7 @@ def past_index(gfs_fields, day0, C, log=print, CG=None, G=None):
             if b <= 10:
                 f = gfs_fields(d.strftime("%Y%m%d") + "12", 0, res="1p00", fields=FIELDS[:7])
                 if CG is not None and G is not None and f["t2"].shape[0] == 181:
-                    G[d] = (index(f, d, CG), f["u8"], f["v8"])
+                    G[d] = (index(f, d, CG), f["u8"], f["v8"], None)
                 f = {n: a[J0:J1] for n, a in f.items()}
                 out[d] = index(f, d, C)
                 uv[d] = (f["u8"], f["v8"])
@@ -258,12 +258,80 @@ MOVE_W1 = (180, 268, -10, 10)
 MOVE_MIN = 1.0
 
 
+# Dr. Khalid's main Warm/Cold Event map, matched (Fahad, 11 Dec 2026): 14 of his GFS frames (12-24 Dec 2026, colours
+# read back to numbers) correlate 0.89-0.92 with the 800 hPa VELOCITY POTENTIAL (+ = low-level convergence = his warm
+# event, deep convection favoured; - = divergence = cold event); theta-e, as value or anomaly, adds nothing (0.90 ->
+# 0.91). Tested on the Kingdom's wet weeks (top third of the month): west sectors (W1+W2) minus east (E1+E2), 10 S-
+# 10 N, 3-day mean, top third -> week starting 3 / 5 days later wet 47 / 44 % against 16 / 18 % in the bottom third
+# (ERA5 850 hPa 1998-2022), 53 / 49 % against 26 / 29 % (GFS 800 hPa 12 UTC analyses Oct 2021-Dec 2026, base 36 %);
+# within MJO classes too (suppressive phases 49 vs 16 %, weak MJO 41 vs 16 %); 18 of 22 seasons. Thresholds = the GFS
+# Nov-Apr terciles of W-E (10^6 m2/s). The forecast of this signal is not yet scored, so it is said without a %.
+CHI_SUP, CHI_SUPR = -5.19, -9.64
+CHI_SECTORS = {"E1": (0, 88), "E2": (90, 178), "W1": (180, 268), "W2": (270, 358)}
+_CHI = {}
+
+
+def chi800(u, v):
+    """velocity potential of the 800 hPa wind on the 1 degree globe (rows 90 N .. 90 S), 10^6 m2/s, area mean 0;
+    sign: + where the wind converges"""
+    import scipy.sparse as sp
+    import scipy.sparse.linalg as spl
+    a, dl = 6.371e6, np.radians(1.0)
+    la = np.radians(np.arange(90, -91, -1.0))
+    nlat, nlon = 181, 360
+    if "solve" not in _CHI:
+        rows, cols, vals = [], [], []
+        jj, ii = np.meshgrid(np.arange(nlat), np.arange(nlon), indexing="ij")
+        k = (jj * nlon + ii).ravel()
+        c = np.maximum(np.cos(la), 1e-3)[jj].ravel()
+        wx = 1 / (a * a * c * c * dl * dl)
+        diag = -2 * wx
+        for di in (-1, 1):
+            rows.append(k); cols.append((jj * nlon + (ii + di) % nlon).ravel()); vals.append(wx)
+        for dj in (-1, 1):
+            ok = ((jj + dj >= 0) & (jj + dj < nlat)).ravel()
+            jn = np.clip(jj + dj, 0, nlat - 1).ravel()
+            cm = np.cos((la[jj.ravel()] + la[jn]) / 2) / (a * a * c * dl * dl)
+            rows.append(k[ok]); cols.append((jn * nlon + ii.ravel())[ok]); vals.append(cm[ok]); diag = diag - np.where(ok, cm, 0)
+        rows.append(k); cols.append(k); vals.append(diag)
+        A = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(nlat * nlon,) * 2)
+        _CHI["solve"] = spl.factorized((A + sp.identity(nlat * nlon) * 1e-18).tocsc())
+    lat = la[:, None]
+    dx = dl * a * np.maximum(np.cos(lat), 1e-3)
+    D = (np.roll(u, -1, 1) - np.roll(u, 1, 1)) / (2 * dx) + np.gradient(v * np.cos(lat), axis=0) / (-dl * a) / np.maximum(np.cos(lat), 1e-3)
+    w = np.cos(lat) * np.ones_like(D)
+    D = D - np.average(D, weights=w)
+    x = _CHI["solve"](D.ravel()).reshape(nlat, nlon)
+    x = x - np.average(x, weights=w)
+    return (x / 1e6).astype(np.float32)
+
+
+def chi_sectors(c):
+    la = np.arange(90, -91, -1.0)
+    j = (la >= -10) & (la <= 10)
+    w = np.cos(np.radians(la[j]))
+    lo = np.arange(360.0)
+    return {k: float((c[j][:, (lo >= a) & (lo <= b)].mean(1) * w).sum() / w.sum()) for k, (a, b) in CHI_SECTORS.items()}
+
+
+def chi_class(we):
+    return None if we is None else "sup" if we >= CHI_SUP else "supr" if we <= CHI_SUPR else "mid"
+
+
 def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None):
     UP = UP or {}
     G = G or {}
     B = {d: box_mean(i) for d, i in IF.items()}
     BE = {d: box_mean(i, MOVE_E2) for d, i in IF.items()}
     BW = {d: box_mean(i, MOVE_W1) for d, i in IF.items()}
+    CH, SEC = {}, {}
+    for x, g in G.items():
+        try:
+            CH[x] = chi800(g[1], g[2])
+            SEC[x] = chi_sectors(CH[x])
+        except Exception as e:  # noqa: BLE001
+            log("lowwarm chi800", x, "failed:", repr(e))
+    WE = {x: s_["W1"] + s_["W2"] - s_["E1"] - s_["E2"] for x, s_ in SEC.items()}
     rows = []
     for k, d in enumerate(days):
         c = week_change(B, d)
@@ -272,13 +340,26 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None):
         if ce is not None and cw is not None:
             rows[-1]["mv"] = round(cw - ce, 2)
             rows[-1]["move"] = bool(ce < 0 and cw - ce >= MOVE_MIN)
+        w3 = [WE.get(d - timedelta(days=x)) for x in (0, 1, 2)]
+        if None not in w3:
+            we = sum(w3) / 3
+            rows[-1]["we"] = round(we, 2)
+            rows[-1]["wcls"] = chi_class(we)
+            rows[-1]["sec"] = {k: round(sum(SEC[d - timedelta(days=x)][k] for x in (0, 1, 2)) / 3, 2) for k in CHI_SECTORS}
         uv = UV.get(d, (None, None))
         # the maps: pole to pole when the whole-globe index is there (G), else the 45 N .. 45 S band
         FX = {x: g[0] for x, g in G.items()} if d in G else IF
-        guv = G[d][1:] if d in G else uv
+        guv = G[d][1:3] if d in G else uv
         y1, y7 = d - timedelta(days=1), d - timedelta(days=7)
-        jobs = [("lwG", FX.get(d)), ("lwGd", FX[d] - FX[y1] if d in FX and y1 in FX else None),
-                ("lwg", FX[d] - FX[y7] if d in FX and y7 in FX else None)]
+        if d in CH:          # Dr. Khalid's maps: the low-level convergence potential (matched 0.9), its changes, CAPE x it
+            cz = CH[d] / max(float(CH[d][45:136].std()), 1e-6)
+            cp = G[d][3]
+            jobs = [("lwG", CH[d]), ("lwGd", CH[d] - CH[y1] if y1 in CH else None),
+                    ("lwg", CH[d] - CH[y7] if y7 in CH else None),
+                    ("lwc", np.sqrt(np.maximum(cp, 0)) * cz if cp is not None else None)]
+        else:
+            jobs = [("lwG", FX.get(d)), ("lwGd", FX[d] - FX[y1] if d in FX and y1 in FX else None),
+                    ("lwg", FX[d] - FX[y7] if d in FX and y7 in FX else None)]
         for kind, fld in jobs:
             if fld is None:
                 continue
@@ -286,6 +367,8 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None):
                 draw_global(fld, kind, os.path.join(fig_dir, f"{kind}_{k:02d}.png"), *guv, day=d)
             except Exception as e:  # noqa: BLE001
                 log("lowwarm global map", kind, d, "failed:", repr(e))
+        if d in CH:
+            rows[-1]["cst"] = _cstats(CH[d])
         if d in IF:
             rows[-1]["st"] = stats_global(IF[d])
             if d - timedelta(days=1) in IF:
@@ -304,7 +387,7 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None):
         cf = pool_conf(k, r["ch"]) if k else None
         r["conf"] = list(cf) if cf else None
     out["read"] = pool_read(rows)
-    log("lowwarm pool week:", [(r["d"][5:], r["ch"], r["cls"]) for r in rows[:9]])
+    log("lowwarm pool week:", [(r["d"][5:], r["ch"], r["cls"], r.get("we"), r.get("wcls")) for r in rows[:12]])
     return out
 
 
@@ -316,6 +399,34 @@ def _ard(d):
     return f"{ar(d.day)} {AR_MONTHS[d.month - 1]}"
 
 
+def _chi_read(rows):
+    """Dr. Khalid's warm/cold event by sector (800 hPa convergence): today and the model's next change"""
+    w0 = rows[0].get("wcls")
+    if w0 is None:
+        return None
+    if w0 == "sup":
+        t = ("التقاء الرياح الدنيا عند ٨٠٠ (الحدث الدافئ بمنهج الدكتور خالد) أقوى في القطاعين الغربيين منه في الشرقيين، "
+             "وهي إشارة داعمة: تاريخيًا يصير الأسبوع الذي يبدأ بعد ٣ إلى ٥ أيام ممطرًا في نحو ٥٠٪ من المرات مقابل نحو ٢٧٪ في العكس.")
+    elif w0 == "supr":
+        t = ("التقاء الرياح الدنيا عند ٨٠٠ (الحدث الدافئ بمنهج الدكتور خالد) متركز في القطاعين الشرقيين، المحيط الهندي "
+             "والقارة البحرية، وهي إشارة كابحة: تاريخيًا لا يصير الأسبوع الذي يبدأ بعد ٣ إلى ٥ أيام ممطرًا إلا في نحو ٢٧٪ من المرات.")
+    else:
+        t = "التقاء الرياح الدنيا عند ٨٠٠ (الحدث الدافئ بمنهج الدكتور خالد) متوازن بين القطاعات الشرقية والغربية، فالإشارة محايدة."
+    fut = [(k, r) for k, r in enumerate(rows[1:13], 1) if r.get("wcls")]
+    if w0 == "sup":
+        a = next((r for k, r in fut if r["wcls"] == "supr"), None)
+        if a:
+            t += f" ويتوقع النموذج الأمريكي أن يتركز في الشرقيين قرابة {_ard(_d(a['d']))} فتصير كابحة"
+            b = next((r for k, r in fut if r["d"] > a["d"] and r["wcls"] == "sup"), None)
+            t += (f"، ثم يعود إلى الغربيين قرابة {_ard(_d(b['d']))}" if b else "") + " (توقع لم تُقَس دقته بعد)."
+    else:
+        b = next((r for k, r in fut if r["wcls"] == "sup"), None)
+        if b:
+            t += (f" ويتوقع النموذج الأمريكي عودته إلى الغربيين قرابة {_ard(_d(b['d']))}، فيكون الدعم المرجح بعده بثلاثة "
+                  "إلى خمسة أيام (توقع لم تُقَس دقته بعد).")
+    return t
+
+
 def pool_read(rows):
     """the line under the map, in the report and on the tropical verdict card (Arabic)"""
     from report2 import ar
@@ -323,6 +434,7 @@ def pool_read(rows):
         return None
     r0, d0 = rows[0], _d(rows[0]["d"])
     c = rows[0]["cls"]
+    lead = _chi_read(rows)
     if c == "cool":
         t = ("الحدث البارد يتقدم نحو الحوض الدافئ (القارة البحرية وغرب الهادئ) خلال الأسبوع الماضي، وهي إشارة داعمة: "
              "تاريخيًا يصير الأسبوع الذي يبدأ بعد ٣ إلى ٧ أيام أكثر مطرًا من المعتاد في نحو ٤٥٪ من المرات مقابل ٢٥٪ "
@@ -350,6 +462,8 @@ def pool_read(rows):
         t += (" والحدث الدافئ ينتقل خلال الأسبوع من القطاع الشرقي الثاني إلى الغربي الأول، "
               "وهي إشارة داعمة: تاريخيًا يصير الأسبوع الذي يبدأ بعد ٣ إلى ٥ أيام ممطرًا في ٤٤ إلى ٥٤٪ من المرات "
               "مقابل نحو ٣٦٪ في غيرها.")
+    if lead:
+        t = lead + " ومن جهة الحوض نفسه: " + t
     if c != "cool":
         # a coming cooling is said only when its tested confidence is high or medium (never a low-confidence call)
         nx = next(((k, r) for k, r in enumerate(rows[1:11], 1) if r["cls"] == "cool" and pool_conf(k, r["ch"])), None)
@@ -361,18 +475,21 @@ def pool_read(rows):
     return t
 
 
-GLOBAL_VMAX = {"lwG": 10.0, "lwGd": 5.0, "lwg": 7.0}
+GLOBAL_VMAX = {"lwG": 6.0, "lwGd": 2.0, "lwg": 4.0, "lwc": 60.0}
 GLOBAL_SIGMA = 3.0                     # display smoothing in degrees (his maps are smooth planetary patterns)
 SECTORS_G = ((45, "MJO east 1"), (135, "MJO east 2"), (225, "MJO west 1"), (315, "MJO west 2"))
 
 
-GLOBAL_TITLE = {"lwG": "Warm/Cold Event index (at 2m/800hPa)",
-                "lwGd": "Change of Warm/Cold Event index (at 2m/800hPa) - 24-hour change",
-                "lwg": "Change of Warm/Cold Event index (at 2m/800hPa) - 7-day change"}
+GLOBAL_TITLE = {"lwG": "Warm/Cold Event (800 hPa convergence potential)",
+                "lwGd": "Change of Warm/Cold Event (800 hPa) - 24-hour change",
+                "lwg": "Change of Warm/Cold Event (800 hPa) - 7-day change",
+                "lwc": "Convective Available Potential Energy Proxy (sqrt CAPE x Warm/Cold Event)"}
 GLOBAL_KEY = {"lwG": ("Shallow / Suppressed Convection  (Cold Event)", "Deep Convection Favored  (Warm Event)"),
               "lwGd": ("Change of Shallow / Suppressed Convection  (Cold Event)", "Change of Deep Convection Favored  (Warm Event)"),
-              "lwg": ("Cold Event advancing over the week", "Warm Event advancing over the week")}
-GLOBAL_BOX = {"lwG": "WARM / COLD EVENT", "lwGd": "24-H CHANGE", "lwg": "7-DAY CHANGE"}
+              "lwg": ("Cold Event advancing over the week", "Warm Event advancing over the week"),
+              "lwc": ("CAPE under a Cold Event", "CAPE under a Warm Event")}
+GLOBAL_BOX = {"lwG": "WARM / COLD EVENT", "lwGd": "24-H CHANGE", "lwg": "7-DAY CHANGE", "lwc": "CAPE PROXY"}
+GLOBAL_UNITS = {"lwG": "Units: 10^6 m²/s", "lwGd": "Units: 10^6 m²/s", "lwg": "Units: 10^6 m²/s", "lwc": "Units: m/s x event (standardised)"}
 
 
 def _lonE(lo):
@@ -406,13 +523,13 @@ def draw_global(field, kind, path, u=None, v=None, day=None):
         sp.set_edgecolor("#bdb7aa"); sp.set_linewidth(.8)
     vmax = GLOBAL_VMAX[kind]
     f = gaussian_filter(np.nan_to_num(field), GLOBAL_SIGMA * .7, mode=("nearest", "wrap"))
-    f = np.concatenate([f[:, 180:], f[:, :180]], axis=1)          # columns from 180 E, so x = lon - 180
+    # map x = lon - 180 in the date-line-centred projection, so column 0 (0 E) sits at x = -180: no column shift
     fine = zoom(f, 3, order=3)
     im = ax.imshow(np.clip(fine, -vmax, vmax), extent=[-180.5, 179.5, la[-1] - .5, la[0] + .5], origin="upper",
                    cmap=_cmap(), norm=Normalize(-vmax, vmax), interpolation="bilinear", transform=pc180, zorder=1)
     if u is not None and u.shape[0] == ny:
-        uu = np.concatenate([u[:, 180:], u[:, :180]], axis=1)[::-1]
-        vv = np.concatenate([v[:, 180:], v[:, :180]], axis=1)[::-1]
+        uu = u[::-1]
+        vv = v[::-1]
         spd = np.hypot(uu, vv)
         lw = np.clip(.3 + 1.6 * spd / max(float(np.nanpercentile(spd, 98)), 1e-6), .3, 1.9)
         Axes.streamplot(ax, np.arange(-180.0, 180.0), la[::-1], uu, vv, density=(5.5, 2.6), color=(1, 1, 1, .85),
@@ -449,11 +566,13 @@ def draw_global(field, kind, path, u=None, v=None, day=None):
         fig.text(.99, .925, f"GFS 12 UTC  •  {day:%Y-%m-%d}", fontproperties=fp, fontsize=9.5, color=MUTED,
                  ha="right", va="bottom", style="italic")
     # figures of the day (bottom left box inside the map)
-    st = _gstats(field, la)
-    word = "strengthening" if kind != "lwG" else "warm event"
-    hi = "largest rise" if kind != "lwG" else "warmest"
-    lo_ = "largest fall" if kind != "lwG" else "coldest"
-    txt = (f"{GLOBAL_BOX[kind]}  •  {word} over {st[0]}% of ±{int(la[0])}°  •  mean {'change ' if kind != 'lwG' else ''}{st[1]:+.2f}\n"
+    bb = (la <= 45) & (la >= -45)                 # his box counts 45 N .. 45 S
+    st = _gstats(field[bb], la[bb])
+    lvl = kind in ("lwG", "lwc")
+    word = "strengthening" if not lvl else "warm event"
+    hi = "largest rise" if not lvl else "warm peak"
+    lo_ = "largest fall" if not lvl else "cold peak"
+    txt = (f"{GLOBAL_BOX[kind]}  •  {word} over {st[0]}% of ±45°  •  band mean {'change ' if not lvl else ''}{st[1]:+.2f}\n"
            f"{hi} {st[2][0]:+.1f} at {_lonE(st[2][1])} {abs(st[2][2]):g}°{'N' if st[2][2] >= 0 else 'S'}  •  "
            f"{lo_} {st[3][0]:+.1f} at {_lonE(st[3][1])} {abs(st[3][2]):g}°{'N' if st[3][2] >= 0 else 'S'}")
     ax.text(.008, .03, txt, transform=ax.transAxes, fontproperties=fb, fontsize=7.6, color=INK, ha="left",
@@ -469,9 +588,20 @@ def draw_global(field, kind, path, u=None, v=None, day=None):
     cold, warm = GLOBAL_KEY[kind]
     fig.text(.2, .012, cold, fontproperties=fb, fontsize=8, color=COLD_INK, ha="left", va="bottom")
     fig.text(.86, .012, warm, fontproperties=fb, fontsize=8, color=WARM_INK, ha="right", va="bottom")
-    fig.text(.53, .012, "Units: dimensionless", fontproperties=fb, fontsize=8, color=MUTED, ha="center", va="bottom")
+    fig.text(.53, .012, GLOBAL_UNITS.get(kind, "Units: dimensionless"), fontproperties=fb, fontsize=8, color=MUTED, ha="center", va="bottom")
     _save(fig, path)
     plt.close(fig)
+
+
+def _cstats(c):
+    """the figures of his box over 45 N .. 45 S: warm-event coverage, band mean, warm and cold peaks (lon E, lat)"""
+    la = np.arange(45, -46, -1.0)
+    b = c[45:136]
+    w = np.cos(np.radians(la))[:, None] * np.ones_like(b)
+    jx, ix = np.unravel_index(np.argmax(b), b.shape)
+    jn, i_n = np.unravel_index(np.argmin(b), b.shape)
+    return {"cov": round(100 * float((w * (b > 0)).sum() / w.sum())), "mean": round(float((w * b).sum() / w.sum()), 2),
+            "max": [round(float(b[jx, ix]), 1), int(ix), float(la[jx])], "min": [round(float(b[jn, i_n]), 1), int(i_n), float(la[jn])]}
 
 
 def _gstats(a, la):
