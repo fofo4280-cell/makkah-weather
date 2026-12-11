@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261211wp2">
+<link rel="stylesheet" href="style.css?v=20261211wp3">
 </head>
 <body>
 <div class="app">
@@ -209,8 +209,8 @@
             <button data-l="lwG" class="on">المؤشر</button><button data-l="lwGd">تغير ٢٤ ساعة</button><button data-l="lwg">تغير الأسبوع</button>
           </div>
           <div class="mapv" id="poolV" hidden></div>
-          <div class="figwrap dk" id="poolFigWrap" dir="ltr"><a id="poolFigLink" target="_blank" rel="noopener"><img loading="lazy" id="poolFig" alt="خريطة الحدث الدافئ والبارد حول الكرة"></a></div>
-          <p class="pool-swipe">اسحب الخريطة أفقيًا لترى المحيط الهادئ والأمريكتين.</p>
+          <div class="figwrap dk" id="poolFigWrap" dir="ltr"><a id="poolFigLink" target="_blank" rel="noopener"><img loading="lazy" id="poolFig" data-fit="1" alt="خريطة الحدث الدافئ والبارد حول الكرة"></a></div>
+          <p class="pool-swipe">اضغط الخريطة لتفتح بملء الشاشة مع زر التشغيل، وأدر الهاتف أفقيًا لرؤية أوضح.</p>
           <div class="legend mjo-legend" id="poolLegend" hidden></div>
           <div class="mjo-time">
             <input type="range" id="poolDay" min="0" max="15" value="0" dir="ltr" aria-label="اليوم">
@@ -455,7 +455,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261211wp2"></script>
+<script src="app.js?v=20261211wp3"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>

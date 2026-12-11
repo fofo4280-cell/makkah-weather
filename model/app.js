@@ -4763,8 +4763,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     bar.hidden = !(cb.length === 3 && cb.every(Boolean));
     z.classList.toggle("has-bar", !bar.hidden);
     let first = true;
+    const fit = !!(img && img.dataset.fit);   // a whole-globe map: the whole picture on the screen at once (Fahad, 11 Dec 2026)
+    im.classList.toggle("fit", fit);
+    if (fit) im.style.width = "";
     im.onload = () => {
-      if (!first) return;   // a new frame keeps the place the reader scrolled to
+      if (!first || fit) return;   // a new frame keeps the place the reader scrolled to
       first = false;
       // about two and a half phone widths, never beyond the picture's own pixels, and never shorter than the screen allows
       const w = Math.min(im.naturalWidth, Math.max(innerWidth, Math.round(innerWidth * 2.5)));
