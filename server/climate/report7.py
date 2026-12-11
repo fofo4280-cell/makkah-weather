@@ -506,6 +506,65 @@ def _background(st):
 
 
 def _warn1(C):
+    """stage 1, the tropical warning, from the doctor's wheel (wheel.py; Fahad 11 Dec 2026: one tropical reference for
+    the whole site) and its four-stage Hovmoller departure (the earlier 7-10 day warning). Falls back to the old index
+    (_warn1_tv) on a night without the wheel"""
+    import wheel as WH
+    st, d0 = C["st"], C["day0"]
+    wh = WH.of(st)
+    v = WH.verdict(wh)
+    if not v:
+        return _warn1_tv(C)
+    now = v["now"]
+    AREA = WH.WHERE
+    said = []
+    if now == "weak":
+        said.append(f"عجلة المراحل الثماني من مؤشر الدكتور: التذبذب ضعيف (السعة {_sn(v['amp'])})، فلا طور مؤثر")
+    else:
+        word = {"sup": "داعم", "supr": "كابح", "sup6": "تمهيد ودعم ضعيف", "mid": "طور انتقالي"}[now]
+        said.append(f"عجلة المراحل الثماني من مؤشر الدكتور: الطور {ar(int(v['phase']))} فوق {AREA[v['phase']]} بسعة "
+                    f"{_sn(v['amp'])}، {word}")
+    sup_from = None
+    if now == "sup":
+        sup_from = d0
+        said.append(f"ويستمر الدعم حتى نحو {ar_date(_d(v['until']), weekday=False)} (ثقة {v['until_conf']})" if v.get("until")
+                    else "ويستمر الدعم إلى آخر مدى توقع العجلة (١٥ يومًا)")
+    elif v.get("ret"):
+        sup_from = _d(v["ret"])
+        said.append(f"وتبلغ العجلة الطور الداعم {ar(int(v['ret_phase']))} نحو {ar_date(sup_from, weekday=False)} "
+                    f"(ثقة {v['ret_conf']})")
+    elif v.get("last"):
+        L = v["last"]
+        said.append(f"ولا تبلغ العجلة الأطوار الداعمة خلال مدى توقعها، وفي آخره ({ar_date(_d(L['d']), weekday=False)}) "
+                    f"الطور {ar(int(L['phase']))} فوق {AREA[L['phase']]}")
+    hv = (wh or {}).get("hov") or {}
+    if hv.get("now") in ("warm", "cold"):     # short here: the full departure reading is in the section's verdict
+        said.append("ومخطط التباين الرباعي: " + ("تباين الغرب دافئ، داعم بعد ٧ إلى ١٠ أيام" if hv["now"] == "warm"
+                                                  else "تباين الشرق دافئ، كابح بعد ٧ إلى ١٠ أيام"))
+    if sup_from is not None:
+        said.append(f"فارتفاع الرطوبة فوق المملكة مرجح من نحو {ar_date(sup_from + timedelta(days=3), weekday=False)}، "
+                    "ويبقى نحو عشرة أيام بعد آخر يوم داعم")
+    said.append("في اختبار ٢٥ موسمًا كان الأسبوع الذي يبدأ بعد ٣ أيام ممطرًا في ٤٥٪ من المرات في الأطوار الداعمة "
+                "مقابل ١٤٪ في الكابحة، والطور الداعم يجهّز الرطوبة ولا يرفع المطر وحده دون أخدود")
+    bg = _background(st)
+    if bg:
+        said.append(bg)
+    early = hv.get("now") == "warm"
+    if now == "sup":
+        return said, "نعم، إنذار مداري قائم: الرطوبة مرجحة الارتفاع، والمطر ينتظر الأخدود"
+    if v.get("ret") and v["ret_conf"] == "عالية":
+        return said, f"إنذار مداري مرتقب نحو {ar_date(_d(v['ret']), weekday=False)} بثقة عالية"
+    if v.get("ret") and v["ret_conf"] == "متوسطة":
+        return said, (f"إنذار مداري مبدئي نحو {ar_date(_d(v['ret']), weekday=False)} بثقة متوسطة"
+                      + ("، ويؤيده تباين الغرب الدافئ" if early else "") + "، يُثبَّت حين يقترب إلى أسبوع")
+    if early:
+        return said, "إنذار مبكر من مخطط التباين: تباين الغرب دافئ، والعجلة لم تبلغ الأطوار الداعمة بعد"
+    if v.get("ret"):
+        return said, "إشارة بعيدة منخفضة الثقة، تُتابع ولا ترفع الإنذار"
+    return said, "لا إنذار مداري: " + ("الطور الحالي كابح" if now == "supr" else "الحالة الحالية غير داعمة")
+
+
+def _warn1_tv(C):
     """stage 1, the tropical warning: the tropical verdict of our MJO index (tropverdict.py) and the moisture it
     makes likely 7-10 days on"""
     st, d0 = C["st"], C["day0"]

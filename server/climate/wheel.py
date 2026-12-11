@@ -116,10 +116,169 @@ def cls(r):
     return "sup" if r["phase"] in SUP else "supr" if r["phase"] in SUPR else "sup6" if r["phase"] == 6 else "mid"
 
 
+def of(st):
+    """the wheel of the night (st.lowwarm.pool.wheel) or None"""
+    return ((((st or {}).get("lowwarm") or {}).get("pool") or {}).get("wheel")) or None
+
+
+def day_row(wh, d):
+    """the wheel row of day d (analysed or forecast), or None out of range"""
+    if not wh:
+        return None
+    s = d.isoformat() if hasattr(d, "isoformat") else d
+    for r in (wh.get("obs") or []) + (wh.get("fc") or []):
+        if r["d"] == s:
+            return r
+    return None
+
+
+CONF = ((7, "عالية"), (12, "متوسطة"), (15, "منخفضة"))    # 204 GFS runs Nov-Mar 2022-26 (COR 0.88 d7, 0.80 d10, 0.64 d15)
+
+
+def conf(lead):
+    for n, w in CONF:
+        if lead <= n:
+            return w
+    return "منخفضة"
+
+
+def verdict(wh):
+    """now / return of support / end of support from the wheel, the one tropical reference (Fahad 11 Dec 2026)"""
+    if not wh or not wh.get("obs"):
+        return None
+    o, fc = wh["obs"][-1], wh.get("fc") or []
+    d0 = date.fromisoformat(o["d"])
+    v = {"d": o["d"], "phase": o["phase"], "amp": o["amp"], "now": cls(o), "ret": None, "until": None}
+    if v["now"] == "sup":
+        end = next((r for r in fc if cls(r) != "sup"), None)
+        if end:
+            v["until"] = end["d"]
+            v["until_conf"] = conf((date.fromisoformat(end["d"]) - d0).days)
+    else:
+        nxt = next((r for r in fc if cls(r) == "sup"), None)
+        if nxt:
+            v["ret"] = nxt["d"]
+            v["ret_lead"] = (date.fromisoformat(nxt["d"]) - d0).days
+            v["ret_conf"] = conf(v["ret_lead"])
+            v["ret_phase"] = nxt["phase"]
+    if fc:
+        v["last"] = {"d": fc[-1]["d"], "phase": fc[-1]["phase"], "amp": fc[-1]["amp"]}
+    return v
+
+
+def unified(st, day0=None):
+    """ONE tropical verdict for the report (Fahad 11 Dec 2026, «وحد القراءة ... منظومة قوية دقيقة»): every tested
+    signal of the doctor's chain placed on its own lead window, counted for and against, each with its test result;
+    nothing untested decides. Windows: (a) the week that starts in 3 days (wheel phase L3 45/14 %, W-E 800 hPa
+    convergence level live 53/26 %, Maritime Continent 7-day change live 48/26 %, IO 800 hPa wind 42/23 %, a coming
+    cooling forecast with its tested confidence); (b) the week after 7-10 days (four-stage departure 44/24 %);
+    (c) beyond, the wheel's return (forecast, then projection). Returns {"p": text, "a": verdict word of (a),
+    "b": verdict word of (b)} or None"""
+    from report2 import ar
+    import lowwarm as LW
+    wh = of(st)
+    if not wh or not wh.get("obs"):
+        return None
+    pool = ((st.get("lowwarm") or {}).get("pool") or {})
+    rows = pool.get("rows") or []
+    o = wh["obs"][-1]
+    d0 = day0 or date.fromisoformat(o["d"])
+    if not isinstance(d0, date):
+        d0 = date.fromisoformat(str(d0))
+    pc = lambda x: f"{ar(x)}٪"
+    A, B = [], []                       # (+1 / -1, phrase)
+    c = cls(o)
+    if c in ("sup", "sup6"):
+        A.append((1, f"العجلة في الطور {ar(o['phase'])} الداعم ({pc(WET[o['phase']])})"))
+    elif c == "supr":
+        A.append((-1, f"العجلة في الطور {ar(o['phase'])} الكابح ({pc(WET[o['phase']])})"))
+    r0 = rows[0] if rows else {}
+    if r0.get("wcls") == "sup":
+        A.append((1, "الحدث الدافئ عند ٨٠٠ يتركز في القطاعين الغربيين (٥٣٪)"))
+    elif r0.get("wcls") == "supr":
+        A.append((-1, "الحدث الدافئ عند ٨٠٠ يتركز في القطاعين الشرقيين (٢٦٪)"))
+    if r0.get("cls") == "cool":
+        A.append((1, "الحدث البارد يتقدم نحو الحوض الدافئ (٤٨٪)"))
+    elif r0.get("cls") == "warm":
+        A.append((-1, "الحوض الدافئ يتدفأ (٢٦٪)"))
+    else:
+        nx = next(((k, r) for k, r in enumerate(rows[1:8], 1)
+                   if r.get("cls") == "cool" and LW.pool_conf(k, r["ch"])), None)
+        if nx:
+            k, r = nx
+            w, cp = LW.pool_conf(k, r["ch"])
+            A.append((1, f"تقدم الحدث البارد المتوقع نحو الحوض قرابة {_ard(r['d'])} (ثقة {w}، تحقق في {pc(cp)} من "
+                         "مرات الاختبار)"))
+    u, uch = r0.get("u"), r0.get("uch")
+    if u is not None:
+        if u <= LW.U_EAST or (uch is not None and uch <= LW.U_TURN):
+            A.append((1, "الرياح الاستوائية عند ٨٠٠ فوق المحيط الهندي شرقية (٤٢٪)"))
+        elif u >= LW.U_WEST or (uch is not None and uch >= -LW.U_TURN):
+            A.append((-1, "الرياح الاستوائية عند ٨٠٠ فوق المحيط الهندي " + ("غربية" if u >= LW.U_WEST else "تتحول غربية")
+                          + " (٢٣٪)"))
+    hv = wh.get("hov") or {}
+    if hv.get("now") == "warm":
+        B.append((1, f"تباين الغرب دافئ في مخطط التباين الرباعي ({pc(HOV_TEST['warm'][0])})"))
+    elif hv.get("now") == "cold":
+        B.append((-1, f"تباين الشرق دافئ في مخطط التباين الرباعي ({pc(HOV_TEST['cold'][0])})"))
+    r7 = day_row(wh, d0 + timedelta(days=7))
+    if r7 is not None and r7.get("amp", 0) >= 1:
+        c7 = cls(r7)
+        if c7 in ("sup", "sup6"):
+            B.append((1, f"العجلة متوقعة في الطور {ar(r7['phase'])} الداعم"))
+        elif c7 == "supr":
+            B.append((-1, f"العجلة متوقعة في الطور {ar(r7['phase'])} الكابح"))
+
+    def judge(S):
+        p, n = sum(1 for s, _ in S if s > 0), sum(1 for s, _ in S if s < 0)
+        if not S:
+            return "محايد", "لا إشارة مختبرة واضحة"
+        if len(S) == 1:
+            return ("داعم", "إشارة واحدة داعمة") if p else ("كابح", "إشارة واحدة كابحة")
+        if p and not n:
+            return "داعم", "تتفق الإشارات على الدعم"
+        if n and not p:
+            return "كابح", "تتفق الإشارات على الكبح"
+        if p > n:
+            return "يميل إلى الدعم", f"يغلب الدعم ({ar(p)} مقابل {ar(n)})"
+        if n > p:
+            return "يميل إلى الكبح", f"يغلب الكبح ({ar(n)} مقابل {ar(p)})"
+        return "متعارض", "الإشارات متعارضة بالتساوي"
+
+    def say(S, sign):
+        return "، و".join(t for s, t in S if s == sign)
+
+    def window(S, a, b, lab):
+        w, why = judge(S)
+        t = f"{lab} ({_ard(d0 + timedelta(days=a))} إلى {_ard(d0 + timedelta(days=b))}): {why}"
+        pos, neg = say(S, 1), say(S, -1)
+        main, other = (neg, pos) if w in ("كابح", "يميل إلى الكبح") else (pos, neg)
+        if main:
+            t += ": " + main
+        if other:
+            t += "؛ ويخالف ذلك " + other
+        return w, t + "."
+
+    wa, ta = window(A, 3, 9, "الأسبوع الذي يبدأ بعد ٣ أيام")
+    wb, tb = window(B, 7, 13, "والأسبوع الذي يبدأ بعد ٧ أيام")
+    t = ("الحكم الموحد للمصدر المداري (بين القوسين نسبة الأسبوع الممطر تاريخيًا مع كل إشارة، والمعتاد ٣٣٪): "
+         + ta + " " + tb)
+    v = verdict(wh) or {}
+    nxt = hv.get("next")
+    if v.get("now") != "sup" and v.get("ret"):
+        t += (f" وتبلغ العجلة الأطوار الداعمة قرابة {_ard(v['ret'])} بثقة {v['ret_conf']}، فتكون رطوبة المملكة مرجحة "
+              f"بعدها بثلاثة أيام.")
+    elif nxt and hv.get("now") != "warm":
+        t += (f" وأبكر إشارة دعم قادمة: يتوقع النموذج الأمريكي أن يدفأ تباين الغرب قرابة {_ard(nxt)}، فإن تحقق كان "
+              "الأسبوع الذي يليه بسبعة إلى عشرة أيام مرشحًا (توقع التباين لم تُقَس دقته).")
+    t += " والإشارة المدارية تجهّز الرطوبة ولا تصنع المطر وحدها دون أخدود أو تصادم."
+    return {"p": t, "a": wa, "b": wb}
+
+
 def _ard(d):
     from report2 import ar
     from lowwarm import AR_MONTHS
-    d = date.fromisoformat(d)
+    d = d if isinstance(d, date) else date.fromisoformat(d)
     return f"{ar(d.day)} {AR_MONTHS[d.month - 1]}"
 
 
