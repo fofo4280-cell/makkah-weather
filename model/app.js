@@ -4569,13 +4569,12 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const i = pool.rows.findIndex((r) => r.d === d), row = pool.rows[i];
       const url = `${CL}fig/${lay}_${String(Math.max(0, i)).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
       $("poolFig").src = url; $("poolFigLink").href = url;
-      $("poolLegend").hidden = !st.figs[lay];
-      if (st.figs[lay]) $("poolLegend").innerHTML = legendHTML(st.figs[lay]);
+      $("poolLegend").hidden = true;   // the picture carries its own colour bar, like Dr. Khalid's maps (11 Dec 2026)
       $("poolDayLabel").textContent = d ? dayLab(d) : "";
       $("poolHint").textContent = POOL_HINT[lay];
       const c = row && row.cls, fut = i > 0;
       const cf = row && row.conf ? `، توقع ثقته ${row.conf[0]} (تحقق ${num(row.conf[1])}٪ في الاختبار)` : fut && c === "cool" ? "، توقع ثقته منخفضة" : "";
-      if (row) row._sub = `تغير الأسبوع ${sgn(row.ch, 2)}${cf}`;
+      if (row) row._sub = `تغير الأسبوع ${sgn(row.ch, 2)}${cf}` + (row.move ? `. والحدث الدافئ ينتقل من الشرقي الثاني إلى الغربي الأول${fut ? " (توقع)" : ""}: داعم بعد ٣ إلى ٥ أيام` : "");
       if (!row || c == null) mapVerdict("poolV", "", "");
       else if (c === "cool") mapVerdict("poolV", "wet", "الحدث البارد يتقدم نحو الحوض خلال الأسبوع: داعم بعد ٣ إلى ٧ أيام", row._sub);
       else if (c === "warm") mapVerdict("poolV", "dry", "الحوض يتدفأ خلال الأسبوع: لا دعم من هذا الجانب للأيام السبعة القادمة", row._sub);
