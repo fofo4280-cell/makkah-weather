@@ -352,6 +352,118 @@ def hov(A, days, today, lo):
             "next": nxt["d"] if nxt else None, "test": HOV_TEST, "read": hov_read(cur, cls(cur), nxt)}
 
 
+# ------------------------------------------------------------------ the doctor's own Hovmoller (Fahad 12 Dec 2026:
+# «أشعر ان هناك فرق بين خريطتنا وخريطة الدكتور»). His «Four-stage Hovmöller» (GFS 00 UTC 11 Dec run, 11-27 Dec) was
+# read back to numbers (3-hourly, 4 sectors) and matched against our 800 hPa velocity potential, 15 S-15 N:
+#   departure from the previous 15 days, 12 UTC snapshot (the old chart)     r 0.72 (0.41 for the run we drew)
+#   the same, 00 UTC                                                         r 0.79
+#   each sector minus the MEAN OF THE RUN'S OWN 16 DAYS, daily mean of 4 times  r 0.93
+#   (the mean of the past 5 / 15 days added to that base: 0.86 / 0.62; 850 / 700 / 200 hPa or theta-e: no better)
+# So his «تباين» is the run's forecast window against its own mean: it shows where the warm event goes inside the
+# forecast. Run to run the GFS changes a lot (11 Dec 12 UTC and 12 Dec 00 UTC against his 00 UTC chart: 0.50 / 0.38),
+# so a chart from a newer run can differ from his while the method is the same.
+# The tested early warning (now / we / HOV_TEST) stays the analysed 15-day departure of today.
+HOV_STEP = 6
+
+
+def hov_window(wh, gfs_fields, cycle, today, fig_dir=None, log=print, lo=None):
+    """the run's own Hovmoller: 6-hourly 800 hPa velocity potential f000..f384, daily means minus the window mean;
+    wh = the wheel of the night (its hov is the tested 15-day departure; its forecast rows tell the agreement)"""
+    H = (wh or {}).get("hov")
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime
+    import lowwarm
+    lo = _w()["lo"] if lo is None else lo
+    t0 = datetime.strptime(cycle, "%Y%m%d%H")
+    F = [("u8", r":UGRD:800 mb:"), ("v8", r":VGRD:800 mb:")]
+
+    def get(fh):
+        try:
+            return fh, gfs_fields(cycle, fh, res="1p00", fields=F)
+        except Exception as e:  # noqa: BLE001
+            log("hov window", fh, "failed:", repr(e))
+            return fh, None
+    with ThreadPoolExecutor(6) as ex:
+        got = list(ex.map(get, range(0, 385, HOV_STEP)))
+    P = {}
+    for fh, g in got:
+        if g is not None:
+            P[t0 + timedelta(hours=fh)] = profile(lowwarm.chi800(g["u8"], g["v8"]), lo)
+    if len(P) < 50:
+        log("hov window: only", len(P), "times, old chart kept")
+        return None
+    base = np.mean(list(P.values()), 0)
+    days = sorted({t.date() for t in P})
+    rows = []
+    for d in days:
+        v = [p for t, p in P.items() if t.date() == d]
+        if len(v) < 2:
+            continue
+        b = np.mean(v, 0) - base
+        s = [float(b[(lo >= a) & (lo < z)].mean()) for _, a, z in HOV_SEC]
+        rows.append({"d": d.isoformat(), "s": [round(x, 2) for x in s],
+                     "we": round((s[2] + s[3]) / 2 - (s[0] + s[1]) / 2, 2), "fc": d > today})
+    W = dict(H or {})
+    W.update({"rows": rows, "mode": "window", "cycle": cycle, "today": today.isoformat()})
+    W["path"] = hov_path(rows, today)
+    tested = None
+    if (H or {}).get("now"):
+        tested = "وبالقياس المختبر (اليوم مقابل الخمسة عشر يومًا الماضية) " + hov_read({"we": H.get("we")}, H["now"], None)
+    W["read"] = " ".join(x for x in (path_read(W["path"], (wh or {}).get("fc")), tested) if x)
+    if fig_dir:
+        draw_hov(W, os.path.join(fig_dir, "hovd.png"))
+    log("hov window:", cycle, len(P), "times;", [(p["sec"], p["from"][5:], p["to"][5:]) for p in W["path"]])
+    return W
+
+
+HOV_WARM = 0.5     # 10^6 m2/s above the window mean: a sector counts as the warm event's place
+
+
+def hov_path(rows, today):
+    """the warm event's sector day by day (the strongest sector above HOV_WARM, on a centred 3-day mean so a one-day
+    flicker is not a move) as spells from today on"""
+    M = np.array([r["s"] for r in rows], dtype=float)
+    S = np.array([M[max(0, k - 1):k + 2].mean(0) for k in range(len(M))]) if len(M) else M
+    out = []
+    for r, s in zip(rows, S):
+        if date.fromisoformat(r["d"]) < today:
+            continue
+        k = int(np.argmax(s))
+        sec = HOV_SEC[k][0] if s[k] >= HOV_WARM else None
+        if out and out[-1]["sec"] == sec:
+            out[-1]["to"] = r["d"]
+            out[-1]["peak"] = round(max(out[-1]["peak"], float(s[k])), 2)
+        else:
+            out.append({"sec": sec, "from": r["d"], "to": r["d"], "peak": round(float(s[k]), 2)})
+    return [p for p in out if p["sec"]]
+
+
+SEC_AR = {"E1": "الشرقي الأول (أفريقيا وغرب المحيط الهندي)", "E2": "الشرقي الثاني (شرق المحيط الهندي والقارة البحرية)",
+          "W1": "الغربي الأول (وسط الهادئ)", "W2": "الغربي الثاني (الأطلسي)"}
+
+
+def path_read(path, fc=None):
+    if not path:
+        return "مخطط التباين: لا يبرز حدث دافئ في أيام التوقع."
+    fc = {r["d"]: r for r in fc or []}
+    parts = []
+    for p in path[:5]:
+        when = _ard(p["from"]) if p["from"] == p["to"] else f"من {_ard(p['from'])} إلى {_ard(p['to'])}"
+        t = f"{when} في القطاع {SEC_AR[p['sec']]}"
+        if p["sec"] in ("W1", "W2"):     # one story with the wheel (Fahad 11 Dec 2026: «أحتاج توافق في جميع القراءات»)
+            d0, d1 = date.fromisoformat(p["from"]), date.fromisoformat(p["to"])
+            ws = [fc[x] for x in (str(d0 + timedelta(days=k)) for k in range((d1 - d0).days + 1)) if x in fc]
+            if ws and all(r["amp"] < 1 for r in ws):
+                t += " (والعجلة ضعيفة في هذه الأيام، فهو انتقال نسبي لا يرقى إلى دعم)"
+            elif any(r["amp"] >= 1 and r["phase"] in SUP for r in ws):
+                t += " (وتوافقه العجلة بطور داعم)"
+            elif any(r["amp"] >= 1 and r["phase"] in SUPR for r in ws):
+                t += " (بينما العجلة في طور كابح، فالإشارتان مختلفتان)"
+        parts.append(t)
+    return ("مخطط التباين (أيام التوقع مقارنة بمتوسطها): الحدث الدافئ " + "، ثم ".join(parts)
+            + "؛ وهذا مسار توقع النموذج الأمريكي، وقد يتبدل من تشغيلة لأخرى.")
+
+
 def hov_read(cur, c, nxt):
     if cur is None:
         return None
@@ -393,10 +505,26 @@ def draw_hov(H, path):
     yt = list(range(0, len(rows), 3))
     ax.set_yticks(yt)
     ax.set_yticklabels([f"{int(rows[k]['d'][8:])} {mon[int(rows[k]['d'][5:7]) - 1]}" for k in yt], fontsize=8)
-    ax.axhline(k0, color="#111", lw=1.2, ls="--")
-    ax.text(3.45, k0 + 0.35, "today · GFS forecast above", ha="right", fontsize=7.5, color="#111")
-    ax.set_title(f"Four-stage Hovmöller: departure from the previous {H['n']} days\n"
-                 "800 hPa convergence potential 15S-15N   + warm event   − cold event", fontsize=9.5)
+    win = H.get("mode") == "window"
+    if win:      # the doctor's layout: the run's own days, today marked, the warm and cold sectors of today named
+        td = H.get("today") or rows[k0]["d"]
+        k0 = next((k for k, r in enumerate(rows) if r["d"] == td), k0)
+        sv = rows[k0]["s"]
+        nm = ["MJO-EAST 1", "MJO-EAST 2", "MJO-WEST 1", "MJO-WEST 2"]
+        ax.axhline(k0, color="#c8643c", lw=1.6)
+        ax.plot([3.5], [k0], marker="<", color="#c8643c", ms=8, clip_on=False)
+        ax.text(-0.42, len(rows) - 1.15, f"GFS {H.get('cycle', '')[8:10]} UTC {H.get('cycle', '')[:4]}-"
+                f"{H.get('cycle', '')[4:6]}-{H.get('cycle', '')[6:8]}  •  today {td}", fontsize=7.5, color="#333",
+                bbox=dict(boxstyle="round,pad=0.25", fc="#f3efe6", ec="#d9d2c3", lw=0.6))
+        ax.text(-0.42, 0.25, f"warm event: {nm[int(np.argmax(sv))]}  •  cold event: {nm[int(np.argmin(sv))]}",
+                fontsize=7.5, color="#111", bbox=dict(boxstyle="round,pad=0.3", fc="#fbf9f4", ec="#c8643c", lw=0.8))
+        ax.set_title("Four-stage Hovmöller: departure from the forecast window's own mean\n"
+                     "800 hPa convergence potential 15S-15N, daily means   + warm event   − cold event", fontsize=9.5)
+    else:
+        ax.axhline(k0, color="#111", lw=1.2, ls="--")
+        ax.text(3.45, k0 + 0.35, "today · GFS forecast above", ha="right", fontsize=7.5, color="#111")
+        ax.set_title(f"Four-stage Hovmöller: departure from the previous {H['n']} days\n"
+                     "800 hPa convergence potential 15S-15N   + warm event   − cold event", fontsize=9.5)
     c = fig.colorbar(cf, ax=ax, shrink=0.82)
     c.set_label("10⁶ m² s⁻¹", fontsize=8)
     c.ax.tick_params(labelsize=7)
