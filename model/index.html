@@ -80,6 +80,18 @@
           <button type="button" data-s="resp">استجابة الغلاف الجوي وحصيلة الخصب</button>
           <button type="button" data-s="report">تفاصيل المملكة والتقرير اليومي</button>
         </nav>
+        <div data-sec="src" class="card" id="ocCard" hidden>
+          <h3>الصورة الجامعة للتذبذب</h3>
+          <div class="figwrap" dir="ltr"><a id="ocLink" target="_blank" rel="noopener"><img loading="lazy" id="ocFig" data-fit="1" alt="الصورة الجامعة: الحدث الدافئ والبارد والعجلة ومخطط هوفمولر ومسار المكونين" style="width:100%"></a></div>
+          <p class="pool-swipe">اضغط الصورة لتفتح بملء الشاشة مع زر التشغيل، وأدر الهاتف أفقيًا لرؤية أوضح.</p>
+          <div class="mjo-time">
+            <input type="range" id="ocDay" min="0" max="15" value="0" dir="ltr" aria-label="اليوم">
+            <span id="ocDayLabel"></span>
+          </div>
+          <p class="pool-read" id="ocLine"></p>
+          <p class="pool-read" id="ocRead" hidden></p>
+          <p class="hint">صورة واحدة تجمع القراءات الأربع لتشغيلة النموذج الأمريكي نفسها، وكلها مبنية على المؤشر ذاته (التقاء الرياح عند ٨٠٠ هكتوباسكال): في الأعلى الحدث الدافئ والبارد حول الكرة بين ٤٥ شمالًا و٤٥ جنوبًا مع خطوط الرياح، وفي الأسفل من اليسار عجلة المراحل الثماني لمدى التوقع، ثم مخطط هوفمولر الرباعي وعليه الخط البرتقالي للحظة المعروضة، ثم مسار المكوّنين والسعة. والعجلة هنا تباين أيام التشغيلة عن متوسطها، أي الأساس نفسه الذي بُني عليه مخطط هوفمولر، فتتفق الصورتان، وطابقت أطوارها اللقطات المرجعية لتشغيلة ١١ ديسمبر في ١٨ لقطة من ٢٧ وكانت البقية في الطور المجاور. وهي صورة لمسار التشغيلة لا إنذار مختبر على المطر، أما الحكم المختبر فهو عجلة البطاقة التالية (تباين اليوم عن الأيام الخمسة عشر السابقة). حرّك الشريط لترى الأيام.</p>
+        </div>
         <div data-sec="src" class="card" id="mjoNow"><p class="muted">جارٍ التحميل…</p></div>
         <div data-sec="src" class="card">
           <h3>مخطط أطوار التذبذب</h3>
@@ -476,7 +488,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261212pw"></script>
+<script src="app.js?v=20261212oc1"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>
