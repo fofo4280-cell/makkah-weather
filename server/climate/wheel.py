@@ -406,6 +406,10 @@ def hov_window(wh, gfs_fields, cycle, today, fig_dir=None, log=print, lo=None):
     W = dict(H or {})
     W.update({"rows": rows, "mode": "window", "cycle": cycle, "today": today.isoformat()})
     W["path"] = hov_path(rows, today)
+    try:      # the run's own wheel and the 6-hourly strip for the combined picture (composite.py)
+        W.update(run_wheel(P, lo, today))
+    except Exception as e:  # noqa: BLE001
+        log("hov window wheel failed:", repr(e))
     tested = None
     if (H or {}).get("now"):
         tested = "وبالقياس المختبر (اليوم مقابل الخمسة عشر يومًا الماضية) " + hov_read({"we": H.get("we")}, H["now"], None)
@@ -414,6 +418,57 @@ def hov_window(wh, gfs_fields, cycle, today, fig_dir=None, log=print, lo=None):
         draw_hov(W, os.path.join(fig_dir, "hovd.png"))
     log("hov window:", cycle, len(P), "times;", [(p["sec"], p["from"][5:], p["to"][5:]) for p in W["path"]])
     return W
+
+
+def run_wheel(P, lo, today):
+    """the doctor's wheel of the run (Fahad 12 Dec 2026, his combined picture): the run's 6-hourly profiles, a one-day
+    running mean (24 h), minus the mean of the whole window (the same base as his Hovmoller), projected on OUR wheel's two
+    EOFs and turned with its alignment, each component scaled by its spread in the window as his PCA panels are.
+    GFS 00 UTC 11 Dec 2026 against his 27 frames: the same phase in 18 and the neighbouring phase in the other 9,
+    amplitude correlation 0.62 (his path 3-2-3-4-5-6-7-8 from 13 to 24 Dec, ours 3-2-3-5-6-7-8). Not tested on rain: a picture of the run's
+    progression; the tested reading stays the daily wheel (departure from the previous 15 days)."""
+    W = _w()
+    T = sorted(P)
+    X = np.array([P[t] for t in T], dtype=float)
+    n = len(T)
+    w = np.array([.5, 1, 1, 1, .5])          # a true 24-hour mean of 6-hourly times (00 UTC not counted twice)
+    S = np.array([np.average(X[max(0, k - 2):k + 3], 0, w[max(0, 2 - k):5 - max(0, k + 3 - n)]) for k in range(n)])
+    D = S - S.mean(0)
+    pc = (D @ W["eof"].T) / W["sd"]
+    pc = pc / np.maximum(pc.std(0), 1e-6)
+    a = float(W["sgn"]) * np.arctan2(pc[:, 1], pc[:, 0]) + float(W["off"])
+    amp = np.hypot(pc[:, 0], pc[:, 1])
+    wl = lambda k: round(float(lo[k]), 1)
+    rows = [{"t": t.strftime("%Y-%m-%dT%H"), "r1": round(float(m * np.cos(x)), 3), "r2": round(float(m * np.sin(x)), 3),
+             "pc1": round(float(p[0]), 3), "pc2": round(float(p[1]), 3), "amp": round(float(m), 2),
+             "phase": phase_of(x), "warm": wl(int(np.argmax(d))), "cold": wl(int(np.argmin(d))),
+             "fc": t.date() > today} for t, p, x, m, d in zip(T, pc, a, amp, D)]
+    six = [[t.strftime("%Y-%m-%dT%H")] + [round(float(d[(lo >= a_) & (lo < z_)].mean()), 2) for _, a_, z_ in HOV_SEC]
+           for t, d in zip(T, D)]
+    return {"wwin": rows, "six": six, "wwin_read": wwin_read(rows, today)}
+
+
+def wwin_read(rows, today):
+    """the run wheel's path as spells of phase from today on (one day at least, so a flicker is not a step)"""
+    from report2 import ar
+    out = []
+    for r in rows:
+        d = date.fromisoformat(r["t"][:10])
+        if d < today or r["t"][11:] != "12":
+            continue
+        ph = r["phase"] if r["amp"] >= 1 else 0
+        if out and out[-1][0] == ph:
+            out[-1][2] = d
+        else:
+            out.append([ph, d, d])
+    out = [o for o in out if o[2] > o[1]] or out      # a one-day phase is a passage, not a stage of the path
+    if not out:
+        return None
+    parts = []
+    for ph, d0, d1 in out[:7]:
+        when = _ard(d0) if d0 == d1 else f"{_ard(d0)} إلى {_ard(d1)}"
+        parts.append(f"ضعيفة {when}" if not ph else f"الطور {ar(ph)} ({WHERE[ph]}) {when}")
+    return "عجلة مدى التوقع (تباين أيام التشغيلة عن متوسطها): " + "، ثم ".join(parts) + "."
 
 
 HOV_WARM = 0.5     # 10^6 m2/s above the window mean: a sector counts as the warm event's place
