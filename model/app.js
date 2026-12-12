@@ -3200,7 +3200,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); ocCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); ocCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "src", true);
   }
 
@@ -3524,6 +3524,18 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("hovMarkLab").textContent = dayLab(d);
     m.hidden = false;
   }
+  // «نافذة الخصب القادمة» (Fahad 12 Dec 2026: «متى نافذة الخصب القادمة، لا نريد تفاصيل أخرى»): ONE answer, the same as
+  // the report's section 3 (nextwin.py writes st.nextwin when the nightly report is built)
+  function nwCard() {
+    const N = (M.st || {}).nextwin, c = $("nwCard");
+    if (!c) return;
+    c.hidden = !(N && N.line);
+    if (c.hidden) return;
+    $("nwLine").textContent = N.line;
+    $("nwLine").className = "nw-line " + (N.state === "none" ? "off" : "on");
+    $("nwWhy").innerHTML = (N.why || []).map((t) => `<li>${t}</li>`).join("");
+  }
+
   function wheelVerdict(old) {
     const W = ((M.st || {}).lowwarm || {}).pool, Wh = W && W.wheel;
     if (!Wh || !Wh.obs || !Wh.obs.length) return null;
@@ -3533,29 +3545,21 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
                  sup6: "تمهيد ودعم ضعيف", supr: "يكبح أمطار المملكة", mid: "طور انتقالي", weak: "ضعيف لا يرجّح شيئًا" };
     let chip = cls === "sup" ? "الدعم المداري قائم الآن" : cls === "weak" ? "التذبذب ضعيف الآن، فلا دعم مداري يُعتمد عليه" : "لا دعم مداري لأمطار المملكة الآن";
     let r = `<div class="mjo-big">${cls === "weak" ? "<span>بلا طور مؤثر</span>" : `<span>الطور <b>${num(o.phase)}</b></span>`}<span>السعة ${num(o.amp, 2)} (${strength(o.amp)})</span></div>`;
-    r += `<div class="mjo-row"><span>الآن</span><span class="${cls === "sup" ? "wet" : "dry"}">${cls === "weak" ? "" : `الحمل فوق ${AR_AREA[o.phase]} في القطاع ${SEC_AR[sec]}، و`}${CW[cls]}`
-      + (cls !== "weak" ? `؛ وفي اختبار ٢١ موسمًا كان الأسبوع ${o.phase === 1 ? "" : "بعده "}ممطرًا في ${WH_TEST[o.phase]} من المرات (المعتاد ٣٣٪)` : "") + `</span></div>`;
+    r += `<div class="mjo-row"><span>الآن</span><span class="${cls === "sup" ? "wet" : "dry"}">${cls === "weak" ? "" : `فوق ${AR_AREA[o.phase]}، و`}${CW[cls]}</span></div>`;
     const ret = cls === "sup" ? null : fc.find((x) => wheelCls(x) === "sup"), last = fc[fc.length - 1];
     if (cls === "sup") {
       const end = fc.find((x) => wheelCls(x) !== "sup");
       r += `<div class="mjo-row"><span>التوقع</span><span>${end ? `يستمر الدعم حتى نحو ${dd(end.d)}` : `يستمر الدعم إلى آخر التوقع (${dd(last ? last.d : o.d)})`}</span></div>`;
     } else if (ret) {
-      r += `<div class="mjo-row"><span>متى يعود الدعم</span><span>نحو ${dd(ret.d)} حين يبلغ الطور ${num(ret.phase)} فوق ${AR_AREA[ret.phase]} (القطاع ${SEC_AR[secP(ret)]})</span></div>`;
+      r += `<div class="mjo-row"><span>متى يعود الدعم</span><span>نحو ${dd(ret.d)} حين يبلغ الطور ${num(ret.phase)} فوق ${AR_AREA[ret.phase]}</span></div>`;
       chip += `، وقد يعود نحو ${dd(ret.d)}`;
     } else if (last) {
-      r += `<div class="mjo-row"><span>التوقع</span><span>يبقى في الطور ${num(last.phase)} فوق ${AR_AREA[last.phase]} (القطاع ${SEC_AR[secP(last)]}) حتى آخر التوقع (${dd(last.d)})، فلا عودة للدعم قبل ذلك</span></div>`;
+      const wk = fc.find((x) => x.amp < 1);
+      r += `<div class="mjo-row"><span>التوقع</span><span>${wk ? `يضعف التذبذب قرابة ${dd(wk.d)}، ` : ""}ولا يبلغ طور الدعم حتى آخر التوقع (${dd(last.d)})</span></div>`;
     }
-    const d0 = (M.st.days || [])[todayIdx(M.st.days || [])], row = (W.rows || []).find((x) => x.d === d0);
-    if (row && row.wcls) r += `<div class="mjo-row"><span>القطاعات الآن</span><span>${row.wcls === "sup" ? "الحدث الدافئ أقوى في القطاعين الغربيين: داعم بعد ٣ إلى ٥ أيام" : row.wcls === "supr" ? "الحدث الدافئ متركز في القطاعين الشرقيين: كابح للأيام الخمسة القادمة" : "الحدث متوازن بين الشرق والغرب: إشارة محايدة"}</span></div>`;
-    const Hv = Wh.hov;
-    if (Hv && Hv.read) r += `<div class="mjo-row"><span>إنذار مبكر</span><span class="${Hv.now === "warm" ? "wet" : Hv.now === "cold" ? "dry" : ""}">${Hv.read.replace(/\.$/, "")}</span></div>`;
-    const Co = (M.st || {}).core;
-    if (Co && Co.read) r += `<div class="mjo-row"><span>قلب التذبذب</span><span class="${Co.ew_word === "east" ? "wet" : Co.ew_word === "held" ? "dry" : ""}">${Co.read.replace(/\.$/, "")}</span></div>`;
     hovCard(Wh);
     coreCard();
-    r += `<div class="mjo-row"><span>ما يعنيه</span><span>الطور الداعم يجهّز الرطوبة قبل الحالة بسبعة إلى عشرة أيام، والمطر يحتاج أخدودًا يلتقي بها</span></div>`;
-    r += `<details class="osc-more"><summary>مؤشرات أخرى للمقارنة</summary>${old.replace(/<p class="osc-chip[^"]*">[^<]*<\/p>/, "")}</details>`;
-    r += `<p class="hint">المرجع الواحد لهذا التبويب: عجلة المراحل الثماني (التقاء الرياح عند ٨٠٠ هكتوباسكال بين ١٥ جنوبًا و١٥ شمالًا)، مقروءة بقطاعاته الأربعة: الأطوار ١ و٢ و٣ الشرقي الأول (أفريقيا والمحيط الهندي)، و٤ و٥ و٦ الشرقي الثاني (القارة البحرية وغرب الهادئ)، و٧ الغربي الأول، و٨ الغربي الثاني. الطوران ٧ و٨ داعمان للأسبوع التالي، والطور ١ داعم في أسبوعه، والطور ٦ تمهيد ودعم ضعيف، و٢ و٣ و٤ كابحة. توقع العجلة من النموذج الأمريكي خمسة عشر يومًا: ثقته عالية حتى اليوم السابع (الدعم المتوقع تحقق في ٩٥٪ من المرات)، ومتوسطة من الثامن إلى الثاني عشر (٨٨٪)، ومنخفضة بعده.</p>`;
+    r += `<p class="hint">الحكم من عجلة المراحل الثماني: الأطوار ٧ و٨ و١ تدعم أمطار المملكة، و٢ و٣ و٤ تكبحها. والطور الداعم يجهّز الرطوبة قبل الحالة بأسبوع تقريبًا، والمطر يحتاج معه أخدودًا.</p>`;
     return `<h3>الحكم المداري</h3><p class="osc-chip ${cls === "sup" ? "on" : "off"}">${chip}</p>` + r;
   }
 
@@ -4652,10 +4656,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // at 2 m / 800 hPa over 45 N-45 S with the MJO sectors, its change, and the equatorial Indian Ocean wind at 800 hPa).
   // Maps fig/lwG_KK (index), lwGd_KK (24 h change), lwg_KK (7-day change); the tested reading st.lowwarm.pool.read
   const POOL_HINT = {
-    lwG: "الحدث الدافئ والبارد: التقاء الرياح الواسع قرب الأرض عند ٨٠٠ (جهد السرعة). الأحمر حيث تلتقي الرياح وتصعد فتتهيأ بيئة الحمل العميق، والأزرق حيث تتباعد وتهبط. طابقت هذه الخريطة خرائطه بمعامل ٠٫٩٠. حين يكون الحدث الدافئ في القطاعين الغربيين أقوى منه في الشرقيين صار الأسبوع الذي يبدأ بعد ٣ إلى ٥ أيام ممطرًا في المملكة في ٤٤ إلى ٥٣٪ من المرات، مقابل ١٦ إلى ٢٩٪ في العكس (إعادة التحليل الأوروبية ١٩٩٨-٢٠٢٢ والنموذج الأمريكي ٢٠٢١-٢٠٢٦)، وبقي ذلك داخل أطوار التذبذب نفسها.",
-    lwGd: "تغير الحدث خلال ٢٤ ساعة. الأحمر اشتداد الالتقاء أو ضعف التباعد، والأزرق العكس. التغير اليومي وحده متقلب، فالعبرة بانتقال الحدث بين القطاعات خلال أيام.",
-    lwg: "تغير الحدث خلال أسبوع. يظهر انتقال الحدث الدافئ شرقًا من المحيط الهندي إلى الحوض ثم إلى وسط الهادئ، ويسبق موجات المطر عندنا بنحو أسبوع.",
-    lwc: "طاقة الحمل مضروبة في الحدث: الأحمر طاقة حمل تحت حدث دافئ فتتحول إلى سحب عميقة، والأزرق طاقة تحت حدث بارد يكبتها.",
+    lwG: "الأحمر حيث يلتقي الهواء قرب الأرض ويصعد فتتكون السحب العميقة، والأزرق حيث يهبط فيكبتها. حين يقوى الأحمر في القطاعين الغربيين (المحيط الهادئ والأمريكتين) يكون الأسبوع بعد ٣ إلى ٥ أيام أكثر مطرًا عندنا.",
+    lwGd: "تغير الحدث خلال ٢٤ ساعة: الأحمر اشتداد، والأزرق ضعف. العبرة بانتقاله بين القطاعات خلال أيام لا بتغير يوم واحد.",
+    lwg: "تغير الحدث خلال أسبوع: يظهر انتقال الدفء شرقًا، وهو يسبق موجات المطر عندنا بنحو أسبوع.",
+    lwc: "طاقة الحمل تحت الحدث: الأحمر طاقة تتحول إلى سحب عميقة، والأزرق طاقة مكبوتة.",
   };
   const P = { layer: "lwG" };
   const lonLab = (i) => { const l = ((i % 360) + 360) % 360; return l === 0 || l === 180 ? `${num(l)}°` : l < 180 ? `${num(l)} شرقًا` : `${num(360 - l)} غربًا`; };
@@ -4720,7 +4724,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         + `أقوى حدث دافئ ${sgn(S.max[0])} عند ${lonLab(S.max[1])} و${latLab(S.max[2])}، وأقوى حدث بارد ${sgn(S.min[0])} عند ${lonLab(S.min[1])} و${latLab(S.min[2])}. `
         + (Q ? `على خط الاستواء: الشرقي الأول ${sgn(Q.E1, 1)}، الشرقي الثاني ${sgn(Q.E2, 1)}، الغربي الأول ${sgn(Q.W1, 1)}، الغربي الثاني ${sgn(Q.W2, 1)}.` : "") : "";
       $("poolWind").innerHTML = poolWind(pool, d, k === todayIdx(days) ? "TODAY" : "SHOWN DAY");
-      $("poolRead").hidden = !(pool.read && k === todayIdx(days));
+      $("poolRead").hidden = true;   // the window card at the top of the tab answers (Fahad 12 Dec 2026: «لا نريد تفاصيل أخرى»)
       if (pool.read) $("poolRead").textContent = "قراءة الليلة: " + pool.read;
     }
     show();
