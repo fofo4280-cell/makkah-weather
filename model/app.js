@@ -4749,6 +4749,13 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const r = (oc.rows || []).find((x) => x.d === d);
       $("ocLine").textContent = r ? (r.amp < 1 ? `العجلة ضعيفة في هذا اليوم (السعة ${num(r.amp, 2)})، فلا حكم للطور.`
         : `الطور ${num(r.phase)} (${OC_WHERE[r.phase]}) بسعة ${num(r.amp, 2)}${[7, 8, 1].includes(r.phase) ? "، وهو من الأطوار الداعمة" : [2, 3, 4].includes(r.phase) ? "، وهو من الأطوار الكابحة" : ""}.`) : "";
+      // the verdict stays the tested daily wheel (Fahad 12 Dec 2026 «انشر مع الحكم المختبر"): say where it stands that day
+      const wh = lw.pool && lw.pool.wheel, tw = wh && [...(wh.obs || []), ...(wh.fc || [])].find((x) => x.d === d);
+      if (tw) {
+        const twt = tw.amp < 1 ? "ضعيفة" : `في الطور ${num(tw.phase)} (${OC_WHERE[tw.phase]})`;
+        const same = r && ((tw.amp < 1 && r.amp < 1) || (tw.amp >= 1 && r.amp >= 1 && tw.phase === r.phase));
+        $("ocLine").textContent += ` والعجلة المختبرة، وهي الحكم، ${twt} في هذا اليوم${same ? "، فالعجلتان متفقتان." : "، فالعجلتان مختلفتان والحكم لها."}`;
+      }
       $("ocRead").hidden = !oc.read; $("ocRead").textContent = oc.read || "";
     }
     show();
