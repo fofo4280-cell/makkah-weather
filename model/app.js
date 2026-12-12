@@ -3200,7 +3200,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); ocCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "src", true);
   }
 
@@ -4725,6 +4725,33 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     }
     show();
     poolWheel(pool.wheel);
+  }
+
+  // the combined picture (Fahad 12 Dec 2026: «صورة نفس صورة الدكتور ... تدمج فيها كل شيء معا»): fig/oc_KK.png per day,
+  // KK = the index in st.lowwarm.days (as lwG_KK); st.lowwarm.pool.oc {days, rows [{d, phase, amp}], read}
+  const OC_WHERE = { 1: "غرب الكرة وأفريقيا", 2: "المحيط الهندي", 3: "المحيط الهندي", 4: "القارة البحرية", 5: "القارة البحرية", 6: "غرب الهادئ", 7: "غرب الهادئ", 8: "غرب الكرة وأفريقيا" };
+  function ocCard() {
+    const st = M.st || {}, lw = st.lowwarm || {}, oc = lw.pool && lw.pool.oc, ld = lw.days || [];
+    const days = (oc && oc.days) || [];
+    $("ocCard").hidden = !days.length;
+    if (!days.length) return;
+    if (!ocCard.init) {
+      ocCard.init = true;
+      $("ocDay").value = Math.max(0, days.indexOf(todayISO()));
+      $("ocDay").oninput = () => show();
+    }
+    $("ocDay").max = days.length - 1;
+    function show() {
+      const k = Math.min(+$("ocDay").value || 0, days.length - 1), d = days[k], i = ld.indexOf(d);
+      const url = `${CL}fig/oc_${String(Math.max(0, i)).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated || "")}`;
+      $("ocFig").src = url; $("ocLink").href = url;
+      $("ocDayLabel").textContent = dayLab(d);
+      const r = (oc.rows || []).find((x) => x.d === d);
+      $("ocLine").textContent = r ? (r.amp < 1 ? `العجلة ضعيفة في هذا اليوم (السعة ${num(r.amp, 2)})، فلا حكم للطور.`
+        : `الطور ${num(r.phase)} (${OC_WHERE[r.phase]}) بسعة ${num(r.amp, 2)}${[7, 8, 1].includes(r.phase) ? "، وهو من الأطوار الداعمة" : [2, 3, 4].includes(r.phase) ? "، وهو من الأطوار الكابحة" : ""}.`) : "";
+      $("ocRead").hidden = !oc.read; $("ocRead").textContent = oc.read || "";
+    }
+    show();
   }
 
   // the eight-phase wheel from the doctor's own index (Fahad 11 Dec 2026): EOFs of the 15 S-15 N 800 hPa velocity
