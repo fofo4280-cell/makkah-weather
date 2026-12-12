@@ -608,3 +608,9 @@ details.osc-more > summary { cursor: pointer; color: #9fb4cc; font-size: 14px; l
 details.osc-more > summary::before { content: "▸ "; }
 details.osc-more[open] > summary::before { content: "▾ "; }
 details.osc-more[open] > summary { margin-bottom: 6px; }
+
+/* «نافذة الخصب القادمة» (12 Dec 2026): one plain answer at the top of the tropical tab */
+.nw-line { font-size: 1.08rem; font-weight: 700; line-height: 1.8; margin: 6px 0 8px; padding: 10px 12px; border-radius: 12px; }
+.nw-line.on { background: rgba(74, 134, 245, .16); }
+.nw-line.off { background: var(--surface-2); }
+.nw-why { margin: 0 0 6px; padding-inline-start: 1.2em; line-height: 1.9; font-size: .93rem; }
