@@ -70,6 +70,42 @@ def klass(c, p500=False):
     return "X"
 
 
+def ridge(z500):
+    """the ridge of the 500 hPa wave field (zonal wavenumbers 4-8, waves.band, the site's Rossby map): the highest
+    local maximum of +20 gpm or more in 10-40 N, 30-75 E -> (lat, lon, gpm)"""
+    import waves
+    from scipy.ndimage import maximum_filter
+    zp = waves.band(z500)                  # lat 90..-90, lon 0..359
+    la = np.arange(90, -91, -1.0)
+    lo = np.arange(0, 360, 1.0)
+    m = (zp == maximum_filter(zp, 11, mode="nearest")) & (zp >= 20)
+    m &= ((la >= 10) & (la <= 40))[:, None] & ((lo >= 30) & (lo <= 75))[None, :]
+    if not m.any():
+        return None
+    j, i = np.unravel_index(np.argmax(np.where(m, zp, -1e9)), zp.shape)
+    return (float(la[j]), float(lo[i]), float(zp[j, i]))
+
+
+def wklass(c):
+    """the wave ridge's place, as in the 12 Dec ERA5 study (troughhigh.json "w500")"""
+    if not c:
+        return "X"
+    la, lo, _v = c
+    if 24.5 <= la <= 40 and 45 <= lo <= 75:
+        return "IGW" if lo < 65 else "IGE"
+    if 10 <= la < 24.5 and 54 <= lo <= 75:
+        return "OM"
+    if 12 <= la < 24.5 and 36 <= lo < 54:
+        return "AR"
+    if 24.5 <= la <= 40 and 30 <= lo < 45:
+        return "NA"
+    return "AF" if lo < 36 else "X"
+
+
+WNAMES = {"IGW": "غرب إيران والخليج العربي", "IGE": "شرق إيران وأفغانستان", "OM": "عُمان وبحر العرب",
+          "AR": "داخل الجزيرة العربية", "NA": "شمال الجزيرة العربية", "AF": "غرب البحر الأحمر", "X": None}
+
+
 def src_of(r, u, v):
     """where the 850 hPa wind over region r comes from (direction it blows from, degrees)"""
     if np.hypot(u, v) < 2:
@@ -117,8 +153,9 @@ def fetch(cycle, st, day0, gfs_fields):
             continue
         f = gfs_fields(cycle, fh, fields=FIELDS)
         g = {k: cut(f[k]) for k, _ in FIELDS}
-        c8, c5 = centre(g["z850"], True), centre(g["z500"], False)
-        r = {"d": ds[0], "days": ds, "c850": c8, "c500": c5, "k850": klass(c8), "k500": klass(c5, True), "reg": {}}
+        c8 = centre(g["z850"], True)
+        c5 = ridge(f["z500"])
+        r = {"d": ds[0], "days": ds, "c850": c8, "c500": c5, "k850": klass(c8), "k500": wklass(c5), "reg": {}}
         for k, pts in H["boxes"].items():
             ii = [int(b) for a, b in pts]
             jj = [int(a + 9) for a, b in pts]
@@ -148,13 +185,12 @@ def text(rows, ar_date):
     out = []
     for r in rows[:2]:
         d = date.fromisoformat(r["d"])
-        n8, n5 = NAMES.get(r["k850"]), NAMES.get(r["k500"])
+        n8, n5 = NAMES.get(r["k850"]), WNAMES.get(r["k500"])
         t = f"أخدود {ar_date(d)}: "
-        if n8 and n5 and n8 == n5:
-            t += f"المرتفع فوق {n8} في الطبقتين السفلى والوسطى"
-        else:
-            t += ("المرتفع السفلي " + (f"فوق {n8}" if n8 else "بلا مركز واضح")
-                  + "، والعلوي عند ٥٠٠ " + (f"فوق {n5}" if n5 else "بلا مركز واضح"))
+        t += (f"يقابله مرتفع عند ٥٠٠ فوق {n5} (+{_ar(int(round(r['c500'][2])))} م)" if n5
+              else "لا يقابله مرتفع واضح عند ٥٠٠")
+        if n8:
+            t += f"، ويدور الهواء في الطبقة السفلى حول مركز فوق {n8}"
         moist, dry = [], []
         for k in ("SW", "W", "C", "N"):
             x = r["reg"][k]
@@ -172,7 +208,9 @@ def text(rows, ar_date):
             t += "؛ ولا يجلب رطوبة تُذكر، فالماء القابل للهطول قريب من معتاده أو دونه"
         if dry:
             t += "، والجو أجف من المعتاد فوق " + "، و".join(dry)
-        h, _lvl = hist(r["k850"], r["k500"])
+        h = H["w500"].get(r["k500"]) or H["all"]
+        if h["n"] < 40:
+            h = H["all"]
         A, cw = H["all"], H["clim_wet"]
         rel = sum(h[k] for k in REG) / max(sum(A[k] for k in REG), 1)
         t += (f". في {_ar(h['n'])} حالة أخدود مماثلة بين ١٩٨٠ و٢٠٢٢ أمطر "
