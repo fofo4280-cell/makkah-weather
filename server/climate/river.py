@@ -22,7 +22,7 @@ with 1 mm:
 """
 import os
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
@@ -478,14 +478,36 @@ def draw_light(path, mag, lat, lon, land, hgt, width_px=1400, track=None):
 
 # ---------------------------------------------------------------- nightly
 def run(cycle, out_fig, log=print, gfs_fields=None):
+    """the nightly river; an ECMWF alias set here for an incomplete IFS run is dropped again when it ends, so the
+    other steps of the run read ECMWF as before"""
+    import ecmwf
+    had = cycle in ecmwf.ALIAS
+    try:
+        return _run(cycle, out_fig, log, gfs_fields)
+    finally:
+        if not had:
+            ecmwf.ALIAS.pop(cycle, None)
+
+
+def _run(cycle, out_fig, log=print, gfs_fields=None):
     """called by daily.py with the 12 UTC cycle; returns the mjo.json "river" block (None if ECMWF is missing).
     Two passes: the transport of every day first (gates, core track), then the pictures: the river with the core
     path, and the thunderstorm outlook along it (riverstorm.py, rst_KK.png, when stormec_coef.json is present)."""
     import ecmwf
     import riverstorm as RS
     if not ecmwf.available(cycle, 360):
-        log("river: ECMWF run not complete, skipped", flush=True)
-        return None
+        # the early pass (~17:45 UTC) starts before the IFS 12 UTC run is complete: read the newest complete IFS run
+        # through the GFS cycle's step frame (ecmwf.ALIAS) instead of dropping the river and its storm maps from the
+        # page until the night pass (12 Dec 2026: Fahad «الأنهار الجوية وين اختفت هي والعواصف الرعدية»)
+        t0_ = datetime.strptime(cycle, "%Y%m%d%H").replace(tzinfo=timezone.utc)
+        ec = cycle not in ecmwf.ALIAS and ecmwf.latest_full(t0_)
+        if ec and ec != cycle:
+            ecmwf.ALIAS[cycle] = (ec, int((t0_ - datetime.strptime(ec, "%Y%m%d%H").replace(
+                tzinfo=timezone.utc)).total_seconds() // 3600))
+            log("river: ECMWF", cycle, "not complete, reading", ec, flush=True)
+        if not ecmwf.available(cycle, 360):
+            log("river: ECMWF run not complete, skipped", flush=True)
+            return None
     t0 = datetime.strptime(cycle, "%Y%m%d%H")
     d0 = (t0 + timedelta(days=1)).date() if t0.hour >= 12 else t0.date()
     rows, masks, land, hgt, mags, grid, flows, zs = [], None, None, None, [], None, [], []
