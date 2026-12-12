@@ -581,7 +581,7 @@ def draw_hov(H, path):
         ax.set_title(f"Four-stage Hovmöller: departure from the previous {H['n']} days\n"
                      "800 hPa convergence potential 15S-15N   + warm event   − cold event", fontsize=9.5)
     c = fig.colorbar(cf, ax=ax, shrink=0.82)
-    c.set_label("10⁶ m² s⁻¹", fontsize=8)
+    c.set_label(r"$10^6\ m^2\ s^{-1}$", fontsize=8)
     c.ax.tick_params(labelsize=7)
     fig.tight_layout()
     pos, yl = ax.get_position(), ax.get_ylim()
