@@ -144,6 +144,15 @@ def run(gfs_fields, cycle, days, fig_dir, log=print, state=None):
         pool = pool_week(IF, UV, [_d(x) for x in out_days], fig_dir, log, UP=UPAST, G=G, state=state, today=t0.date())
     except Exception as e:  # noqa: BLE001
         log("lowwarm pool week failed:", repr(e))
+    try:   # the Hovmoller on the doctor's own method: the run's 16 days against their own mean (wheel.hov_window)
+        wh = (pool or {}).get("wheel")
+        if wh:
+            import wheel
+            hw = wheel.hov_window(wh, gfs_fields, cycle, _d(days[0]), fig_dir, log)
+            if hw:
+                wh["hov"] = hw
+    except Exception as e:  # noqa: BLE001
+        log("hov window failed:", repr(e))
     return {"days": out_days, "low": box, "high": hbox, "regions": regs, "energy": True,   # energy: lwe maps exist
             "pool": pool}
 
