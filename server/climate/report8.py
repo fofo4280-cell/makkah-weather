@@ -28,7 +28,7 @@ LAYOUT = 8
 HEAD = ("الخلاصة", "أماكن الأمطار المرجحة والمتوقعة اليوم", "أقرب موجة خصب قادمة", "الموجات الباردة القادمة على السعودية")
 HEAD_HOT = "الموجات الحارة القادمة على السعودية"
 D = tuple(ar(k) for k in range(1, 5))
-MAX_WORDS = 1800
+MAX_WORDS = 1000
 
 # region centres (lat, lon) for the trough-reach test
 REG_LL = {"جازان": (17.0, 42.7), "نجران": (17.8, 45.5), "عسير": (18.6, 42.6), "الباحة": (20.0, 41.5),
@@ -341,17 +341,17 @@ def s_table(C, rows):
         return sec(HEAD[1], "rain", [{"p": t}])
     src = C.get("rows_src")
     if src:
-        head = ["المنطقة", "المدن والمحافظات", "التوقيت", "نوع الهطول وشدته", "يعتمد على", "من نموذجنا وسجل تحققه"]
+        head = ["المنطقة", "المدن والمحافظات", "التوقيت", "نوع المطر وشدته", "السبب", "نموذجنا وسجل تحققه"]
         body = [[r[0], r[1], r[2], r[3], mech_class(r[4]), r[5]] for r in rows]
     else:
-        head = ["المنطقة", "المدن والمحافظات", "التوقيت", "نوع الهطول وشدته", "يعتمد على"]
+        head = ["المنطقة", "المدن والمحافظات", "التوقيت", "نوع المطر وشدته", "السبب"]
         body = [[r[0], r[1], r[2], r[3], mech_class(r[4])] for r in rows]
     B = [{"table": {"head": head, "rows": body}}]
     if src == "gfs":
         B.append({"note": "الجدول مؤقت من النموذج الأمريكي (دقة ٢٥ كم) حتى يكتمل تشغيل نموذجنا ٣ كم الليلة، ثم يُعاد بناؤه منه."})
     elif src == "ours":
-        B.append({"note": "لا تُذكر منطقة إلا إذا أظهر نموذجنا ٣ كم المطر فيها، والمكونات ترفع الدرجة أو تخفضها وتشرح السبب؛ "
-                          "ونسبة التحقق من سجلنا: كم مرة ثبت المطر بالأقمار الصناعية حين أظهره نموذجنا بهذا القدر."})
+        B.append({"note": "لا تُذكر منطقة إلا إذا أظهر نموذجنا ٣ كم المطر فيها. ونسبة التحقق: كم مرة ثبت المطر "
+                          "بالأقمار الصناعية حين أظهره نموذجنا بهذا القدر."})
     return sec(HEAD[1], "rain", B)
 
 
@@ -536,10 +536,9 @@ def snow_sites(C):
         t0, t1 = min(fr)[0], max(fr)[0]
         when = _when(t0) + ("" if t0 == t1 else f" إلى {_when(t1)}")
         tr = R2.n1(min(ts)) + "°" + ("" if abs(max(ts) - min(ts)) < 0.5 else f" إلى {R2.n1(max(ts))}°")
-        what = "فرصة لتساقط الثلج على" if kind == "snow" else "فرصة لثلج رطب أو برَد ناعم مختلط بالمطر على"
-        t = (f"{what} {jl(e['names'])} {when}: هطول حتى {R2.n1(pr)} ملم/ساعة، والحرارة عند ارتفاع الموقع {tr}"
-             + (f"، ومستوى التجمد نحو {ar(int(round(min(fz), -2)))} م فما دونه مطر بارد" if fz else "")
-             + f". الثقة {conf}" + (" لبعد الموعد" if lead > 3 else "") + ".")
+        what = "فرصة ثلج على" if kind == "snow" else "فرصة ثلج رطب أو برَد ناعم مع المطر على"
+        t = (f"{what} {jl(e['names'])} {when}، والحرارة هناك {tr}. الثقة {conf}" + (" لبعد الموعد" if lead > 3 else "")
+             + ".")
         out.append(t)
     return " ".join(out[:3])
 
@@ -677,12 +676,199 @@ def s_cold(C, base):
     return sec(HEAD_HOT if hot else HEAD[3], "thermal", B)
 
 
+# ------------------------------------------------------------------ the plain report (Fahad 12 Dec 2026)
+# «حسن جميع الكتابات ... واجعلها بلغة واضحة مباشرة وبسيطة ومتى نافذة الخصب القادمة، لا نريد تفاصيل أخرى، في التقرير
+# اجعل الخلاصة فقط عن حالة اليوم كل يوم جديد، موجات البرد القادمة اكتب سبب الموجة ومناطق تأثيرها بشكل عام ثم خريطة
+# ... مجمعة بعدد الأيام في صورة واحدة، فقط تقرير عملي ومباشر ودقيق»
+def _cold_today(C):
+    """tonight's coldest dawn among the towns read (tsurf), and the regions 3 degrees or more below normal"""
+    R = ((C["st"].get("tsurf") or {}).get("r")) or {}
+    d0 = C["day0"].isoformat()
+    rows = []
+    for reg, rs in R.items():
+        r = next((x for x in rs if x[0] == d0 and x[4] is not None), None)
+        if r:
+            rows.append((_rname(reg), r[4], r[3], r[2]))
+    if not rows:
+        return None
+    lo = min(rows, key=lambda x: x[1])
+    cold = [x[0] for x in rows if x[3] is not None and x[3] <= -3]
+    deg = lambda v: (R2.n1(v) if v >= 0 else "‎−" + R2.n1(-v)) + "°"
+    t = f"أبرد فجر اليوم في {lo[2]} نحو {deg(lo[1])}"
+    t += (f"، وبرودة أشد من المعتاد بثلاث درجات فأكثر على {jl(cold)}." if cold else "، والحرارة قريبة من معتادها.")
+    return t
+
+
+def _nights(n):
+    return "ليلة واحدة" if n == 1 else "ليلتان" if n == 2 else f"{ar(n)} ليالٍ" if n <= 10 else f"{ar(n)} ليلة"
+
+
+PLAIN_WHY = {"الحمل الحراري": "سببها الحمل الحراري (سحب ركامية من تسخين النهار)",
+             "الحمل الحراري التضاريسي": "سببها سحب ركامية تتولد فوق المرتفعات",
+             "الأخدود البارد القادم من الشمال": "سببها الأخدود البارد القادم من الشمال",
+             "الحمل الحراري مع الأخدود البارد معًا": "سببها الحمل الحراري والأخدود البارد معًا",
+             "هطول طبقي فوق طبقة رطبة": "مطر خفيف من سحب طبقية",
+             "خلايا بحرية ليلية": "سببها خلايا تتولد فوق البحر ليلًا",
+             "نموذجنا وحده، والمكونات لا تفسره": "يظهر في نموذجنا وحده"}
+
+
+def _note_short(C):
+    """the run cycle and the data time only"""
+    t = R6.run_note(C)
+    m = re.match(r"(دورة التشغيل: [^،]+)", t)
+    u = re.search(r"(آخر تحديث[^.]+\.)", t)
+    return (m.group(1) + "." if m else t) + (" " + u.group(1) if u else "") + " والأوقات بتوقيت مكة."
+
+
+def s_today(C, rows):
+    """١ the summary: today's state only, renewed every day"""
+    d0 = C["day0"]
+    B = [{"note": _note_short(C)},
+         {"h": f"الخلاصة الجوية | {ar_date(d0)} {ar(d0.year)}"}]
+    if not rows:
+        B.append({"p": "يوم مستقر بلا أمطار تُذكر على المملكة."})
+    else:
+        by = {}
+        for r in rows:
+            by.setdefault(r[0], []).append(r)
+        lines = []
+        for reg, rs in by.items():
+            lv = "متوقعة" if any("متوقع" in r[3] for r in rs) else "مرجحة"
+            heavy = any("غزيرة" in r[3] for r in rs)
+            cls = list(dict.fromkeys(mech_class(r[4]) for r in rs))
+            when = rs[0][2]
+            why = "، و".join(PLAIN_WHY.get(c, "سببها " + c) for c in cls)
+            lines.append(f"{reg}: أمطار {lv}" + (" قد تغزر" if heavy else "") + f" {when}، {why}.")
+        B.append({"p": "أمطار اليوم:"})
+        B.append({"ul": lines})
+    tr = R7._trough_today(C)
+    if tr:
+        reach = [k for k in REG_LL if trough_reach(C, k)]
+        if reach:
+            B.append({"p": f"{tr}، ويؤثر اليوم على {R7.regions_text(reach)}."})
+    d_ = []
+    w = C.get("cw")
+    if w is not None and _d(w["start"]) <= d0 <= _d(w["end"]):
+        d_.append(("اليوم أول يوم من موجة الخصب" if _d(w["start"]) == d0 else "اليوم ضمن موجة الخصب")
+                  + f"، وتستمر حتى {ar_date(_d(w['end']))}.")
+    try:
+        import thermalreport as TR
+        th = TR.read(C["st"], d0)
+        if th.get("kind") == "cold" and th.get("a") and _d(th["a"]) <= d0 <= _d(th.get("end") or th["a"]):
+            d_.append(("اليوم أول يوم من " if _d(th["a"]) == d0 else "اليوم ضمن ")
+                      + ("الموجة الباردة" if th.get("wave") else "الاندفاع البارد") + "؛ وتفصيله في القسم الرابع.")
+    except Exception as e:  # noqa: BLE001
+        print("report8: thermal today not read:", repr(e), flush=True)
+    if d_:
+        B.append({"p": " ".join(d_)})
+    ct = _cold_today(C)
+    if ct:
+        B.append({"p": "البرودة: " + ct})
+    return sec(HEAD[0], "today", B)
+
+
+def s_window(C):
+    """٣ the nearest fertile window: one answer (nextwin.read), why in three plain lines, the one-day chances"""
+    import nextwin as NW
+    nw = NW.read(C["st"], C["day0"], C)
+    C["st"]["nextwin"] = {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in nw.items()}
+    B = [{"p": nw["line"]}]
+    if nw.get("why"):
+        B.append({"p": "لماذا:"})
+        B.append({"ul": nw["why"]})
+    g = []
+    d0 = C["day0"]
+    for x in C.get("wall") or []:
+        if x.get("glimpse") and _d(x["start"]) > d0:
+            regs = list(dict.fromkeys((x.get("regions") or []) + (x.get("land") or [])))[:3]
+            g.append(ar_date(_d(x["start"])) + (f" على {R7.regions_text(regs)}" if regs else ""))
+    if g:
+        B.append({"p": "فرص يوم واحد لا ترقى إلى موجة: " + "؛ و".join(g[:3]) + "."})
+    B.append({"note": "النافذة تُبنى على أقرب ما يثبت: موجة كاملة (أخدود ورطوبة) في مدى النماذج، ثم طور التذبذب المداري "
+                      "المختبر، ثم الأسابيع القادمة من مجموعة النموذج الأمريكي. والجواب نفسه في أعلى تبويب المصدر المداري."})
+    return sec(HEAD[2], "wave", B)
+
+
+def s_coldplain(C, base, out_dir):
+    """٤ the coming cold wave: what it is and when, its cause, the regions in general terms, ONE map of the nights
+    3 degrees or more below normal (coldmap.py), the snow chance. Heat season: report7's section unchanged"""
+    import thermalreport as TR
+    st, d0 = C["st"], C["day0"]
+    if (st.get("thermal") or {}).get("season") == "hot":
+        return s_cold(C, base)
+    r = TR.read(st, d0)
+    B = []
+    if not r.get("kind") or not r.get("a"):
+        B.append({"p": "لا موجة باردة ولا اندفاع بارد في الأيام الستة عشر القادمة."})
+    else:
+        a, end = _d(r["a"]), _d(r.get("end") or r["a"])
+        wave = bool(r.get("wave"))
+        word = "موجة باردة" if wave else "اندفاع بارد"
+        t = f"{word} من {ar_date(a)} إلى {ar_date(end, weekday=False)}"
+        if r.get("peak"):
+            t += f"، وأبرده فجر {ar_date(_d(r['peak']), weekday=False)}"
+        B.append({"p": t + "."})
+        s = r.get("src")
+        if s:
+            name, _flow, _core, nat = s
+            nat = nat.replace(" مصحوب بكتلة باردة", "")
+            t = f"السبب: {nat} يدفع هواءً باردًا من {name}"
+            try:
+                sib = (st.get("thermal") or {}).get("sib") or []
+                k = r.get("kx")
+                if k is not None and sib and sib[k][0] >= 1040:
+                    t += "، ويقويه المرتفع السيبيري"
+            except Exception:  # noqa: BLE001
+                pass
+            B.append({"p": t + "."})
+        cm = None
+        try:
+            import coldmap as CM
+            cm = CM.build(st, r, out_dir)
+        except Exception as e:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+            print("report8: cold map failed:", repr(e), flush=True)
+        if cm:
+            import coldmap as CM
+            most, part = CM.words(cm["regions"])
+            towns = [x for x in cm["towns"] if x[1] >= 1][:4]
+            if most or part:
+                t = "المناطق المتأثرة: " + (f"أغلب {jl(most)}" if most else "") + ("، و" if most and part else "") \
+                    + (f"أجزاء من {jl(part)}" if part else "")
+                if towns:
+                    t += "؛ ومن المدن " + "، ".join(f"{nm} ({_nights(n)})" for nm, n, _x in towns)
+                B.append({"p": t + "."})
+            else:
+                B.append({"p": "المناطق المتأثرة: لا تنخفض الحرارة ٣ درجات عن معتادها على أي منطقة بمساحة تُذكر، "
+                               "فهو برد عابر محدود."})
+            if cm.get("img"):
+                B.append({"img": cm["img"], "v": str(st.get("cycle") or "") + "c",
+                          "alt": "خريطة الليالي الباردة"})
+                B.append({"note": "الخريطة: عدد الليالي التي تنخفض فيها الحرارة فجرًا ٣ درجات فأكثر عن معتادها، "
+                                  "مجموعة لأيام الحالة كلها (النموذج الأمريكي بدقة ربع درجة، والمعتاد من إعادة التحليل "
+                                  "الأوروبي ١٩٩٠ إلى ٢٠١٩)."})
+        else:
+            regs = R7.regions_text((r.get("regions") or [])[:4])
+            if regs:
+                B.append({"p": f"المناطق المتأثرة: {regs}."})
+        B.append({"p": f"الثقة: {TR.CONF[r['conf']]}" + ("." if wave else "، ولا تبلغ البرودة حد الموجة حتى الآن.")})
+    try:
+        sn = snow(C)
+        if sn:
+            B.append({"p": "الثلج: " + sn})
+    except Exception as e:  # noqa: BLE001
+        print("report8: snow failed:", repr(e), flush=True)
+    return sec(HEAD[3], "thermal", B)
+
+
 # ------------------------------------------------------------------ the whole report
 def build(rep, st, out_dir=None):
     import report4 as R4
     import report5 as R5
     r7 = R7.build(rep, st, out_dir)          # every section of the 3 Dec charter, the analysis underneath
     C = R4.LAST_C
+    out_dir = out_dir or R4.OUT_DIR
     S = {x.get("kind"): x for x in r7.get("sections") or []}
     RAIN_SEC[0] = next((x for x in rep.get("sections") or [] if x.get("kind") == "rain" and x.get("data")), None)
     try:
@@ -693,8 +879,10 @@ def build(rep, st, out_dir=None):
         src, jr = None, None
     C["rows_src"] = src
     rows = jr if jr is not None else verified_rows(C)
-    plan = (lambda c: s_summary(c, rows), lambda c: s_table(c, rows), lambda c: s_wave(c, S.get("wave") or {}),
-            lambda c: s_cold(c, S.get("thermal") or {}))
+    # the plain report (Fahad 12 Dec 2026): today only in the summary, ONE answer to «when is the next fertile
+    # window», the cold wave = cause + regions + one map of the nights
+    plan = (lambda c: s_today(c, rows), lambda c: s_table(c, rows), lambda c: s_window(c),
+            lambda c: s_coldplain(c, S.get("thermal") or {}, out_dir))
     out = []
     for k, f in enumerate(plan):
         try:
