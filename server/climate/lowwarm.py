@@ -151,6 +151,11 @@ def run(gfs_fields, cycle, days, fig_dir, log=print, state=None):
             hw = wheel.hov_window(wh, gfs_fields, cycle, _d(days[0]), fig_dir, log)
             if hw:
                 wh["hov"] = hw
+                try:   # the doctor's combined picture, one per day (Fahad 12 Dec 2026), first card of the tab
+                    import composite
+                    pool["oc"] = composite.run(LAST, hw, wh, fig_dir, log)
+                except Exception as e:  # noqa: BLE001
+                    log("combined picture failed:", repr(e))
     except Exception as e:  # noqa: BLE001
         log("hov window failed:", repr(e))
     return {"days": out_days, "low": box, "high": hbox, "regions": regs, "energy": True,   # energy: lwe maps exist
@@ -327,6 +332,9 @@ def chi_class(we):
     return None if we is None else "sup" if we >= CHI_SUP else "supr" if we <= CHI_SUPR else "mid"
 
 
+LAST = {}
+
+
 def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, today=None):
     UP = UP or {}
     G = G or {}
@@ -341,6 +349,7 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
         except Exception as e:  # noqa: BLE001
             log("lowwarm chi800", x, "failed:", repr(e))
     WE = {x: s_["W1"] + s_["W2"] - s_["E1"] - s_["E2"] for x, s_ in SEC.items()}
+    LAST.clear(); LAST.update(CH=CH, G=G, days=list(days))     # kept for the combined picture (composite.py)
     rows = []
     for k, d in enumerate(days):
         c = week_change(B, d)
