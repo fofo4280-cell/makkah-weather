@@ -17,6 +17,16 @@ from datetime import date, timedelta
 import numpy as np
 
 H = json.load(open(os.path.join(os.path.dirname(__file__), "troughhigh.json")))
+# confidence and spread of the trough case with the tropical phase merged in (Fahad 12 Dec 2026: «ادمجها مع موجات الخصب
+# للحالة المدارية لكي نقرر كم نسبة الثقة بالحالة وانتشارها»). Fitted on the 1,219 ERA5 trough days of Nov-Apr
+# 1980-2022 (z500 over 25-35N 30-42E one spread below normal): case = 1 mm or more on 10 % of the Kingdom or more
+# (40 % of trough days); predictors = our tropical index class that day (tropverdict on ERA5, same EOFs), the 500 hPa
+# wave ridge place, the Kingdom PW anomaly, the trough depth, spring. Leave-one-season-out: AUC 0.84, Brier skill 0.34,
+# reliable (0.09->0.12, 0.30->0.27, 0.49->0.51, 0.70->0.63, 0.90->0.92); without PW AUC 0.58: the tropical phase
+# acts through the moisture (case rate 51 % with phases 7/8/1 vs 28 % with 3-6), so far ahead, where the model's
+# moisture is less sure, the no-moisture model weighs more.
+Q = json.load(open(os.path.join(os.path.dirname(__file__), "trough_conf.json")))
+TROP = {"sup": "داعم", "p2": "في طوره الثاني بلا دعم", "supr": "كابح", "weak": "ضعيف"}
 FIELDS = [("z850", r":HGT:850 mb:"), ("z500", r":HGT:500 mb:"), ("u850", r":UGRD:850 mb:"),
           ("v850", r":VGRD:850 mb:"), ("pw", r":PWAT:entire atmosphere")]
 LAT = np.arange(-9, 51.0)
@@ -163,6 +173,22 @@ def fetch(cycle, st, day0, gfs_fields):
             cl = H["pw_clim"][k].get(str(day_key(d)))
             u, v = float(g["u850"][ii, jj].mean()), float(g["v850"][ii, jj].mean())
             r["reg"][k] = {"pw": round(pw, 1), "pwa": round(pw - cl, 1) if cl else None, "u": round(u, 1), "v": round(v, 1)}
+        key = str(day_key(d))
+        tb = [(int(b), int(a + 9)) for a, b in Q["tbox"]]
+        r["tidx"] = round(float(np.mean([g["z500"][i, j] for i, j in tb])) - Q["tclim"][key], 1)
+        r["pwk"] = {}
+        for k, pts in Q["masks"].items():
+            v_ = float(np.mean([g["pw"][int(b), int(a + 9)] for a, b in pts]))
+            r["pwk"][k] = round(v_ - Q["pwclim"][k][key], 2)
+        try:
+            import tropverdict as TV
+            # the class over three days (the day and its neighbours), so a one-day blip is not read as support
+            cs = [TV.cls_of(x) for x in (TV.day_cls(st.get("tv"), d + timedelta(days=k)) for k in (-1, 0, 1)) if x]
+            r["trop"] = next((c for c in ("sup", "supr", "p2") if cs.count(c) >= 2), "weak" if cs else None)
+        except Exception as e:  # noqa: BLE001
+            print("troughhigh: tropical class not read:", repr(e), flush=True)
+            r["trop"] = None
+        r["lead"] = (d - day0).days
         rows.append(r)
     return rows
 
@@ -178,6 +204,35 @@ def hist(k8, k5):
 
 def _ar(x):
     return str(x).translate(str.maketrans("0123456789.-", "٠١٢٣٤٥٦٧٨٩٫−"))
+
+
+def _x(r, pwa, with_pw=True):
+    t = r.get("trop") or "weak"
+    x = [float(t == "sup"), float(t == "p2"), float(t == "supr"), float(r["k500"] == "IGW"), float(r["k500"] == "IGE")]
+    if with_pw:
+        x.append(pwa)
+    x += [r["tidx"] / 100.0, float(date.fromisoformat(r["d"]).month in (3, 4))]
+    return np.array(x)
+
+
+def conf(r):
+    """-> (case chance 0-1, spread share of the Kingdom 0-1, [(region name, chance)]): the moisture model blended with
+    the no-moisture model by lead (0 up to 3 days, half at 4-7, 0.8 beyond)"""
+    sig = lambda z: 1 / (1 + np.exp(-z))
+    lead = r.get("lead") or 0
+    a = 0.0 if lead <= 3 else 0.5 if lead <= 7 else 0.8
+    pk = r["pwk"]["ksa"]
+    c, b = Q["case"]["pw"]; cn, bn = Q["case"]["nopw"]
+    p = (1 - a) * sig(_x(r, pk) @ np.array(c) + b) + a * sig(_x(r, 0, False) @ np.array(cn) + bn)
+    c, b = Q["spread"]["pw"]; cn, bn = Q["spread"]["nopw"]
+    sp = (1 - a) * (_x(r, pk) @ np.array(c) + b) + a * (_x(r, 0, False) @ np.array(cn) + bn)
+    reg = []
+    for k, q in Q["reg"].items():
+        c, b = q["coef"]
+        pr = sig(_x(r, r["pwk"].get(k, 0.0)) @ np.array(c) + b)
+        reg.append((q["name"], (1 - a) * pr + a * q["rate"]))
+    reg.sort(key=lambda x: -x[1])
+    return float(p), float(min(max(sp, 0.0), 1.0)), reg
 
 
 def text(rows, ar_date):
@@ -211,14 +266,20 @@ def text(rows, ar_date):
         h = H["w500"].get(r["k500"]) or H["all"]
         if h["n"] < 40:
             h = H["all"]
-        A, cw = H["all"], H["clim_wet"]
+        A = H["all"]
         rel = sum(h[k] for k in REG) / max(sum(A[k] for k in REG), 1)
         t += (f". في {_ar(h['n'])} حالة أخدود مماثلة بين ١٩٨٠ و٢٠٢٢ أمطر "
               + "، و".join(f"{REG[k].split(' (')[0]} {_ar(round(h[k]))}٪" for k in ("SW", "W", "C", "N"))
               + " من أيامها، وهذا " + ("أعلى من متوسط الأخاديد" if rel >= 1.2 else "أقل من متوسط الأخاديد" if rel <= 0.8
                                       else "قريب من متوسط الأخاديد"))
-        hit = [k for k in ("SW", "W", "C", "N") if h[k] >= 1.5 * cw[k] and (r["reg"][k]["pwa"] or 0) >= 1]
-        t += ("؛ ومناطق التأثير الأرجح حيث تجتمع الرطوبة مع الأخدود: " + "، و".join(REG[k] for k in hit) + "." if hit
-              else "؛ ولا تجتمع الرطوبة مع الأخدود فوق منطقة بعينها، فأثره المطري محدود.")
+        t += "."
+        if r.get("pwk") and r.get("tidx") is not None:
+            p, sp, reg = conf(r)
+            tw = TROP.get(r.get("trop") or "weak")
+            top = [(n, q) for n, q in reg if q >= 0.3][:4]
+            t += (f" وبدمج الطور المداري ({tw} يومها) مع الرطوبة وعمق الأخدود وموقع المرتفع: الثقة بحالة مطرية تبلغ عُشر "
+                  f"المملكة فأكثر {_ar(int(round(100 * p)))}٪، والانتشار المتوقع قرابة {_ar(int(round(100 * sp)))}٪ من مساحتها"
+                  + ("؛ وأعلى المناطق احتمالًا: " + "، و".join(f"{n} {_ar(int(round(100 * q)))}٪" for n, q in top) if top
+                     else "؛ ولا تبلغ منطقة ٣٠٪") + ".")
         out.append(t)
     return out
