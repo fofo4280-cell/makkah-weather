@@ -776,6 +776,14 @@ def s_window(C):
     if nw.get("why"):
         B.append({"p": "لماذا:"})
         B.append({"ul": nw["why"]})
+    try:
+        import troughhigh as TH
+        th = [x for x in C["st"].get("troughhigh") or [] if _d(x["d"]) >= C["day0"]]
+        if th:
+            B.append({"p": "الأخاديد القادمة وموقع المرتفع:"})
+            B.append({"ul": TH.text(th, lambda d: ar_date(d))})
+    except Exception as e:  # noqa: BLE001
+        print("report8: trough high not read:", repr(e), flush=True)
     g = []
     d0 = C["day0"]
     for x in C.get("wall") or []:

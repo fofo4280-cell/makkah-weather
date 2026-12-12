@@ -1285,6 +1285,14 @@ def main():
                                         for r in status["troughreach"]], flush=True)
             except Exception as e:  # noqa: BLE001
                 print("trough reach failed:", repr(e), flush=True)
+            # where the high sits when a trough comes down, and whether it brings moisture (troughhigh.py; Fahad
+            # 12 Dec 2026: «تأثير مطره ع الجزيرة بناء على موقع المرتفع وهل يجلب رطوبة ام لا مع مناطق التأثير»)
+            try:
+                import troughhigh
+                status["troughhigh"] = troughhigh.fetch(cycle, status, day0, gfs_fields)
+                print("trough high:", [(r["d"][5:], r["k850"], r["k500"]) for r in status["troughhigh"]], flush=True)
+            except Exception as e:  # noqa: BLE001
+                print("trough high failed:", repr(e), flush=True)
             # the same zones every 3 hours of the Makkah day: when the ingredients meet, peak and end, and where the
             # cells go (timing.py; Fahad 28 Nov 2026: «لدينا حركة ساعاتيه مستمره»)
             try:
