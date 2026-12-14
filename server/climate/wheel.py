@@ -216,9 +216,9 @@ def unified(st, day0=None):
     u, uch = r0.get("u"), r0.get("uch")
     if u is not None:
         if u <= LW.U_EAST or (uch is not None and uch <= LW.U_TURN):
-            A.append((1, "الرياح الاستوائية عند ٨٠٠ فوق المحيط الهندي شرقية (٤٢٪)"))
+            A.append((1, "الرياح الاستوائية عند ٨٥٠ فوق المحيط الهندي شرقية (٤٢٪)"))
         elif u >= LW.U_WEST or (uch is not None and uch >= -LW.U_TURN):
-            A.append((-1, "الرياح الاستوائية عند ٨٠٠ فوق المحيط الهندي " + ("غربية" if u >= LW.U_WEST else "تتحول غربية")
+            A.append((-1, "الرياح الاستوائية عند ٨٥٠ فوق المحيط الهندي " + ("غربية" if u >= LW.U_WEST else "تتحول غربية")
                           + " (٢٣٪)"))
     hv = wh.get("hov") or {}
     if hv.get("now") == "warm":
