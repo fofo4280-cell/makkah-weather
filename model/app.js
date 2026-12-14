@@ -4665,24 +4665,59 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   const lonLab = (i) => { const l = ((i % 360) + 360) % 360; return l === 0 || l === 180 ? `${num(l)}°` : l < 180 ? `${num(l)} شرقًا` : `${num(360 - l)} غربًا`; };
   const latLab = (j) => j === 0 ? "خط الاستواء" : j > 0 ? `${num(j)} شمالًا` : `${num(-j)} جنوبًا`;
   const sgn = (x, d = 1) => (x < 0 ? "−" : "+") + AR_DIG(Math.abs(x).toFixed(d));
-  function poolWind(pool, d0, lab) {
-    const u = pool.u || [];
-    if (u.length < 5) return "";
-    const W = 420, H = 150, L = 34, R = 10, T = 22, B = 24;
-    const vs = u.map((x) => x[1]), lo = Math.min(-3, ...vs), hi = Math.max(3, ...vs);
-    const X = (i) => L + i / (u.length - 1) * (W - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
-    let g = `<svg viewBox="0 0 ${W} ${H}" direction="ltr" font-family="Inter, -apple-system, Segoe UI, sans-serif" style="background:#171717;border-radius:14px">`;
-    g += `<text x="${L}" y="14" font-size="10.5" fill="#e9edf1" font-weight="600">Indian Ocean equatorial wind at 800 hPa (m/s)</text>`;
-    g += `<rect x="${L}" y="${Y(pool.u_east)}" width="${W - L - R}" height="${Y(lo) - Y(pool.u_east)}" fill="rgba(79,155,240,.12)"/>`;
-    g += `<text x="${W - R - 2}" y="${Y(lo) - 4}" text-anchor="end" font-size="9" fill="#4f9bf0">EASTERLY: SUPPORTS 3–7 DAYS</text>`;
-    for (const v of [lo, 0, hi].map((x) => Math.round(x))) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v === 0 ? .25 : .07}"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#8d96a0">${v < 0 ? "−" + -v : v}</text>`;
-    const i0 = Math.max(0, u.findIndex((x) => x[0] === d0));
-    g += `<polyline fill="none" stroke="#e9edf1" stroke-width="1.6" points="${u.slice(0, i0 + 1).map((x, i) => `${X(i).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(" ")}"/>`;
-    g += `<polyline fill="none" stroke="#f0b468" stroke-width="1.6" stroke-dasharray="4 3" points="${u.slice(i0).map((x, i) => `${X(i + i0).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(" ")}"/>`;
-    g += `<line x1="${X(i0)}" x2="${X(i0)}" y1="${T}" y2="${H - B}" stroke="#fff" stroke-opacity=".4" stroke-dasharray="3 3"/><text x="${X(i0)}" y="${H - 8}" text-anchor="middle" font-size="9.5" fill="#e9edf1">${lab}</text>`;
-    const dl = (s) => { const d = new Date(s + "T12:00:00"); return `${d.getDate()} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]}`; };
-    g += `<text x="${L}" y="${H - 8}" font-size="9" fill="#8d96a0">${dl(u[0][0])}</text><text x="${W - R}" y="${H - 8}" text-anchor="end" font-size="9" fill="#8d96a0">${dl(u[u.length - 1][0])}</text>`;
-    return g + "</svg>";
+  // the equatorial Indian Ocean wind (Fahad 14 Dec 2026): 850 hPa, up to four months of analyses + the run's days,
+  // window chips (month / 3 / 4 months), a day slider that reads the chosen day, and a plain note under it
+  const UW = { win: 120, sel: null };
+  const MON_EN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function poolWind(pool, d0) {
+    const all = pool.u || [];
+    if (all.length < 5) return;
+    const box = $("poolWind"), lev = pool.u_lev || 800;
+    const iT = Math.max(0, all.findIndex((x) => x[0] >= d0));
+    const nPast = all.filter((x) => x[0] <= d0).length;
+    const wins = [30, 90, 120].filter((w, i) => i === 0 || nPast > [30, 90, 120][i - 1] + 5);
+    if (!wins.includes(UW.win)) UW.win = wins[wins.length - 1];
+    const s0 = Math.max(0, iT - UW.win + 1), u = all.slice(s0);
+    if (UW.sel == null || UW.sel >= all.length || UW.sel < s0) UW.sel = iT;
+    const W = 420, H = 176, L = 30, R = 8, T = 30, B = 26;
+    const vs = u.map((x) => x[1]), lo = Math.floor(Math.min(-3, ...vs)), hi = Math.ceil(Math.max(3, ...vs));
+    const X = (i) => L + i / (u.length - 1) * (W - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B), y0 = Y(0);
+    const it = iT - s0;
+    let g = `<svg viewBox="0 0 ${W} ${H}" direction="ltr" font-family="Inter, -apple-system, Segoe UI, sans-serif" style="background:#171717;border-radius:14px;touch-action:none" id="uwSvg">`;
+    g += `<text x="${L}" y="14" font-size="10.5" fill="#e9edf1" font-weight="600">Equatorial Indian Ocean zonal wind, ${lev} hPa (m/s, 10S-10N, 50-100E)</text>`;
+    for (const v of [lo, 0, hi]) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v === 0 ? .3 : .07}"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#8d96a0">${v < 0 ? "−" + -v : v}</text>`;
+    // red above zero (westerly), blue below (easterly); the run's days lighter
+    const area = (a, b2, pos, op) => {
+      if (b2 <= a) return "";
+      let pts = `${X(a).toFixed(1)},${y0} `;
+      for (let i = a; i <= b2; i++) pts += `${X(i).toFixed(1)},${Y(pos ? Math.max(0, u[i][1]) : Math.min(0, u[i][1])).toFixed(1)} `;
+      return `<polygon points="${pts}${X(b2).toFixed(1)},${y0}" fill="${pos ? "#e0533d" : "#3d74e0"}" fill-opacity="${op}"/>`;
+    };
+    g += area(0, Math.min(it, u.length - 1), true, .9) + area(0, Math.min(it, u.length - 1), false, .9);
+    g += area(it, u.length - 1, true, .4) + area(it, u.length - 1, false, .4);
+    g += `<text x="${L + 3}" y="${T + 9}" font-size="8.5" fill="#e0533d">WESTERLY</text><text x="${L + 3}" y="${H - B - 4}" font-size="8.5" fill="#6f9cf0">EASTERLY</text>`;
+    // month ticks
+    let lastM = -1;
+    u.forEach((x, i) => { const d = new Date(x[0] + "T12:00:00"); if (d.getDate() === 1 || (i === 0 && d.getDate() < 25)) { if (d.getMonth() !== lastM) { lastM = d.getMonth(); g += `<line x1="${X(i)}" x2="${X(i)}" y1="${H - B}" y2="${H - B + 3}" stroke="#8d96a0"/><text x="${X(i)}" y="${H - 9}" text-anchor="${i === 0 ? "start" : "middle"}" font-size="9" fill="#8d96a0">${MON_EN[d.getMonth()]}</text>`; } } });
+    g += `<line x1="${X(it)}" x2="${X(it)}" y1="${T}" y2="${H - B}" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/><text x="${X(it)}" y="${T - 2}" text-anchor="middle" font-size="8.5" fill="#cfd5dc">TODAY</text>`;
+    const is = UW.sel - s0;
+    g += `<line x1="${X(is)}" x2="${X(is)}" y1="${T}" y2="${H - B}" stroke="#f0b468" stroke-width="1.6"/><circle cx="${X(is)}" cy="${Y(u[is][1])}" r="3.5" fill="#f0b468"/>`;
+    g += "</svg>";
+    const chips = wins.map((w) => `<button type="button" data-w="${w}" class="${w === UW.win ? "on" : ""}">${w === 30 ? "شهر" : w === 90 ? "٣ أشهر" : "٤ أشهر"}</button>`).join("");
+    const x = all[UW.sel], v = x[1];
+    const word = v >= 0.5 ? `غربية ${num(v, 1)} م/ث` : v <= -0.5 ? `شرقية ${num(-v, 1)} م/ث` : `قريبة من السكون (${num(v, 1)} م/ث)`;
+    const read = `${dayLab(x[0])}${x[0] > d0 ? " (توقع)" : ""}، الرياح ${word}`;
+    box.innerHTML = `<div class="seg" id="uwWin">${chips}</div>${g}`
+      + `<div class="mjo-time"><input type="range" id="uwDay" min="${s0}" max="${all.length - 1}" value="${UW.sel}" dir="ltr" aria-label="يوم الرياح"></div>`
+      + `<p class="pool-stats" id="uwRead">${read}</p>`
+      + `<p class="pool-stats" style="opacity:.8">الرياح الاستوائية عند ${num(lev)} فوق المحيط الهندي بين خطي عرض ١٠ جنوبًا و١٠ شمالًا. الأحمر فوق الصفر رياح غربية، والأزرق تحته رياح شرقية، والجزء الفاتح بعد «اليوم» توقع النموذج. حين تنشط الرياح الغربية يكون الحمل الحراري متركزًا فوق المحيط الهندي وشرقه بعيدًا عنا، وحين تنهار وتتحول شرقية يعود النشاط نحو الجزيرة العربية وتزيد فرص المطر عندنا بعد نحو ٣ إلى ٧ أيام. حرّك المؤشر لترى اتجاه الرياح في أي يوم.</p>`;
+    box.querySelectorAll("#uwWin button").forEach((b2) => b2.onclick = () => { UW.win = +b2.dataset.w; poolWind(pool, d0); });
+    const keep = (i) => {     // redraw the chart and the line, keep the slider under the finger
+      UW.sel = i; const sl = $("uwDay"); sl.remove(); poolWind(pool, d0); const nw = $("uwDay"); nw.replaceWith(sl); sl.value = i;
+    };
+    $("uwDay").oninput = (e) => keep(+e.target.value);
+    const svg = $("uwSvg");
+    svg.onpointerdown = (ev) => { const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W; keep(s0 + Math.max(0, Math.min(u.length - 1, Math.round((px - L) / (W - L - R) * (u.length - 1))))); };
   }
   function poolCard() {
     const st = M.st || {}, lw = st.lowwarm, pool = lw && lw.pool;
@@ -4723,7 +4758,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("poolStats").textContent = S ? `يغطي الحدث الدافئ ${num(S.cov)}٪ من الحزام بين ٤٥ شمالًا و٤٥ جنوبًا. `
         + `أقوى حدث دافئ ${sgn(S.max[0])} عند ${lonLab(S.max[1])} و${latLab(S.max[2])}، وأقوى حدث بارد ${sgn(S.min[0])} عند ${lonLab(S.min[1])} و${latLab(S.min[2])}. `
         + (Q ? `على خط الاستواء: الشرقي الأول ${sgn(Q.E1, 1)}، الشرقي الثاني ${sgn(Q.E2, 1)}، الغربي الأول ${sgn(Q.W1, 1)}، الغربي الثاني ${sgn(Q.W2, 1)}.` : "") : "";
-      $("poolWind").innerHTML = poolWind(pool, d, k === todayIdx(days) ? "TODAY" : "SHOWN DAY");
+      poolWind(pool, days[todayIdx(days)] || d);
       $("poolRead").hidden = true;   // the window card at the top of the tab answers (Fahad 12 Dec 2026: «لا نريد تفاصيل أخرى»)
       if (pool.read) $("poolRead").textContent = "قراءة الليلة: " + pool.read;
     }
