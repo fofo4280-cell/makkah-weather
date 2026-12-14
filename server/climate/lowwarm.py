@@ -24,7 +24,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIELDS = [("t2", r":TMP:2 m above ground:"), ("d2", r":DPT:2 m above ground:"), ("ps", r":PRES:surface:"),
           ("t8", r":TMP:800 mb:"), ("r8", r":RH:800 mb:"), ("u8", r":UGRD:800 mb:"), ("v8", r":VGRD:800 mb:"),
-          ("cape", r":CAPE:180-0 mb above ground:")]
+          ("cape", r":CAPE:180-0 mb above ground:"), ("u85", r":UGRD:850 mb:")]
+U85 = FIELDS[8:9]         # the Indian Ocean wind strip reads 850 hPa (Fahad 14 Dec 2026, as the reference index)
+U_PAST = 120              # days of 12 UTC analyses on the strip (Fahad 14 Dec 2026: three to four months)
 J0, J1 = 45, 136          # rows of the 1 degree grid for 45 N .. 45 S
 MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
 DAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
@@ -119,6 +121,7 @@ def run(gfs_fields, cycle, days, fig_dir, log=print, state=None):
         f = {n: a[J0:J1] for n, a in f.items()}
         i = index(f, d, C)
         IF[d], UV[d] = i, (f["u8"], f["v8"])
+        UPAST[d] = io_wind(f["u85"])
         if k == 0:
             prev = i
             continue
@@ -183,7 +186,7 @@ POOL_COOL, POOL_WARM = -0.26, 0.37     # terciles of the 7-day change, Nov-Apr 2
 POOL_REGION = (10, 180, -30, 42)       # the map: east Africa and Arabia to the date line
 
 
-U_BOX = (50, 100, -10, 10)              # the equatorial Indian Ocean wind at 800 hPa (Dr. Khalid's strip)
+U_BOX = (50, 100, -10, 10)              # the equatorial Indian Ocean wind at 850 hPa (Dr. Khalid's strip; 800 until 14 Dec 2026)
 U_EAST, U_WEST = -0.74, 0.92            # terciles Nov-Apr, ERA5 850 hPa 1998-2022 (3-day means)
 U_TURN = -0.85                          # a week's turn toward easterly: lowest third of the 7-day change
 # Test (ERA5 1998-2022, Kingdom wet weeks, base 33 %): easterly third -> wet week 3 days later 43 % against 22 % for the
@@ -196,24 +199,35 @@ def io_wind(u):
 
 
 def past_index(gfs_fields, day0, C, log=print, CG=None, G=None):
-    """the 12 UTC analyses before the first map day: the index and 800 hPa wind for 9 days, the Indian Ocean wind for 30;
-    with CG, the whole-globe index and wind go into G[d] for the global maps"""
+    """the 12 UTC analyses before the first map day: the index and 800 hPa wind for 9 days; the Indian Ocean wind at
+    850 hPa for U_PAST days (only that field beyond day 10, several files at once); with CG, the whole-globe index and
+    wind go into G[d] for the global maps"""
     out, uv, uo = {}, {}, {}
-    for b in range(2, 31):
+    for b in range(2, 11):
         d = day0 - timedelta(days=b)
         try:
-            if b <= 10:
-                f = gfs_fields(d.strftime("%Y%m%d") + "12", 0, res="1p00", fields=FIELDS[:7])
-                if CG is not None and G is not None and f["t2"].shape[0] == 181:
-                    G[d] = (index(f, d, CG), f["u8"], f["v8"], None)
-                f = {n: a[J0:J1] for n, a in f.items()}
-                out[d] = index(f, d, C)
-                uv[d] = (f["u8"], f["v8"])
-            else:
-                f = gfs_fields(d.strftime("%Y%m%d") + "12", 0, res="1p00", fields=FIELDS[5:6])
-                uo[d] = io_wind(f["u8"][J0:J1])
+            f = gfs_fields(d.strftime("%Y%m%d") + "12", 0, res="1p00", fields=FIELDS[:7] + U85)
+            if CG is not None and G is not None and f["t2"].shape[0] == 181:
+                G[d] = (index(f, d, CG), f["u8"], f["v8"], None)
+            f = {n: a[J0:J1] for n, a in f.items()}
+            out[d] = index(f, d, C)
+            uv[d] = (f["u8"], f["v8"])
+            uo[d] = io_wind(f["u85"])
         except Exception as e:  # noqa: BLE001
             log("lowwarm past", d, "failed:", repr(e))
+
+    def one(b):
+        d = day0 - timedelta(days=b)
+        try:
+            return d, io_wind(gfs_fields(d.strftime("%Y%m%d") + "12", 0, res="1p00", fields=U85)["u85"][J0:J1])
+        except Exception as e:  # noqa: BLE001
+            log("lowwarm past wind", d, "failed:", repr(e))
+            return d, None
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as ex:
+        for d, x in ex.map(one, range(11, U_PAST + 1)):
+            if x is not None:
+                uo[d] = x
     return out, uv, uo
 
 
@@ -393,12 +407,11 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
                 dd = IF[d] - IF[d - timedelta(days=1)]
                 la = np.linspace(45, -45, dd.shape[0]); ww = np.cos(np.radians(la))[:, None] * np.ones_like(dd)
                 rows[-1]["st"]["up"] = round(100 * float((ww * (dd > 0)).sum() / ww.sum()))
-        if uv[0] is not None:
-            rows[-1]["u"] = io_wind(uv[0])
-    U = {d: io_wind(uv[0]) for d, uv in UV.items() if uv[0] is not None}
-    U.update({d: x for d, x in UP.items() if d not in U})
+        if d in UP:
+            rows[-1]["u"] = UP[d]
+    U = dict(UP)            # the 850 hPa Indian Ocean wind: U_PAST analyses + the run's days
     out = {"rows": rows, "box": list(POOL_BOX), "cool": POOL_COOL, "warm": POOL_WARM,
-           "u": [[d.isoformat(), round(x, 2)] for d, x in sorted(U.items())], "u_east": U_EAST, "u_west": U_WEST}
+           "u": [[d.isoformat(), round(x, 2)] for d, x in sorted(U.items())], "u_east": U_EAST, "u_west": U_WEST, "u_lev": 850}
     for r in rows:
         r["uch"] = week_change(U, _d(r["d"]))
     for k, r in enumerate(rows):
@@ -472,15 +485,15 @@ def pool_read(rows):
     if u3:
         uv = u3[0]
         if uv <= U_EAST or (uch is not None and uch <= U_TURN):
-            t += (" والرياح الاستوائية عند ٨٠٠ فوق المحيط الهندي شرقية" + (" وتزداد شرقيةً خلال الأسبوع" if uch is not None and uch <= U_TURN else "")
+            t += (" والرياح الاستوائية عند ٨٥٠ فوق المحيط الهندي شرقية" + (" وتزداد شرقيةً خلال الأسبوع" if uch is not None and uch <= U_TURN else "")
                   + "، وهذا يدعم أيضًا: تاريخيًا ٤٢٪ للأسبوع الممطر بعد ٣ إلى ٧ أيام مقابل ٢٣٪ حين تكون غربية.")
         elif uv >= U_WEST or (uch is not None and uch >= -U_TURN):
-            t += (" والرياح الاستوائية عند ٨٠٠ فوق المحيط الهندي " + ("غربية" if uv >= U_WEST else "تتحول نحو الغربية خلال الأسبوع")
+            t += (" والرياح الاستوائية عند ٨٥٠ فوق المحيط الهندي " + ("غربية" if uv >= U_WEST else "تتحول نحو الغربية خلال الأسبوع")
                   + "، وهذا لا يدعم المطر عندنا في الأيام القليلة القادمة.")
         elif False:
-            t += " والرياح الاستوائية عند ٨٠٠ فوق المحيط الهندي غربية، وهي لا تدعم المطر عندنا في الأيام القليلة القادمة."
+            t += " والرياح الاستوائية عند ٨٥٠ فوق المحيط الهندي غربية، وهي لا تدعم المطر عندنا في الأيام القليلة القادمة."
         else:
-            t += " والرياح الاستوائية عند ٨٠٠ فوق المحيط الهندي قريبة من المعتاد."
+            t += " والرياح الاستوائية عند ٨٥٠ فوق المحيط الهندي قريبة من المعتاد."
     if r0.get("move"):
         t += (" والحدث الدافئ ينتقل خلال الأسبوع من القطاع الشرقي الثاني إلى الغربي الأول، "
               "وهي إشارة داعمة: تاريخيًا يصير الأسبوع الذي يبدأ بعد ٣ إلى ٥ أيام ممطرًا في ٤٤ إلى ٥٤٪ من المرات "
