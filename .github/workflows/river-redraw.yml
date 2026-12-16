@@ -53,8 +53,26 @@ jobs:
           print("storm days", r.get("storm_days"), flush=True)
           PY
       - name: Publish
+        # onto the LATEST data branch: only the river key and the river pictures are carried over (16 Dec 2026: a
+        # rebase of the whole copy conflicted with the maps run's own river pictures and mjo.json, and the redraw was lost)
         run: |
-          cd out
-          git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" add -A fig mjo.json
-          git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" commit -q -m "river redraw $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3; do git push -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:${{ inputs.target || 'climate-data' }} && break; sleep 20; git pull -q --rebase origin ${{ inputs.target || 'climate-data' }}; done
+          T="${{ inputs.target || 'climate-data' }}"
+          for t in 1 2 3 4; do
+            rm -rf latest
+            git clone -q --depth 1 --branch "$T" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" latest
+            python3 - <<'PY'
+          import glob, json, os, shutil
+          a = json.load(open("out/mjo.json"))
+          b = json.load(open("latest/mjo.json"))
+          b["river"] = a["river"]
+          json.dump(b, open("latest/mjo.json", "w"), ensure_ascii=False, separators=(",", ":"))
+          for f in glob.glob("out/fig/riv_*.png") + glob.glob("out/fig/rsa_*.png") + glob.glob("out/fig/rst_*.png") + glob.glob("out/fig/rsth_*.png"):
+              shutil.copy2(f, os.path.join("latest/fig", os.path.basename(f)))
+          PY
+            cd latest
+            git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" add -A fig mjo.json
+            git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" commit -q -m "river redraw $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
+            git push -q origin HEAD:"$T" && exit 0
+            cd ..; sleep $((t * 15))
+          done
+          exit 1
