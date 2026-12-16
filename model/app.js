@@ -2838,8 +2838,17 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   const TX = (() => {
     const C = { bg: "#171717", grid: "rgba(255,255,255,.07)", ink: "#f4f4f4", muted: "#8a8a8a", sea: "#4a86f5" };
     const FONT = 'direction="ltr" font-family="IBM Plex Sans Arabic, Inter, -apple-system, Segoe UI, sans-serif"';
-    const DRV = [["trough", "أخدود علوي", "#6f9fd8"], ["pw", "الرطوبة", "#3fb8a6"], ["ros", "روسبي", "#b48ad8"],
-                 ["mjof", "مكوّن التذبذب", "#e0b14a"], ["mjo", "طور التذبذب", "#e0895a"], ["warm", "الحدث الدافئ", "#d86a6a"]];
+    // five components (Fahad, 16 Dec 2026: «الحدث الدافئ، إشارة MJO، الرطوبة، أخدود، روسبي»), stacked from the bottom
+    // in his order; the MJO signal is one reading of the wheel/verdict (the old phase + isolated component merged)
+    const DRV = [["warm", "الحدث الدافئ", "#d86a6a"], ["mjo", "إشارة MJO", "#e0b14a"], ["pw", "الرطوبة", "#3fb8a6"],
+                 ["trough", "أخدود", "#6f9fd8"], ["ros", "روسبي", "#b48ad8"]];
+    // rows written before the change carry the phase and the component apart: merge them the same way as the server
+    const five = (r) => {
+      const d = r.drv || {};
+      if (!("mjof" in d)) return r;
+      const drv = { warm: d.warm || 0, mjo: Math.max(d.mjo || 0, d.mjof || 0), pw: d.pw || 0, trough: d.trough || 0, ros: d.ros || 0 };
+      return { ...r, drv, total: Math.round(Object.values(drv).reduce((a, b) => a + b, 0)) };
+    };
     const CLS = (v) => v >= 75 ? "خصب جدًا" : v >= 50 ? "خصب" : v >= 25 ? "ضعيف" : "عقيم";
     const dOf_ = (iso) => new Date(iso.slice(0, 10) + "T12:00:00Z");
     const wdS = new Intl.DateTimeFormat("ar-SA-u-nu-arab-ca-gregory", { timeZone: "UTC", weekday: "short" });
@@ -3045,10 +3054,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     }
     const CKEY = CK.map(([, col, lab]) => `<span><i style="background:${col}"></i>${lab}</span>`).join("");
     const HKEY = [["#2a1d14", "جاف"], ["#3b4a4a", "٤٥٪"], ["#2f6f8f", "٦٠٪"], ["#3fb8a6", "٧٥٪"], ["#9be3c9", "تشبع ٨٥٪"]].map(([col, lab]) => `<span><i style="background:${col}"></i>${lab}</span>`).join("");
-    return { fertSVG, fertDetail, rivSVG, rivDetail, spells, hrAr, KEY, FKEY, clockSVG, clockDetail, humSVG, humDetail, CKEY, HKEY, HRS };
+    return { five, fertSVG, fertDetail, rivSVG, rivDetail, spells, hrAr, KEY, FKEY, clockSVG, clockDetail, humSVG, humDetail, CKEY, HKEY, HRS };
   })();
   function txFert() {
-    const T = M.st.tabx || {}, rows = T.fertility_rows, box = $("txFert");
+    const T = M.st.tabx || {}, rows = (T.fertility_rows || []).map(TX.five), box = $("txFert");
     if (!box || !rows || !rows.length) return false;
     const waves = (M.st.wave_watch || {}).waves || [];
     let sel = rows.findIndex((r) => r.d === todayISO()); if (sel < 0) sel = 0;
