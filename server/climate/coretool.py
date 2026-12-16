@@ -664,8 +664,9 @@ def read_ar(D, d):
     return t
 
 
-def live(tv, today, fig_dir, cache=None, log=print):
-    """the core tool of the last complete day; returns the page/report dict or None"""
+def live(tv, today, fig_dir, cache=None, log=print, lon0=None):
+    """the core tool of the last complete day; returns the page/report dict or None. lon0: the core of the warm/cold
+    event on the published formula (wcevent.py, 16 Dec 2026), the one core of the site; else the OLR tracker's"""
     import os
     from datetime import timedelta
     ct = ((tv or {}).get("verdict") or {}).get("core") or {}
@@ -709,7 +710,7 @@ def live(tv, today, fig_dir, cache=None, log=print):
         log("core tool: terrain not read", repr(e)[:80])
     seg = np.degrees(np.unwrap(np.radians(trk[-7:])))
     spd = round(float(np.polyfit(range(len(seg)), seg, 1)[0] * 111320 / 86400), 1) if len(seg) >= 3 else None
-    D = diagnose(day, prev_, nxt, {"lon": trk[-1], "spd": spd, "track": trk}, hgt, dt=dt,
+    D = diagnose(day, prev_, nxt, {"lon": trk[-1] if lon0 is None else lon0, "spd": spd, "track": trk}, hgt, dt=dt,
                  pw3=(pw3 or {}).get("PWAT"))
     os.makedirs(fig_dir, exist_ok=True)
     draw_structure(D, d, os.path.join(fig_dir, "core_s.png"))

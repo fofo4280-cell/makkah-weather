@@ -76,6 +76,13 @@ def clim_for(day, C):
     return ((1 - w) * C["th2"][a] + w * C["th2"][b]).astype(np.float32), ((1 - w) * C["th8"][a] + w * C["th8"][b]).astype(np.float32)
 
 
+def q2m(f):
+    """specific humidity at 2 m (kg/kg) from the dew point and the surface pressure"""
+    e = es(np.minimum(f["d2"], f["t2"]) - 273.15)
+    p = f["ps"] / 100.0
+    return (0.622 * e / (p - 0.378 * e)).astype(np.float32)
+
+
 def index(f, day, C):
     """I and its parts from one GFS file (1 degree, rows 45 N .. 45 S)"""
     p = f["ps"] / 100
@@ -117,7 +124,7 @@ def run(gfs_fields, cycle, days, fig_dir, log=print, state=None):
             prev = None
             continue
         if CG is not None and f["t2"].shape[0] == 181:
-            G[d] = (index(f, d, CG), f["u8"], f["v8"], f.get("cape"))
+            G[d] = (index(f, d, CG), f["u8"], f["v8"], f.get("cape"), f["t2"], q2m(f))
         f = {n: a[J0:J1] for n, a in f.items()}
         i = index(f, d, C)
         IF[d], UV[d] = i, (f["u8"], f["v8"])
@@ -142,10 +149,18 @@ def run(gfs_fields, cycle, days, fig_dir, log=print, state=None):
         except Exception as e:  # noqa: BLE001
             log("lowwarm regions failed:", repr(e))
     log("lowwarm maps:", len(out_days), "makkah low ground", box[:3], "taif", hbox[:3])
+    wce, NI = None, {}
+    try:   # the warm/cold event on the published formula, 24 h means, with its core (Fahad 16 Dec 2026)
+        import wcevent
+        wce, NI = wcevent.run(gfs_fields, cycle, [_d(x) for x in out_days], fig_dir, state, log)
+    except Exception as e:  # noqa: BLE001
+        log("warm/cold event (published formula) failed:", repr(e))
     pool = None
     try:
         pool = pool_week(IF, UV, [_d(x) for x in out_days], fig_dir, log, UP=UPAST, G=G, state=state, today=t0.date(),
-                         GF=(gfs_fields, cycle))
+                         GF=(gfs_fields, cycle), NI=NI)
+        if pool is not None and wce:
+            pool["wce"] = wce
     except Exception as e:  # noqa: BLE001
         log("lowwarm pool week failed:", repr(e))
     try:   # the Hovmoller on the doctor's own method: the run's 16 days against their own mean (wheel.hov_window)
@@ -209,7 +224,7 @@ def past_index(gfs_fields, day0, C, log=print, CG=None, G=None):
         try:
             f = gfs_fields(d.strftime("%Y%m%d") + "12", 0, res="1p00", fields=FIELDS[:7] + U85)
             if CG is not None and G is not None and f["t2"].shape[0] == 181:
-                G[d] = (index(f, d, CG), f["u8"], f["v8"], None)
+                G[d] = (index(f, d, CG), f["u8"], f["v8"], None, f["t2"], q2m(f))
             f = {n: a[J0:J1] for n, a in f.items()}
             out[d] = index(f, d, C)
             uv[d] = (f["u8"], f["v8"])
@@ -295,7 +310,9 @@ MOVE_MIN = 1.0
 # (ERA5 850 hPa 1998-2022), 53 / 49 % against 26 / 29 % (GFS 800 hPa 12 UTC analyses Oct 2021-Dec 2026, base 36 %);
 # within MJO classes too (suppressive phases 49 vs 16 %, weak MJO 41 vs 16 %); 18 of 22 seasons. Thresholds = the GFS
 # Nov-Apr terciles of W-E (10^6 m2/s). The forecast of this signal is not yet scored, so it is said without a %.
-CHI_SUP, CHI_SUPR = -5.19, -9.64
+CHI_SUP, CHI_SUPR = -14.77, -27.62     # the published index (16 Dec 2026; chi800 alone was -5.19 / -9.64): Nov-Apr
+# terciles of W-E from GFS analyses Oct 2021-Apr 2026 (965 days): top third -> wet 51 / 48 % after 3 / 5 days against
+# 26 / 30 % in the bottom third, the same skill as the velocity potential alone (W-E correlation 0.998)
 CHI_SECTORS = {"E1": (0, 88), "E2": (90, 178), "W1": (180, 268), "W2": (270, 358)}
 _CHI = {}
 
@@ -350,21 +367,25 @@ def chi_class(we):
 LAST = {}
 
 
-def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, today=None, GF=None):
+def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, today=None, GF=None, NI=None):
     UP = UP or {}
     G = G or {}
+    NI = dict(NI or {})
     B = {d: box_mean(i) for d, i in IF.items()}
     BE = {d: box_mean(i, MOVE_E2) for d, i in IF.items()}
     BW = {d: box_mean(i, MOVE_W1) for d, i in IF.items()}
     CH, SEC = {}, {}
+    import wcevent
     for x, g in G.items():
         try:
             CH[x] = chi800(g[1], g[2])
-            SEC[x] = chi_sectors(CH[x])
+            if x not in NI and len(g) > 5:     # days the run's 24 h means do not cover: the 12 UTC analysis
+                NI[x] = wcevent.index(CH[x], g[4], g[5])
+            SEC[x] = chi_sectors(NI.get(x, CH[x]))
         except Exception as e:  # noqa: BLE001
             log("lowwarm chi800", x, "failed:", repr(e))
     WE = {x: s_["W1"] + s_["W2"] - s_["E1"] - s_["E2"] for x, s_ in SEC.items()}
-    LAST.clear(); LAST.update(CH=CH, G=G, days=list(days))     # kept for the combined picture (composite.py)
+    LAST.clear(); LAST.update(CH=CH, G=G, days=list(days), NI=NI)     # kept for the combined picture (composite.py)
     rows = []
     for k, d in enumerate(days):
         c = week_change(B, d)
@@ -384,7 +405,12 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
         FX = {x: g[0] for x, g in G.items()} if d in G else IF
         guv = G[d][1:3] if d in G else uv
         y1, y7 = d - timedelta(days=1), d - timedelta(days=7)
-        if d in CH:          # Dr. Khalid's maps: the low-level convergence potential (matched 0.9), its changes, CAPE x it
+        if d in NI:          # the published index (wcevent.py, 16 Dec 2026), its changes, sqrt(CAPE) x it
+            cp = G[d][3] if d in G else None
+            jobs = [("lwG", NI[d]), ("lwGd", NI[d] - NI[y1] if y1 in NI else None),
+                    ("lwg", NI[d] - NI[y7] if y7 in NI else None),
+                    ("lwc", np.sqrt(np.maximum(cp, 0)) * NI[d] if cp is not None else None)]
+        elif d in CH:        # the low-level convergence potential alone (until 16 Dec 2026)
             cz = CH[d] / max(float(CH[d][45:136].std()), 1e-6)
             cp = G[d][3]
             jobs = [("lwG", CH[d]), ("lwGd", CH[d] - CH[y1] if y1 in CH else None),
@@ -400,8 +426,8 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
                 draw_global(fld, kind, os.path.join(fig_dir, f"{kind}_{k:02d}.png"), *guv, day=d)
             except Exception as e:  # noqa: BLE001
                 log("lowwarm global map", kind, d, "failed:", repr(e))
-        if d in CH:
-            rows[-1]["cst"] = _cstats(CH[d])
+        if d in NI or d in CH:
+            rows[-1]["cst"] = _cstats(NI.get(d, CH.get(d)))
         if d in IF:
             rows[-1]["st"] = stats_global(IF[d])
             if d - timedelta(days=1) in IF:
@@ -447,13 +473,13 @@ def _chi_read(rows):
     if w0 is None:
         return None
     if w0 == "sup":
-        t = ("التقاء الرياح الدنيا عند ٨٠٠ (الحدث الدافئ) أقوى في القطاعين الغربيين منه في الشرقيين، "
+        t = ("مؤشر الحدث الدافئ أقوى في القطاعين الغربيين منه في الشرقيين، "
              "وهي إشارة داعمة: تاريخيًا يصير الأسبوع الذي يبدأ بعد ٣ إلى ٥ أيام ممطرًا في نحو ٥٠٪ من المرات مقابل نحو ٢٧٪ في العكس.")
     elif w0 == "supr":
-        t = ("التقاء الرياح الدنيا عند ٨٠٠ (الحدث الدافئ) متركز في القطاعين الشرقيين، المحيط الهندي "
+        t = ("مؤشر الحدث الدافئ متركز في القطاعين الشرقيين، المحيط الهندي "
              "والقارة البحرية، وهي إشارة كابحة: تاريخيًا لا يصير الأسبوع الذي يبدأ بعد ٣ إلى ٥ أيام ممطرًا إلا في نحو ٢٧٪ من المرات.")
     else:
-        t = "التقاء الرياح الدنيا عند ٨٠٠ (الحدث الدافئ) متوازن بين القطاعات الشرقية والغربية، فالإشارة محايدة."
+        t = "مؤشر الحدث الدافئ متوازن بين القطاعات الشرقية والغربية، فالإشارة محايدة."
     fut = [(k, r) for k, r in enumerate(rows[1:13], 1) if r.get("wcls")]
     if w0 == "sup":
         a = next((r for k, r in fut if r["wcls"] == "supr"), None)
@@ -517,21 +543,21 @@ def pool_read(rows):
     return t
 
 
-GLOBAL_VMAX = {"lwG": 6.0, "lwGd": 2.0, "lwg": 4.0, "lwc": 60.0}
+GLOBAL_VMAX = {"lwG": 30.0, "lwGd": 8.0, "lwg": 15.0, "lwc": 1500.0}     # the published index (16 Dec 2026)
 GLOBAL_SIGMA = 3.0                     # display smoothing in degrees (his maps are smooth planetary patterns)
 SECTORS_G = ((45, "MJO east 1"), (135, "MJO east 2"), (225, "MJO west 1"), (315, "MJO west 2"))
 
 
-GLOBAL_TITLE = {"lwG": "Warm/Cold Event (800 hPa convergence potential)",
-                "lwGd": "Change of Warm/Cold Event (800 hPa) - 24-hour change",
-                "lwg": "Change of Warm/Cold Event (800 hPa) - 7-day change",
+GLOBAL_TITLE = {"lwG": "Warm/Cold Event Index (2 m / 800 hPa)",
+                "lwGd": "Change of Warm/Cold Event (2 m / 800 hPa) - 24-hour change",
+                "lwg": "Change of Warm/Cold Event (2 m / 800 hPa) - 7-day change",
                 "lwc": "Convective Available Potential Energy Proxy (sqrt CAPE x Warm/Cold Event)"}
 GLOBAL_KEY = {"lwG": ("Shallow / Suppressed Convection  (Cold Event)", "Deep Convection Favored  (Warm Event)"),
               "lwGd": ("Change of Shallow / Suppressed Convection  (Cold Event)", "Change of Deep Convection Favored  (Warm Event)"),
               "lwg": ("Cold Event advancing over the week", "Warm Event advancing over the week"),
               "lwc": ("CAPE under a Cold Event", "CAPE under a Warm Event")}
 GLOBAL_BOX = {"lwG": "WARM / COLD EVENT", "lwGd": "24-H CHANGE", "lwg": "7-DAY CHANGE", "lwc": "CAPE PROXY"}
-GLOBAL_UNITS = {"lwG": "Units: 10^6 m²/s", "lwGd": "Units: 10^6 m²/s", "lwg": "Units: 10^6 m²/s", "lwc": "Units: m/s x event (standardised)"}
+GLOBAL_UNITS = {"lwG": "Units: dimensionless", "lwGd": "Units: dimensionless", "lwg": "Units: dimensionless", "lwc": "Units: m/s x index"}
 
 
 def _lonE(lo):
@@ -605,7 +631,7 @@ def draw_global(field, kind, path, u=None, v=None, day=None):
     # title strip
     fig.text(.5, .975, GLOBAL_TITLE[kind], fontproperties=fb, fontsize=15, color=INK, ha="center", va="top")
     if day is not None:
-        fig.text(.99, .925, f"GFS 12 UTC  •  {day:%Y-%m-%d}", fontproperties=fp, fontsize=9.5, color=MUTED,
+        fig.text(.99, .925, f"GFS  •  {day:%Y-%m-%d}", fontproperties=fp, fontsize=9.5, color=MUTED,
                  ha="right", va="bottom", style="italic")
     # figures of the day (bottom left box inside the map)
     bb = (la <= 45) & (la >= -45)                 # his box counts 45 N .. 45 S
@@ -856,7 +882,7 @@ def _save(fig, path):
 
 
 def _ticks(vmax):
-    step = next(s for s in (.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100) if vmax / s <= 3.2)
+    step = next(s for s in (.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 250, 500, 1000) if vmax / s <= 3.2)
     k = int(vmax // step)
     return [step * j for j in range(-k, k + 1)]
 
