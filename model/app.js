@@ -4678,10 +4678,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // window chips (month / 3 / 4 months), a day slider that reads the chosen day, and a plain note under it
   const UW = { win: 120, sel: null };
   const MON_EN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  function poolWind(pool, d0) {
-    const all = pool.u || [];
+  // one strip drawer for both oceans: o = {box, p (id prefix), S (window/selection), all [[d, v]...], d0, title, note, lim}
+  function windStrip(o) {
+    const all = o.all || [], UW = o.S, d0 = o.d0, p = o.p;
     if (all.length < 5) return;
-    const box = $("poolWind"), lev = pool.u_lev || 800;
+    const box = $(o.box);
     const iT = Math.max(0, all.findIndex((x) => x[0] >= d0));
     const nPast = all.filter((x) => x[0] <= d0).length;
     const wins = [30, 90, 120].filter((w, i) => i === 0 || nPast > [30, 90, 120][i - 1] + 5);
@@ -4689,11 +4690,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const s0 = Math.max(0, iT - UW.win + 1), u = all.slice(s0);
     if (UW.sel == null || UW.sel >= all.length || UW.sel < s0) UW.sel = iT;
     const W = 420, H = 176, L = 30, R = 8, T = 30, B = 26;
-    const vs = u.map((x) => x[1]), lo = Math.floor(Math.min(-3, ...vs)), hi = Math.ceil(Math.max(3, ...vs));
+    const vs = u.map((x) => x[1]), lo = Math.floor(Math.min(-o.lim, ...vs)), hi = Math.ceil(Math.max(o.lim, ...vs));
     const X = (i) => L + i / (u.length - 1) * (W - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B), y0 = Y(0);
     const it = iT - s0;
-    let g = `<svg viewBox="0 0 ${W} ${H}" direction="ltr" font-family="Inter, -apple-system, Segoe UI, sans-serif" style="background:#171717;border-radius:14px;touch-action:none" id="uwSvg">`;
-    g += `<text x="${L}" y="14" font-size="10.5" fill="#e9edf1" font-weight="600">Equatorial Indian Ocean zonal wind, ${lev} hPa (m/s, 10S-10N, 50-100E)</text>`;
+    let g = `<svg viewBox="0 0 ${W} ${H}" direction="ltr" font-family="Inter, -apple-system, Segoe UI, sans-serif" style="background:#171717;border-radius:14px;touch-action:none" id="${p}Svg">`;
+    g += `<text x="${L}" y="14" font-size="10.5" fill="#e9edf1" font-weight="600">${o.title}</text>`;
     for (const v of [lo, 0, hi]) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v === 0 ? .3 : .07}"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#8d96a0">${v < 0 ? "−" + -v : v}</text>`;
     // red above zero (westerly), blue below (easterly); the run's days lighter
     const area = (a, b2, pos, op) => {
@@ -4716,18 +4717,46 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const x = all[UW.sel], v = x[1];
     const word = v >= 0.5 ? `غربية ${num(v, 1)} م/ث` : v <= -0.5 ? `شرقية ${num(-v, 1)} م/ث` : `قريبة من السكون (${num(v, 1)} م/ث)`;
     const read = `${dayLab(x[0])}${x[0] > d0 ? " (توقع)" : ""}، الرياح ${word}`;
-    box.innerHTML = `<div class="seg" id="uwWin">${chips}</div>${g}`
-      + `<div class="mjo-time"><input type="range" id="uwDay" min="${s0}" max="${all.length - 1}" value="${UW.sel}" dir="ltr" aria-label="يوم الرياح"></div>`
-      + `<p class="pool-stats" id="uwRead">${read}</p>`
-      + `<p class="pool-stats" style="opacity:.8">الرياح الاستوائية عند ${num(lev)} فوق المحيط الهندي بين خطي عرض ١٠ جنوبًا و١٠ شمالًا. الأحمر فوق الصفر رياح غربية، والأزرق تحته رياح شرقية، والجزء الفاتح بعد «اليوم» توقع النموذج. حين تنشط الرياح الغربية يكون الحمل الحراري متركزًا فوق المحيط الهندي وشرقه بعيدًا عنا، وحين تنهار وتتحول شرقية يعود النشاط نحو الجزيرة العربية وتزيد فرص المطر عندنا بعد نحو ٣ إلى ٧ أيام. حرّك المؤشر لترى اتجاه الرياح في أي يوم.</p>`;
-    box.querySelectorAll("#uwWin button").forEach((b2) => b2.onclick = () => { UW.win = +b2.dataset.w; poolWind(pool, d0); });
+    box.innerHTML = `<div class="seg" id="${p}Win">${chips}</div>${g}`
+      + `<div class="mjo-time"><input type="range" id="${p}Day" min="${s0}" max="${all.length - 1}" value="${UW.sel}" dir="ltr" aria-label="يوم الرياح"></div>`
+      + `<p class="pool-stats" id="${p}Read">${read}</p>`
+      + (o.verdict ? `<p class="pool-stats">${o.verdict}</p>` : "")
+      + `<p class="pool-stats" style="opacity:.8">${o.note}</p>`;
+    box.querySelectorAll(`#${p}Win button`).forEach((b2) => b2.onclick = () => { UW.win = +b2.dataset.w; windStrip(o); });
     const keep = (i) => {     // redraw the chart and the line, keep the slider under the finger
-      UW.sel = i; const sl = $("uwDay"); sl.remove(); poolWind(pool, d0); const nw = $("uwDay"); nw.replaceWith(sl); sl.value = i;
+      UW.sel = i; const sl = $(p + "Day"); sl.remove(); windStrip(o); const nw = $(p + "Day"); nw.replaceWith(sl); sl.value = i;
     };
-    $("uwDay").oninput = (e) => keep(+e.target.value);
-    const svg = $("uwSvg");
+    $(p + "Day").oninput = (e) => keep(+e.target.value);
+    const svg = $(p + "Svg");
     svg.onpointerdown = (ev) => { const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W; keep(s0 + Math.max(0, Math.min(u.length - 1, Math.round((px - L) / (W - L - R) * (u.length - 1))))); };
+  }  const PW = { win: 120, sel: null };
+  function poolWind(pool, d0) {
+    const lev = pool.u_lev || 800;
+    windStrip({ box: "poolWind", p: "uw", S: UW, all: pool.u, d0, lim: 3,
+      title: `Equatorial Indian Ocean zonal wind, ${lev} hPa (m/s, 10S-10N, 50-100E)`,
+      note: `الرياح الاستوائية عند ${num(lev)} فوق المحيط الهندي بين خطي عرض ١٠ جنوبًا و١٠ شمالًا. الأحمر فوق الصفر رياح غربية، والأزرق تحته رياح شرقية، والجزء الفاتح بعد «اليوم» توقع النموذج. حين تنشط الرياح الغربية يكون الحمل الحراري متركزًا فوق المحيط الهندي وشرقه بعيدًا عنا، وحين تنهار وتتحول شرقية يعود النشاط نحو الجزيرة العربية وتزيد فرص المطر عندنا بعد نحو ٣ إلى ٧ أيام. هذا المخطط يقول متى ينتهي الكبح. حرّك المؤشر لترى اتجاه الرياح في أي يوم.` });
+    const pac = pool.pac;
+    $("pacWind").hidden = !(pac && pac.u && pac.u.length > 5);
+    if ($("pacWind").hidden) return;
+    // the tested wheel's phase today, so the two readings are told as one story (Fahad 11 Dec 2026 rule)
+    const wh = pool.wheel, ob = wh && wh.obs && wh.obs[wh.obs.length - 1], ph = ob && ob.amp >= 1 ? ob.phase : null;
+    const PV = {
+      rise: "الآن: الرياح الغربية تتكوّن فوق الهادئ، فالقلب يعبر إليه، والدعم يقترب ولم يصل بعد.",
+      fall: "الآن: ذروة الرياح الغربية فوق الهادئ تنهار، فالقلب يغادره نحو نصف الكرة الغربي وأفريقيا، وهذا يسبق عادة عودة الدعم إلينا.",
+      east: "الآن: الرياح فوق الهادئ شرقية، فالقلب بعيد عنه (في المحيط الهندي أو القارة البحرية)، والدعم ليس قريبًا من هذه الجهة.",
+      weak: "الآن: الرياح فوق الهادئ قريبة من المعتاد، فلا إشارة واضحة منه.",
+    };
+    let v = PV[pac.cls] || "";
+    if (ph) {
+      const agree = { rise: [5, 6, 7], fall: [7, 8, 1], east: [2, 3, 4, 5], weak: [] }[pac.cls] || [];
+      v += agree.includes(ph) ? ` ويتفق ذلك مع عجلة المراحل الثماني (الطور ${num(ph)}).`
+        : pac.cls !== "weak" ? ` أما عجلة المراحل الثماني فتضع القلب في الطور ${num(ph)}، والحكم للعجلة المختبرة.` : "";
+    }
+    windStrip({ box: "pacWind", p: "pw", S: PW, all: pac.u, d0, lim: 2, verdict: v,
+      title: `Equatorial Pacific wind ${pac.lev} hPa, sub-seasonal (m/s, 145E-100W)`,
+      note: "الرياح الاستوائية عند ٨٥٠ فوق المحيط الهادئ بين خطي عرض ١٠ جنوبًا و١٠ شمالًا، بعد تصفيتها لتبقى تذبذبات ما دون الموسم وحدها (بين ١٠ و١٠٠ يوم). الأحمر فوق الصفر رياح غربية، والأزرق تحته شرقية. ذروة الغربيات تعني أن قلب التذبذب عبر إلى الهادئ، وانهيارها يعني أنه غادره نحو نصف الكرة الغربي ثم أفريقيا، وهذا يسبق عادة عودة الدعم إلى الجزيرة العربية. هذا المخطط يقول متى يقترب الدعم، ومخطط الهندي فوقه يقول متى ينتهي الكبح." });
   }
+
   function poolCard() {
     const st = M.st || {}, lw = st.lowwarm, pool = lw && lw.pool;
     const have = !!(pool && pool.rows && pool.rows.length && st.figs && st.figs.lwG);
