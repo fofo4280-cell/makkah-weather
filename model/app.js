@@ -5620,7 +5620,18 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // ------------------------------------------------------------------ tabs
   // previous / play / next under every day slider of the oscillation tab; they drive the slider, so each card's own oninput draws the frame
   const PL = { timer: null, btn: null };
-  function plStop() { if (PL.timer) { clearInterval(PL.timer); PL.timer = null; PL.btn.textContent = "▶"; PL.btn.setAttribute("aria-label", "تشغيل"); } }
+  function plStop() { if (PL.timer) { clearTimeout(PL.timer); PL.timer = null; PL.gen = (PL.gen || 0) + 1; PL.btn.textContent = "▶"; PL.btn.setAttribute("aria-label", "تشغيل"); } }
+  // the map picture of a slider's card, and a promise for when its shown frame has arrived (16 Dec 2026, Fahad: the time
+  // buttons answered late; every step loaded every map of the tab at once, so the map in hand waited behind the others)
+  const mapImg = (r) => { const c = r && r.closest(".card"); return c && c.querySelector(".figwrap img, .ksa-map img"); };
+  function imgReady(img, cap) {
+    return new Promise((res) => {
+      if (!img || !img.getAttribute("src") || (img.complete && img.naturalWidth)) return res();
+      let done = false; const fin = () => { if (done) return; done = true; img.removeEventListener("load", fin); img.removeEventListener("error", fin); res(); };
+      img.addEventListener("load", fin); img.addEventListener("error", fin); setTimeout(fin, cap);
+    });
+  }
+  const onScreen = (el, pad) => { if (!el) return false; const b = el.getBoundingClientRect(); return b.height > 0 && b.bottom > -pad && b.top < innerHeight + pad; };
   function plStep(r, d) {
     const n = +r.max + 1; if (n < 2) return;
     r.value = (+r.value + d + n) % n; r.dispatchEvent(new Event("input"));
@@ -5644,21 +5655,49 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const r = e.target;
     if (TBUS.busy || !r || r.type !== "range" || !r._tOf) return;
     const sec = r.closest("[data-sec]"), t = r._tOf(+r.value);
+    r._pend = null;
     if (!sec || !t) return;
     (TBUS.t || (TBUS.t = {}))[sec.dataset.sec] = t;
     const bs = sec.dataset.sec === "conv" ? txClock.st : sec.dataset.sec === "pw" ? txHum.st : null;
     if (bs && bs.draw) setTimeout(bs.draw, 0);   // the boards' cursor follows the tab's time
     if (sec.dataset.sec === "resp" && txFert.go) txFert.go(t.slice(0, 10));   // the fertility day follows the maps (16 Dec 2026)
-    TBUS.busy = true;
-    try {
-      document.querySelectorAll(`#p-mjo [data-sec="${sec.dataset.sec}"] input[type=range]`).forEach((o) => {
-        if (o === r || !o._tOf || o.closest("[hidden]")) return;
-        const i = tbusNearest(o, t);
-        if (i < 0 || i === +o.value) return;
-        o.value = i; o.dispatchEvent(new Event("input"));
-      });
-    } finally { TBUS.busy = false; }
+    // the map in hand first: the other maps of the tab follow once its frame has arrived, and only those on screen;
+    // the ones out of sight keep the time and move when they scroll into view (no downloads for unseen maps)
+    const gen = TBUS.gen = (TBUS.gen || 0) + 1, near = [];
+    document.querySelectorAll(`#p-mjo [data-sec="${sec.dataset.sec}"] input[type=range]`).forEach((o) => {
+      if (o === r || !o._tOf || o.closest("[hidden]")) return;
+      o._pend = t;
+      if (onScreen(o.closest(".card"), 150)) near.push(o);
+    });
+    imgReady(mapImg(r), 1500).then(() => { if (gen === TBUS.gen) tbusApplyAll(near); });
   }, true);   // capture: the ▶ buttons send events that do not bubble
+  function tbusApply(o) {
+    const t = o._pend; o._pend = null;
+    if (!t || o.closest("[hidden]")) return;
+    const i = tbusNearest(o, t);
+    if (i < 0 || i === +o.value) return;
+    TBUS.busy = true;
+    try { o.value = i; o.dispatchEvent(new Event("input")); } finally { TBUS.busy = false; }
+  }
+  // by id: moving one map can redraw a card and put a new slider in place of the old one (the wind strips of the pool card)
+  function tbusApplyAll(list) {
+    list.map((o) => [o.id, o._pend, o]).forEach(([id, t, o0]) => {
+      const o = (id && $(id)) || o0; if (!o || !t) return;
+      if (o !== o0) o0._pend = null;
+      o._pend = t; tbusApply(o);
+    });
+  }
+  // a map that comes into view takes the tab's time then
+  let tbusRaf = 0;
+  const tbusScroll = () => {
+    if (tbusRaf) return;
+    tbusRaf = requestAnimationFrame(() => {
+      tbusRaf = 0;
+      tbusApplyAll([...document.querySelectorAll("#p-mjo input[type=range]")].filter((o) => o._pend && onScreen(o.closest(".card"), 300)));
+    });
+  };
+  $("p-mjo").addEventListener("scroll", tbusScroll, { passive: true });
+  window.addEventListener("scroll", tbusScroll, { passive: true });
   function addPlayers() {
     document.querySelectorAll(".mjo-time").forEach((row) => {
       if (row.querySelector(".pl-btns")) return;
@@ -5672,7 +5711,14 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const mine = PL.timer && PL.btn === bl; plStop(); if (mine) return;
         PL.btn = bl; bl.textContent = "❚❚"; bl.setAttribute("aria-label", "إيقاف");
         if (+r.value >= +r.max) { r.value = -1; }
-        plStep(r, 1); PL.timer = setInterval(() => plStep(r, 1), 1100);
+        // the next frame only once the shown one has arrived (at least ~0.9 s each), so playing never queues pictures
+        const g = PL.gen = (PL.gen || 0) + 1;
+        const tick = () => {
+          const t0 = Date.now(); plStep(r, 1);
+          PL.timer = -1;
+          imgReady(mapImg(r), 6000).then(() => { if (PL.gen === g && PL.timer) PL.timer = setTimeout(tick, Math.max(150, 900 - (Date.now() - t0))); });
+        };
+        tick();
       };
       r.addEventListener("pointerdown", plStop);
       row.prepend(box);
