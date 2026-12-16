@@ -31,6 +31,8 @@ import numpy as np
 NEXT = 15         # same 16 days as the other maps of the page (Fahad, 20 Nov 2026)
 EXTENT = (32.5, 50.5, 12.0, 29.5)          # west, east, south, north of the map (25 Nov widened; 4 Dec 2026 cropped to
 #                                            the Red Sea and west Arabia, Fahad «أرني»: less empty desert)
+NEW_DESIGN = True   # 16 Dec 2026 (Fahad «انشر وانقل البطاقتين»): our coral/teal design (rivdesign.rs_flow/rs_energy),
+#                     both maps under the river tab; the colour keys are on the pictures, so no page legends
 DARK_RSF = True   # 4 Dec 2026 (Fahad): sea slate not black, land arrows faint, bigger names, colour key on the page
 SIDE = {"جدة": "w", "مكة": "n", "الطائف": "e", "رابغ": "w", "ينبع": "w", "الليث": "w", "القنفذة": "w", "بورتسودان": "w"}
 CUT = (8.0, 38.0, 26.0, 62.0)              # south, north, west, east of the data
@@ -551,7 +553,7 @@ def run(gfs_fields, cycle, out_fig, log=print):
     t0 = datetime.strptime(cycle, "%Y%m%d%H")
     today = (t0 + timedelta(days=1)).date() if t0.hour >= 12 else t0.date()
     static, lat, lon = None, None, None
-    rows, days = [], []
+    rows, days, later = [], [], []
     for k in range(NEXT + 1):
         d = today + timedelta(days=k)
         base = int((datetime(d.year, d.month, d.day, 12) - t0).total_seconds() // 3600)
@@ -585,6 +587,15 @@ def run(gfs_fields, cycle, out_fig, log=print):
             import figures as F
             mdl = "الأمريكي" if src == "gfs" else "الأوروبي"
             when = F.when_ar(d, 12).replace("الساعة ١٢ ظهرًا", "من ١٢ ظهرًا إلى ٦ مساءً")
+            r["src"] = r.get("src") or src
+            if NEW_DESIGN:   # drawn after the loop: the bottom strips need every day
+                thr, lv = INLAND_SRC[src]
+                r["inland_share"], conn = inland(cape, m, thr)
+                r["inland"] = "clear" if r["inland_share"] >= lv[1] else ("start" if r["inland_share"] >= lv[0] else "none")
+                later.append((k, d, src, lat, lon, u, v, cape, m, static["hgt"], conn, thr, dict(r)))
+                log("red sea flow", d, r["north"], r["z"], r["at"], r["score"], flush=True)
+                rows.append(r); days.append(d.isoformat())
+                continue
             draw(os.path.join(out_fig, f"rsf_{k:02d}.png"), lat, lon, u, v, cape, m, static["hgt"], r["z"],
                  cmax=SRC[src]["cmax"], card=(f"تدفق البحر الأحمر — النموذج {mdl}", when, r["text"][:1]))
             try:   # the inland penetration map, thresholds per model (INLAND_SRC)
@@ -605,7 +616,33 @@ def run(gfs_fields, cycle, out_fig, log=print):
             r = {"d": d.isoformat()}
         rows.append(r)
         days.append(d.isoformat())
+    if later:
+        series = day_series(rows)
+        for k, d, src, la, lo, u, v, cape, m, hgt, conn, thr, r in later:
+            try:
+                draw_new(out_fig, f"{k:02d}", la, lo, u, v, cape, m, hgt, conn, thr, r, src, cycle, series,
+                         datetime(d.year, d.month, d.day, 15), d.strftime("%a %d %b %Y") + " · 12:00–18:00 Makkah",
+                         r["inland_share"], r["inland"])
+            except Exception as e:  # noqa: BLE001
+                log("red sea new maps failed", d, repr(e)[:160], flush=True)
     return {"days": days, "rows": rows, "extent": list(EXTENT), "in_extent": list(IN_EXTENT)}
+
+
+def day_series(rows):
+    """the bottom strips of the new design: meeting latitude and inland share per day (15:00 Makkah)"""
+    ts = [datetime.fromisoformat(r["d"]) + timedelta(hours=15) for r in rows if r.get("d")]
+    return (ts, [r.get("z") for r in rows if r.get("d")]), (ts, [r.get("inland_share") for r in rows if r.get("d")])
+
+
+def draw_new(out_fig, tag, lat, lon, u, v, cape, m, hgt, conn, thr, r, src, cycle, series, now, when, share, level,
+             width_in=11.0):
+    import rivdesign as D
+    t0 = datetime.strptime(cycle, "%Y%m%d%H")
+    src_txt = f"{'GFS' if src == 'gfs' else 'ECMWF'} run {t0.day} {t0.strftime('%b')} {t0.hour:02d} UTC"
+    D.rs_flow(os.path.join(out_fig, f"rsf_{tag}.png"), lat, lon, u, v, cape, m, hgt, r, when, series[0], now,
+              SRC[src]["cmax"], src_txt, width_in=width_in)
+    D.rs_energy(os.path.join(out_fig, f"rsc_{tag}.png"), lat, lon, u, v, cape, m, hgt, conn, r, share or 0, level,
+                when, series[1], now, thr, src_txt, width_in=width_in)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -635,14 +672,23 @@ def _hour_frame(job):
         dd = _d.fromisoformat(d)
         when = f"{F.WEEK_AR[dd.weekday()]} {F.ar_num(dd.day)} {F.MONTH_AR[dd.month - 1]}، {HOUR_LAB[h]} بتوقيت مكة"
         n, line, s, t = verdict(r)
-        draw(os.path.join(out_fig, f"rsf_{k:02d}_{h:02d}.png"), g["lat"], g["lon"], u, v, cape, m, g["static"]["hgt"],
-             r["z"], cmax=SRC["gfs"]["cmax"], width_px=1400, card=("تدفق البحر الأحمر — النموذج الأمريكي", when, [line]))
-        thr, _ = INLAND_SRC["gfs"]
-        ins, conn = inland(cape, m, thr)
-        draw_inland(os.path.join(out_fig, f"rsc_{k:02d}_{h:02d}.png"), g["lat"], g["lon"], u, v, cape, m,
-                    g["static"]["hgt"], conn, width_px=1500, thr=thr,
-                    card=("طاقة الحمل وتوغّلها من البحر الأحمر — النموذج الأمريكي", when,
-                          [f"الطاقة المتصلة بالبحر في هذه الساعة: {F.ar_num(ins, 1)}٪ من نجد والقصيم والوسطى"]))
+        if NEW_DESIGN:
+            thr, _ = INLAND_SRC["gfs"]
+            ins, conn = inland(cape, m, thr)
+            t_ = datetime(dd.year, dd.month, dd.day, h)
+            draw_new(out_fig, f"{k:02d}_{h:02d}", g["lat"], g["lon"], u, v, cape, m, g["static"]["hgt"], conn, thr, r,
+                     "gfs", g["cycle"], g["series"], t_, t_.strftime("%a %d %b %Y · %H:00 Makkah"), ins,
+                     g["level"].get(k))
+        else:
+            draw(os.path.join(out_fig, f"rsf_{k:02d}_{h:02d}.png"), g["lat"], g["lon"], u, v, cape, m,
+                 g["static"]["hgt"], r["z"], cmax=SRC["gfs"]["cmax"], width_px=1400,
+                 card=("تدفق البحر الأحمر — النموذج الأمريكي", when, [line]))
+            thr, _ = INLAND_SRC["gfs"]
+            ins, conn = inland(cape, m, thr)
+            draw_inland(os.path.join(out_fig, f"rsc_{k:02d}_{h:02d}.png"), g["lat"], g["lon"], u, v, cape, m,
+                        g["static"]["hgt"], conn, width_px=1500, thr=thr,
+                        card=("طاقة الحمل وتوغّلها من البحر الأحمر — النموذج الأمريكي", when,
+                              [f"الطاقة المتصلة بالبحر في هذه الساعة: {F.ar_num(ins, 1)}٪ من نجد والقصيم والوسطى"]))
         for nm in (f"rsf_{k:02d}_{h:02d}", f"rsc_{k:02d}_{h:02d}"):   # WebP: a third of the PNG, 256 frames a night
             pth = os.path.join(out_fig, nm + ".png")
             from PIL import Image
@@ -661,7 +707,8 @@ def hourly(gfs_fields, cycle, out_fig, out, procs=3, log=print):
     t0 = datetime.strptime(cycle, "%Y%m%d%H")
     f = gfs_fields(cycle, 24, res="0p25", fields=WIND1 + STATIC)
     f, lat, lon = _cut(f)
-    _H.update(gfs_fields=gfs_fields, cycle=cycle, lat=lat, lon=lon, static={"hgt": f["hgt"], "land": f["land"]})
+    _H.update(gfs_fields=gfs_fields, cycle=cycle, lat=lat, lon=lon, static={"hgt": f["hgt"], "land": f["land"]},
+              series=day_series(out["rows"]), level={k: r.get("inland") for k, r in enumerate(out["rows"])})
     jobs = []
     for k, r in enumerate(out["rows"][:HOURLY_DAYS]):
         if r.get("src") != "gfs":
