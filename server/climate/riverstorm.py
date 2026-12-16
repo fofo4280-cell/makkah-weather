@@ -36,9 +36,11 @@ KSA_TOWNS = [("تبوك", 28.38, 36.57, "e"), ("ضباء", 27.35, 35.70, "w"), (
 # the storm map over Arabia only (Fahad, 28 Nov 2026: «احذف ما يخص بحر العرب لأنه لا يهمنا في الجزيرة العربية»): south,
 # north, west, east; the time panel follows three fixed stretches of the Hijaz coast (sea + coast + near slopes)
 MAP_BOX = (12.0, 33.0, 32.5, 60.0)
-SECTORS = [("الشمال: ضباء والوجه وتبوك", (25.9, 29.6, 34.4, 37.2), "#3d6fd6"),
-           ("الوسط: أملج وينبع ورابغ", (22.5, 25.9, 36.6, 39.3), "#e0891c"),
-           ("الجنوب: جدة ومكة والليث", (19.9, 22.5, 38.3, 40.2), "#d23a4b")]
+# the three stretches = the river's coast gates (Fahad 16 Dec 2026: «في خريطة العواصف أيضا احذف المربعات واعتمد ذات
+# المنهج في البوابات»): north Rabigh to Haql, middle Al-Lith to Rabigh, south Jazan to Al-Lith; nothing drawn
+SECTORS = [("الشمال: من رابغ إلى حقل", (22.8, 29.5, 34.4, 39.6), "#1f7a80"),
+           ("الوسط: من الليث إلى رابغ", (20.15, 22.8, 38.2, 41.0), "#f4a261"),
+           ("الجنوب: من جازان إلى الليث", (16.4, 20.15, 39.5, 43.4), "#e05a47")]
 GATE_HJ = 200.0
 DARK_RST = False   # 11 Dec 2026: back to the light ground of Dr. Khalid's thunderstorm outlook (Fahad «بنفس ألوان الدكتور»); was True   # 4 Dec 2026 (Fahad «جهز معاينه»): dark ground, no chance under 10 %, a readable time panel
 BG_D = "#151b22"
@@ -51,6 +53,10 @@ def sector_max(p, lat, lon):
         j = (lat >= s_) & (lat <= n_)
         i = (lon >= w_) & (lon <= e_)
         a = p[np.ix_(j, i)] if p is not None else None
+        if a is not None:   # the Kingdom's side of the Red Sea only (the coast gates of river.py)
+            import river as _RV
+            LA, LO = np.meshgrid(lat[j], lon[i], indexing="ij")
+            a = np.where(LO > _RV.red_sea_axis(LA), a, np.nan)
         out.append(None if a is None or not np.isfinite(a).any() else round(float(np.nanmax(a))))
     return out
 
@@ -352,7 +358,17 @@ def draw_panel(fig, rect, days, peak, mean, k, fam, F):
              ha="right", va="bottom", fontsize=7, color="#33414f", family=fam)
 
 
-def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=1400):
+NEW_DESIGN = True   # 16 Dec 2026: our own coral & teal design (rivdesign.storm_map, Fahad «انشر»)
+
+
+def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=1400, daily=False):
+    if NEW_DESIGN:
+        import rivdesign
+        return rivdesign.storm_map(path, p, lat, lon, land, mag, series, now, gate, daily=daily)
+    return draw_old(path, p, lat, lon, land, series, now, mag, gate, width_px)
+
+
+def draw_old(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=1400):
     """series = {"t": [Makkah datetimes], "v": [[north, middle, south] chance]}, now = the shown Makkah time,
     gate = [(date, IVT at the Hijaz gate)]"""
     import math
