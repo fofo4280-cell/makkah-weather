@@ -73,7 +73,8 @@ def main():
     except Exception as e:  # noqa: BLE001
         print("cover history failed:", repr(e), flush=True)
     try:   # the cold / heat wave upstream reading (Fahad 3 Dec 2026), when the nightly run did not save it
-        if (st.get("thermal") or {}).get("cycle") != str(st.get("cycle") or ""):
+        tw_ = st.get("thermal") or {}
+        if tw_.get("cycle") != str(st.get("cycle") or "") or not tw_.get("ec"):   # ECMWF since 16 Dec 2026
             import thermalwave
             st["thermal"] = thermalwave.scan(str(st.get("cycle")))
     except Exception as e:  # noqa: BLE001
@@ -85,12 +86,20 @@ def main():
     except Exception as e:  # noqa: BLE001
         print("snow scan failed:", repr(e), flush=True)
     try:   # the surface minima by region for the cold-wave section (report8; Fahad 9 Dec 2026), when not saved tonight
-        if (st.get("tsurf") or {}).get("day") != day.isoformat() and not 5 <= day.month <= 9:
+        ts_ = st.get("tsurf") or {}
+        if (ts_.get("day") != day.isoformat() or not (ts_.get("src") or {}).get("ec")) and not 5 <= day.month <= 9:
             import coldwave
             st["coldwaves"] = coldwave.cold_waves(sa_geo.OpenMeteo(), state, day)
-            st["tsurf"] = {"day": day.isoformat(), "kind": "cold", "r": coldwave.LAST_DAILY.get("cold")}
+            st["tsurf"] = {"day": day.isoformat(), "kind": "cold", "r": coldwave.LAST_DAILY.get("cold"),
+                          "src": coldwave.LAST_SRC.get("cold")}
     except Exception as e:  # noqa: BLE001
         print("surface minima not read:", repr(e), flush=True)
+    try:   # today in Al-Jumum, Makkah, Jeddah and Taif (report8 summary; Fahad 16 Dec 2026), ECMWF hour by hour
+        if (st.get("cities") or {}).get("day") != day.isoformat():
+            import fluent
+            st["cities"] = fluent.cities_fetch(sa_geo.OpenMeteo(), day)
+    except Exception as e:  # noqa: BLE001
+        print("towns not read:", repr(e), flush=True)
     try:   # the zone reading every 3 hours, again when it was saved before the surface collision was read (28 Nov 2026)
         T = st.get("timing") or {}
         if not any("cv" in v for x in T.get("days") or [] for hs in x["z"].values() for v in hs):
