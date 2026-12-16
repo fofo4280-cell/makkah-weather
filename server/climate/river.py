@@ -35,12 +35,41 @@ DAYS = 15                                         # day 0 .. 14 at 12 UTC: steps
 # the fixed regional IVT bands of the river maps Fahad compares (ICON ARIP 1-6), and their colours
 CATS = [150, 260, 370, 480, 560, 670]
 CAT_COLS = ["#5ea4d8", "#f2c14e", "#f7922e", "#e8635a", "#8a4ccc", "#151a33"]
-GATE_IVT = {"rs": 230.0, "sw": 100.0, "hj": 200.0}   # per gate, from the test (see the module text)
+GATE_IVT = {"rs": 230.0, "sw": 100.0, "hj": 200.0,   # per gate, from the test (see the module text)
+            "gs": 200.0, "gm": 200.0, "gn": 200.0}  # the coast gates (16 Dec 2026): the Jeddah-Makkah reach line of the
+                                                 # test for all three; only the middle one is close to the tested gate
 GATES = {   # name, (south, north, west, east), "sea" / "land" / "low" (sea + land below 600 m), land ceiling in m
     "rs": ("جنوب البحر الأحمر", (12.6, 19.5, 38.0, 43.6), "sea"),
     "sw": ("جازان وعسير", (16.3, 20.3, 41.3, 44.5), "land"),
     "hj": ("ساحل جدة ومكة", (20.0, 23.2, 38.3, 40.4), "low"),
+    # 16 Dec 2026 (Fahad: «اعتمد البوابة الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى
+    # أعلى حدود المملكة الشمالية على البحر الأحمر، بدون رسم على الخريطة»): the Kingdom's Red Sea coast in three gates,
+    # the sea on our side of the Red Sea's axis and the land below 600 m; and where the river enters the Arabian Sea
+    # from the equator («دخول النهر الجوي إلى بحر العرب»), read on the equator map before the Kingdom's gates
+    "gs": ("الساحل الجنوبي من جازان إلى الليث", (16.4, 20.15, 39.5, 43.4), "coast"),
+    "gm": ("الساحل الأوسط من الليث إلى رابغ", (20.15, 22.8, 38.2, 41.0), "coast"),
+    "gn": ("الساحل الشمالي من رابغ إلى حقل", (22.8, 29.5, 34.4, 39.6), "coast"),
+    "as": ("دخول بحر العرب", (5.0, 15.0, 52.0, 72.0), "open"),
 }
+COAST = ("gs", "gm", "gn")                        # south to north: the order the river climbs the coast
+ENTRY = "as"
+ENTRY_WORDS = [(480, "very strong"), (370, "strong"), (260, "moderate"), (150, "weak"), (0, "no river")]
+ENTRY_AR = [(480, "قوي جدًا"), (370, "قوي"), (260, "متوسط"), (150, "ضعيف"), (0, "بلا نهر")]
+
+
+def entry_word(v, ar=False):
+    for t, w in (ENTRY_AR if ar else ENTRY_WORDS):
+        if (v or 0) >= t:
+            return w
+    return ""
+
+
+def red_sea_axis(lat):
+    """the longitude of the Red Sea's middle line at a latitude (Bab al-Mandab to the Gulf of Aqaba): the coast gates
+    keep the sea east of it, the Kingdom's side"""
+    return 43.3 - 0.62 * (np.asarray(lat) - 12.6)
+
+
 PLACES = [("مكة", 21.42, 39.83, "n"), ("جدة", 21.54, 39.17, "w"), ("جازان", 16.89, 42.55, "e"), ("أبها", 18.22, 42.50, "e"),
           ("عدن", 12.79, 45.03, "e"), ("صنعاء", 15.37, 44.19, "e"), ("سقطرى", 12.47, 53.87, "e"), ("مسقط", 23.59, 58.41, "e"),
           ("الرياض", 24.71, 46.68, "e"), ("مقديشو", 2.05, 45.32, "e"), ("مومباي", 19.08, 72.88, "e"), ("المدينة", 24.47, 39.61, "e"),
@@ -164,6 +193,10 @@ def gate_masks(lat, lon, land, hgt):
             m = box & ~land
         elif kind == "land":
             m = box & land & (hgt < 2000)
+        elif kind == "coast":
+            m = box & (~land | (hgt < 600)) & (LO > red_sea_axis(LA))
+        elif kind == "open":
+            m = box & ~land
         else:
             m = box & (~land | (hgt < 600))
         out[key] = m
@@ -235,30 +268,32 @@ def anomaly(mag, day, lat, lon):
 
 
 def lines(rows):
-    """the Arabic line of each day + the first arrival of every gate. rows: [{"d", "g": {gate: ivt90}}]"""
+    """the Arabic line of each day + the first arrival of every coast gate. rows: [{"d", "g": {gate: ivt90}}]"""
     import figures as F
     first = {}
     for r in rows:
-        for k, v in (r.get("g") or {}).items():
+        for k in COAST:
+            v = (r.get("g") or {}).get(k)
             if v is not None and v >= GATE_IVT[k] and k not in first:
                 first[k] = r["d"]
     out = []
     for r in rows:
         g = r.get("g") or {}
-        hit = [k for k in ("rs", "sw", "hj") if g.get(k) is not None and g[k] >= GATE_IVT[k]]
+        hit = [k for k in COAST if g.get(k) is not None and g[k] >= GATE_IVT[k]]
+        ent = g.get(ENTRY)
         if not g:
             t = "لا تتوفر بيانات لهذا اليوم"
         elif hit:
             t = "النهر يصل إلى " + F.ar_list([GATES[k][0] for k in hit])
-            if "hj" in hit:
-                t += "، فترتفع فرصة المطر على ساحل جدة ومكة إن وُجد رافع كالأخدود"
         else:
-            near = max(("rs", "sw", "hj"), key=lambda k: (g.get(k) or 0) / GATE_IVT[k])
+            near = max(COAST, key=lambda k: (g.get(k) or 0) / GATE_IVT[k])
             share = (g.get(near) or 0) / GATE_IVT[near]
             # how near, so the line agrees with a map where the river still looks far (Fahad 4 Dec 2026)
-            t = (f"النهر يقترب من {GATES[near][0]}، ويبلغ {F.ar_num(round(100 * share))}٪ من حد وصوله إليها"
-                 if share >= 0.75 else
-                 "لا يصل النهر إلى البحر الأحمر ولا إلى الجنوب الغربي")
+            t = (f"النهر يقترب من {GATES[near][0]}، ويبلغ {F.ar_num(round(100 * share))}٪ من حد وصوله إليه"
+                 if share >= 0.75 else "لا يصل النهر إلى ساحل المملكة على البحر الأحمر")
+        if ent is not None:
+            t += (f"، ودخوله إلى بحر العرب {entry_word(ent, True)} ({F.ar_num(int(ent))})" if ent >= 150
+                  else "، ولا نهر يدخل بحر العرب من خط الاستواء")
         out.append(t)
     return out, first
 
@@ -266,9 +301,9 @@ def lines(rows):
 def first_line(first, d0):
     import figures as F
     if not first:
-        return "لا يصل النهر إلى البحر الأحمر ولا إلى الجنوب الغربي في الأيام الخمسة عشر"
+        return "لا يصل النهر إلى ساحل المملكة على البحر الأحمر في الأيام الخمسة عشر"
     by = {}
-    for k in ("rs", "sw", "hj"):
+    for k in COAST:
         if k in first:
             by.setdefault(first[k], []).append(GATES[k][0])
     parts = []
@@ -508,19 +543,53 @@ def draw_light(path, mag, lat, lon, land, hgt, width_px=1400, track=None):
 
 
 # ---------------------------------------------------------------- nightly
-def run(cycle, out_fig, log=print, gfs_fields=None):
+RD_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+_LATE = {}      # what the river pictures need, kept by run() so they can be drawn after the fertility index
+
+
+def draw_rivers(fert=None, log=print):
+    """riv_KK.png (whole globe) and rsa_KK.png (the Kingdom) in our own design (rivdesign.py, Fahad 16 Dec 2026), with
+    the strip of the days the river at the coast meets the warm event and the MJO signal when fert (tabx fertility
+    rows) is given. daily.py calls it after tabx; run(defer=False) draws at once without the strip."""
+    import rivdesign as RDS
+    L = _LATE
+    if not L:
+        return 0
+    n = 0
+    for k, m in enumerate(L["mags"]):
+        if m is None:
+            continue
+        try:
+            if k in L["gms"] and L["gland"] is not None:
+                gm, gu, gv, gla, glo = L["gms"][k]
+                RDS.river_map(os.path.join(L["out_fig"], f"riv_{k:02d}.png"), gm, gla, glo, L["gland"], GLOBE, (gu, gv),
+                              L["path"], L["days"], k, L["rows"], L["cyc"], width_in=16, fert=fert)
+            else:
+                RDS.river_map(os.path.join(L["out_fig"], f"riv_{k:02d}.png"), m, *L["grid"], L["land"], SA_EXTENT,
+                              L["flows"][k], L["path"], L["days"], k, L["rows"], L["cyc"], width_in=11, fert=fert)
+            # the Kingdom view (rsa_KK.png)
+            RDS.river_map(os.path.join(L["out_fig"], f"rsa_{k:02d}.png"), m, *L["grid"], L["land"], SA_EXTENT,
+                          L["flows"][k], L["path"], L["days"], k, L["rows"], L["cyc"], width_in=11, fert=fert)
+            n += 1
+        except Exception as e:  # noqa: BLE001
+            log("river picture failed", L["days"][k], repr(e)[:160], flush=True)
+    log("river pictures:", n, "days", "with" if fert else "without", "the support strip", flush=True)
+    return n
+
+
+def run(cycle, out_fig, log=print, gfs_fields=None, defer=False):
     """the nightly river; an ECMWF alias set here for an incomplete IFS run is dropped again when it ends, so the
     other steps of the run read ECMWF as before"""
     import ecmwf
     had = cycle in ecmwf.ALIAS
     try:
-        return _run(cycle, out_fig, log, gfs_fields)
+        return _run(cycle, out_fig, log, gfs_fields, defer)
     finally:
         if not had:
             ecmwf.ALIAS.pop(cycle, None)
 
 
-def _run(cycle, out_fig, log=print, gfs_fields=None):
+def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False):
     """called by daily.py with the 12 UTC cycle; returns the mjo.json "river" block (None if ECMWF is missing).
     Two passes: the transport of every day first (gates, core track), then the pictures: the river with the core
     path, and the thunderstorm outlook along it (riverstorm.py, rst_KK.png, when stormec_coef.json is present)."""
@@ -603,7 +672,7 @@ def _run(cycle, out_fig, log=print, gfs_fields=None):
     mean = [None if r.get("storm") is None else r["storm"][1] for r in rows]
     # the Hijaz panel of the day maps: one value a day (the 12 UTC fields of the day), the river at the Hijaz gate
     from datetime import datetime as _dt
-    gate = [(d, (r.get("g") or {}).get("hj")) for d, r in zip(days, rows)]
+    gate = [(d, (r.get("g") or {}).get("gm")) for d, r in zip(days, rows)]
     dser = {"t": [], "v": []}
     for d, p in zip(days, probs):
         if p is not None:
@@ -611,22 +680,21 @@ def _run(cycle, out_fig, log=print, gfs_fields=None):
             dser["v"].append(RS.sector_max(p, *grid))
     for r, p in zip(rows, probs):
         r["hijaz"] = RS.sector_max(p, *grid) if p is not None and grid is not None else None
+    cyc_txt = f"ECMWF run {int(cycle[6:8])} {RD_MON[int(cycle[4:6]) - 1]} {cycle[8:10]} UTC"
+    if cycle in ecmwf.ALIAS:
+        ec_, _off = ecmwf.ALIAS[cycle]
+        cyc_txt = f"ECMWF run {int(ec_[6:8])} {RD_MON[int(ec_[4:6]) - 1]} {ec_[8:10]} UTC"
+    _LATE.clear()
+    _LATE.update(out_fig=out_fig, mags=mags, flows=flows, grid=grid, land=land, hgt=hgt, gms=gms, gland=gland[0],
+                 path=path, days=days, rows=rows, cyc=cyc_txt)
+    if not defer:
+        draw_rivers(None, log)
     for k, m in enumerate(mags):
-        if m is None:
+        if m is None or probs[k] is None:
             continue
         try:
-            if k in gms and gland[0] is not None:
-                gm, gu, gv, gla, glo = gms[k]
-                draw(os.path.join(out_fig, f"riv_{k:02d}.png"), gm, gla, glo, gland[0], None, width_px=3200,
-                     track=(path, days, k), flow=(gu, gv), extent=GLOBE)
-            else:
-                draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k), flow=flows[k])
-            # the Kingdom view: the old regional river map (rsa_KK.png); the anomaly picture is no longer drawn
-            draw(os.path.join(out_fig, f"rsa_{k:02d}.png"), m, *grid, land, hgt, width_px=1400, track=(path, days, k),
-                 flow=flows[k], extent=SA_EXTENT)
-            if probs[k] is not None:
-                RS.draw(os.path.join(out_fig, f"rst_{k:02d}.png"), probs[k], *grid, land, dser,
-                        _dt(days[k].year, days[k].month, days[k].day, 15), mag=m, gate=gate)
+            RS.draw(os.path.join(out_fig, f"rst_{k:02d}.png"), probs[k], *grid, land, dser,
+                    _dt(days[k].year, days[k].month, days[k].day, 15), mag=m, gate=gate, daily=True)
         except Exception as e:  # noqa: BLE001
             log("river picture failed", days[k], repr(e)[:160], flush=True)
     hrs = None
