@@ -4446,10 +4446,12 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("rivCard").hidden = !rows.some((r) => r.g);
     if ($("rivCard").hidden) return;
     // the standardized anomaly view (Fahad, 11 Dec 2026, Dr. Khalid's method): riz_KK.png + the gate in sigmas
-    const hasZ = !!R.anom;
+    // two views (Fahad 16 Dec 2026): the whole globe along the equator, and the Kingdom (the old regional frame,
+    // rsa_KK.png); the anomaly view was removed
+    const hasZ = !!R.sa;
     $("rivMode").hidden = !hasZ;
-    const zm = () => hasZ && (rivCard.mode || "r") === "z";
-    const url = (k) => `${CL}fig/${zm() ? "riz" : "riv"}_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated + (R.ver || ""))}`;   // ver: a hand redraw
+    const zm = () => hasZ && (rivCard.mode || "r") === "k";
+    const url = (k) => `${CL}fig/${zm() ? "rsa" : "riv"}_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated + (R.ver || ""))}`;   // ver: a hand redraw
     const AR = (t) => String(t).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[c]).replace(".", "٫");
     const zLine = (r) => {
       const z = r.gz && r.gz.hj;
@@ -4470,7 +4472,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
       $("rivNow").hidden = true;   // the verdict box under the map carries the day's line (16 Dec 2026)
       $("rivNow").innerHTML = (r.text ? `<div><b>${r.text}${fut}.</b></div>` : "<div>لا تتوفر بيانات لهذا اليوم.</div>")
-        + (zm() ? zLine(r) : "")
+        + ""
         + (R.first_text ? `<div>${R.first_text}.</div>` : "");
     };
     if (!rivCard.done) {
@@ -4480,24 +4482,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         rivCard.mode = b.dataset.m;
         $("rivMode").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
         show();
-      });
-      // zoom onto the Kingdom (Fahad 16 Dec 2026: «زر زوم ان اذا أردت التقريب للسعودية»): the map is plate carree,
-      // the frame in R.extent [W, E, S, N], the map itself the top 1/1.1 of the picture (legend strip under it)
-      $("rivZoom").addEventListener("click", () => {
-        const w = $("rivWrap"), img = $("rivFig"), on = !w.classList.contains("z");
-        if (on) w.style.height = img.clientHeight + "px"; else { w.style.height = ""; img.style.width = "100%"; }
-        w.classList.toggle("z", on);
-        $("rivZoom").textContent = on ? "الخريطة كاملة" : "تقريب السعودية";
-        if (!on) return;
-        const RR = M.st.river || {}, ex = (zm() ? RR.extent_z : RR.extent) || RR.extent || [25, 100, -15, 38];
-        // the whole globe (the warm/cold event map's frame, 16 Dec 2026) needs a deeper zoom than the regional frame
-        img.style.width = (ex[1] - ex[0] >= 180 ? 600 : 260) + "%";
-        const go = () => {
-          const fx = (45 - ex[0]) / (ex[1] - ex[0]), fy = (ex[3] - 24) / (ex[3] - ex[2]) / 1.1;
-          w.scrollLeft = fx * img.clientWidth - w.clientWidth / 2;
-          w.scrollTop = fy * img.clientHeight - w.clientHeight / 2;
-        };
-        requestAnimationFrame(go);
       });
       $("rivDay").max = Math.max(0, rows.length - 1); $("rivDay").value = todayIdx(R.days);
       $("rivDay").oninput = show;
