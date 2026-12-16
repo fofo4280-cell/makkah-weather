@@ -1157,8 +1157,15 @@ def main():
         cdir = os.path.join(state, "hist") if state else None
         if cdir:
             os.makedirs(cdir, exist_ok=True)
+        lon0 = None
+        try:   # one core on the site: the warm/cold event's (wcevent.py, Fahad 16 Dec 2026)
+            import wcevent
+            lon0 = wcevent.core_on(state, datetime.now(timezone.utc).date() - timedelta(days=1),
+                                   (((lw_out or {}).get("pool") or {}).get("wce") or {}).get("rows"))
+        except Exception as e:  # noqa: BLE001
+            print("warm/cold event core for the core tool failed:", repr(e), flush=True)
         core_out = coretool.live(tv_out, datetime.now(timezone.utc).date(), os.path.join(out, "fig"), cache=cdir,
-                                 log=lambda *a: print(*a, flush=True))
+                                 log=lambda *a: print(*a, flush=True), lon0=lon0)
     except Exception as e:  # noqa: BLE001
         import traceback
         traceback.print_exc()
