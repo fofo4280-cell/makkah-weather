@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261216dv1">
+<link rel="stylesheet" href="style.css?v=20261216rt1">
 </head>
 <body>
 <div class="app">
@@ -75,10 +75,11 @@
     <section class="panel scroll" id="p-mjo" hidden>
       <div class="wrap">
         <nav class="seg mjo-tabs" id="mjoTabs" aria-label="أقسام الصفحة">
-          <button type="button" data-s="src" class="on">المصدر المداري</button>
+          <button type="button" data-s="daily" class="on">التقرير اليومي</button>
+          <button type="button" data-s="src">المصدر المداري</button>
           <button type="button" data-s="river">الأنهار الجوية والرطوبة</button>
           <button type="button" data-s="resp">استجابة الغلاف الجوي وحصيلة الخصب</button>
-          <button type="button" data-s="report">تفاصيل المملكة والتقرير اليومي</button>
+          <button type="button" data-s="report">تفاصيل المملكة</button>
         </nav>
         <div data-sec="src" class="card" id="nwCard" hidden>
           <h3>نافذة الخصب القادمة</h3>
@@ -336,7 +337,7 @@
           <div id="mjofChart" hidden></div>
           <p class="hint">الأزرق يدعم الأمطار والأحمر يكبتها. انظر إلى لون المملكة في اليوم المختار، وحرّك الشريط لترى تقدّم التذبذب شرقًا خلال الأيام القادمة. وفي «الأمطار المرتبطة به» الأخضر زيادة في الأمطار بسبب التذبذب والبني نقص. آخر أيام التوقع أقل ثقة.</p>
         </div>
-        <div data-sec="report" class="card report" id="mjoReport" hidden></div>
+        <div data-sec="daily" class="card report" id="mjoReport" hidden></div>
         <div data-sec="off" class="card" id="tx_yesterday" hidden>
           <h3>أمس بين التوقع والواقع</h3>
           <div class="figwrap" dir="ltr"><a id="tx_yesterday_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_yesterday_img" alt="أمس بين التوقع والواقع" style="width:100%;display:block;border-radius:12px"></a></div>
@@ -495,7 +496,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261216dv1"></script>
+<script src="app.js?v=20261216rt1"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>

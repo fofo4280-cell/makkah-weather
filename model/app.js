@@ -3212,13 +3212,15 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     }
     tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); ocCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
     setTimeout(dvAll, 0);
-    mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "src", true);
+    // the daily report alone in the first tab, and the page opens on it (Fahad 16 Dec 2026: «اعزل التقرير في تبويب لوحده
+    // وضعه في اول صفحة التذبذب»)
+    mjoSec(M.sec || "daily", true);
   }
 
   // section tab bar (Fahad 17 Nov 2026): one section at a time instead of one long page
   function mjoSec(k, keepScroll) {
     setTimeout(() => { document.querySelectorAll('#p-mjo span[id$="DayLabel"]').forEach((l) => l._badge && l._badge()); dvAll(); }, 60);
-    const bar = $("mjoTabs"); if (!bar || !bar.querySelector(`[data-s="${k}"]`)) k = "src";
+    const bar = $("mjoTabs"); if (!bar || !bar.querySelector(`[data-s="${k}"]`)) k = "daily";
     M.sec = k;
     try { localStorage.setItem("mjoSec", k); } catch (e) {}
     bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.s === k));
