@@ -79,7 +79,7 @@ def _globe(fig, rect, field, u, v, fb):
     return ax, im
 
 
-def _wheel(fig, rect, rows, k, fb, fp):
+def _wheel(fig, rect, rows, k, fb, fp, trail=12, wc=None):
     from matplotlib.patches import Circle, Wedge
     ax = fig.add_axes(rect)
     ax.set_xlim(-3.2, 3.2); ax.set_ylim(-3.2, 3.2); ax.set_aspect("equal")
@@ -101,10 +101,10 @@ def _wheel(fig, rect, rows, k, fb, fp):
     for s in ("top", "right", "left", "bottom"):
         ax.spines[s].set_color("#bdb7aa")
     ax.tick_params(labelsize=7, colors=L.MUTED)
-    ax.set_xlabel("PC1 (our wheel's EOFs, run-window departure)", fontsize=7.5, color=L.MUTED)
+    ax.set_xlabel("PC1 (tested wheel: departure from the previous 15 days)", fontsize=7.5, color=L.MUTED)
     ax.set_ylabel("PC2 · eastward = anti-clockwise", fontsize=7.5, color=L.MUTED)
     x = np.array([r["r1"] for r in rows]); y = np.array([r["r2"] for r in rows])
-    n0 = max(0, k - 12)                       # the last three days bold, the run before them faint
+    n0 = max(0, k - trail)                    # the last three days bold, the days before them faint
     ax.plot(x[:k + 1], y[:k + 1], color=C_MARK, lw=.8, alpha=.3, zorder=4)
     ax.plot(x[n0:k + 1], y[n0:k + 1], color=C_MARK, lw=2.0, zorder=5, solid_capstyle="round")
     ax.plot(x[k:], y[k:], color=C_MARK, lw=.7, alpha=.25, ls=(0, (3, 2)), zorder=4)
@@ -113,8 +113,11 @@ def _wheel(fig, rect, rows, k, fb, fp):
     ax.text(-3.1, 3.1, f"PHASE {r['phase']}  •  {r['amp']:.2f}" + ("" if r["amp"] >= 1 else "  (weak)"), ha="left",
             va="top", fontsize=8.5, color=C_MARK, fontweight="bold",
             bbox={"boxstyle": "square,pad=0.3", "fc": "white", "ec": C_MARK, "lw": .8})
-    ax.text(3.1, -3.1, f"warm {_lon(r['warm'])}\ncold {_lon(r['cold'])}", ha="right", va="bottom", fontsize=7.5,
-            color="#111", fontweight="bold", bbox={"boxstyle": "square,pad=0.3", "fc": "white", "ec": C_MARK, "lw": .8})
+    if wc is None and "warm" in r:
+        wc = (r["warm"], r["cold"])
+    if wc is not None:
+        ax.text(3.1, -3.1, f"warm {_lon(wc[0])}\ncold {_lon(wc[1])}", ha="right", va="bottom", fontsize=7.5,
+                color="#111", fontweight="bold", bbox={"boxstyle": "square,pad=0.3", "fc": "white", "ec": C_MARK, "lw": .8})
     return ax
 
 
@@ -193,19 +196,24 @@ def draw(path, field, u, v, day, H, k, cycle, stats):
     fig.text(.78, .452, "Deep Convection Favored (Warm Event)", fontweight="bold", fontsize=8, color=L.WARM_INK,
              ha="right", va="top")
     fig.text(.515, .452, "Units: 10⁶ m²/s", fontweight="bold", fontsize=8, color=L.MUTED, ha="center", va="top")
-    rows = H["wwin"]
+    # ONE wheel in the tab (Fahad 16 Dec 2026 chose «نعم، عجلة واحدة»): the tested daily wheel (departure from the previous
+    # 15 days), not the run-window wheel, which subtracts a warm event that stays all 16 days and so read phase 6 on
+    # 16 Dec while the warm event sat at 94 E; the warm/cold longitudes are the map's own peaks
+    rows = H.get("wt") or H["wwin"]
     T = [_t(r["t"]) for r in rows]
     kk = int(np.argmin([abs((t - tk).total_seconds()) for t in T]))
     y0, h = .06, .31
     for x, name in ((.03, "Eight-phase wheel"), (.355, "Four-stage Hovmöller"), (.70, "Warm/Cold Event timeline")):
         fig.text(x, .415, name, fontweight="bold", fontsize=12.5, color=L.INK, va="top")
-    fig.text(.03, .388, "run-window departure  •  supportive 7, 8, 1 tinted", fontsize=8,
+    fig.text(.03, .388, "tested wheel (15-day departure)  •  supportive 7, 8, 1 tinted", fontsize=8,
              color=L.MUTED, va="top", style="italic")
     fig.text(.355, .388, "sectors 15°S–15°N  •  departure from the run's mean  •  fixed classes",
              fontsize=8, color=L.MUTED, va="top", style="italic")
-    fig.text(.70, .388, "PC1  •  PC2  •  amplitude (each PC scaled by its spread in the run)",
+    fig.text(.70, .388, "PC1  •  PC2  •  amplitude of the tested wheel (faint: forecast)",
              fontsize=8, color=L.MUTED, va="top", style="italic")
-    _wheel(fig, [.035, y0, .27, h], rows, kk, fb, fp)
+    wt = bool(H.get("wt"))
+    _wheel(fig, [.035, y0, .27, h], rows, kk, fb, fp, trail=3 if wt else 12,
+           wc=(stats["max"][1], stats["min"][1]) if (wt and stats) else None)
     _hov(fig, [.375, y0 + .02, .25, h - .045], H, tk, cycle, fb, fp)
     _timeline(fig, [.715, y0 + .02, .265, h - .02], rows, kk, fb, fp)
     L._save(fig, path)
@@ -218,6 +226,11 @@ def run(last, hw, wh, fig_dir, log=print):
     if not (hw and hw.get("wwin") and hw.get("six")):
         return None
     t0, t1 = _t(hw["six"][0][0]), _t(hw["six"][-1][0])
+    # the tested daily wheel drawn in the picture (Fahad 16 Dec 2026 «نعم، عجلة واحدة»): ten days before the run, then
+    # its forecast; pc1/pc2 = the wheel's two axes
+    wt = [{"t": r["d"] + "T12", "r1": r["r1"], "r2": r["r2"], "pc1": r["r1"], "pc2": r["r2"], "amp": r["amp"],
+           "phase": r["phase"]} for r in (wh or {}).get("obs", [])[-10:] + (wh or {}).get("fc", [])]
+    hw = dict(hw, wt=wt) if len(wt) >= 5 else hw
     out = []
     for k, d in enumerate(days):
         tk = datetime(d.year, d.month, d.day, 12)
@@ -231,6 +244,6 @@ def run(last, hw, wh, fig_dir, log=print):
         except Exception as e:  # noqa: BLE001
             log("combined picture", d, "failed:", repr(e))
     log("combined picture:", len(out), "days")
-    rr = {r["t"][:10]: r for r in hw["wwin"] if r["t"][11:] == "12"}
-    return {"days": out, "read": hw.get("wwin_read"),
+    rr = {r["t"][:10]: r for r in (hw.get("wt") or hw["wwin"]) if r["t"][11:] == "12"}
+    return {"days": out, "read": None if hw.get("wt") else hw.get("wwin_read"),
             "rows": [{"d": x, "phase": rr[x]["phase"], "amp": rr[x]["amp"]} for x in out if x in rr]}
