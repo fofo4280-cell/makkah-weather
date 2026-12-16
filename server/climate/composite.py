@@ -118,38 +118,13 @@ def _wheel(fig, rect, rows, k, fb, fp):
     return ax
 
 
-def _hov(fig, rect, six, tk, cycle, fb, fp):
-    from scipy.ndimage import zoom
+def _hov(fig, rect, H, tk, cycle, fb, fp):
+    """the same drawing as the tab's own Hovmoller (wheel.hov_panel, Fahad 16 Dec 2026 «اجعلهما متطابقين»)"""
+    import wheel
     ax = fig.add_axes(rect)
-    T = [_t(r[0]) for r in six]
-    M = np.array([r[1:] for r in six], dtype=float)
-    Z = zoom(M, (3, 10), order=3)
-    hrs = np.array([(t - T[0]).total_seconds() / 3600 for t in T])
-    y = np.linspace(hrs[0], hrs[-1], Z.shape[0])
-    xs = np.linspace(-.5, 3.5, Z.shape[1])
-    v = max(float(np.nanpercentile(np.abs(M), 98)), .5)
-    cf = ax.contourf(xs, y, Z, levels=np.linspace(-v, v, 25), cmap="RdBu_r", extend="both")
-    ax.set_xticks(range(4))
-    ax.set_xticklabels([f"{a}\n{b}" for a, b in zip(SEC, SEC2)], fontsize=6.2, fontweight="bold")
-    yt = [h for h in hrs if (T[0] + timedelta(hours=h)).hour == 0 and int(h // 24) % 3 == 0]
-    ax.set_yticks(yt)
-    ax.set_yticklabels([f"{(T[0] + timedelta(hours=h)).day} {MON[(T[0] + timedelta(hours=h)).month - 1]}" for h in yt],
-                       fontsize=7.5)
-    h0 = (tk - T[0]).total_seconds() / 3600
-    ax.axhline(h0, color=C_MARK, lw=1.6)
-    ax.plot([3.5], [h0], marker="<", color=C_MARK, ms=8, clip_on=False)
-    ax.text(-.42, hrs[-1] - 6, f"GFS {cycle[8:10]} UTC {cycle[:4]}-{cycle[4:6]}-{cycle[6:8]}  •  "
-            f"{tk:%Y-%m-%d %H} UTC", fontsize=7, color="#333", va="top",
-            bbox=dict(boxstyle="round,pad=0.25", fc="#f3efe6", ec="#d9d2c3", lw=.6))
-    k = int(np.argmin(np.abs(hrs - h0)))
-    sv = M[k]
-    ax.text(-.42, hrs[0] + 4, f"warm event: {SEC[int(np.argmax(sv))]}  •  cold event: {SEC[int(np.argmin(sv))]}",
-            fontsize=7, color="#111", va="bottom", fontweight="bold",
-            bbox=dict(boxstyle="round,pad=0.3", fc="#fbf9f4", ec=C_MARK, lw=.8))
-    cb = fig.colorbar(cf, ax=ax, fraction=.05, pad=.02)
-    cb.set_ticks([-v, 0, v]); cb.set_ticklabels(["cold", "0", "warm"])
-    cb.ax.tick_params(labelsize=7)
-    cb.outline.set_edgecolor("#999")
+    rows = H.get("rows") or []
+    d0 = datetime.strptime(rows[0]["d"], "%Y-%m-%d").date() if rows else _t(H["six"][0][0]).date()
+    wheel.hov_panel(fig, ax, wheel.hov_six(H), d0, tk, cycle, fs=.9, cbar={"fraction": .06, "pad": .02})
     return ax
 
 
@@ -226,12 +201,12 @@ def draw(path, field, u, v, day, H, k, cycle, stats):
         fig.text(x, .415, name, fontweight="bold", fontsize=12.5, color=L.INK, va="top")
     fig.text(.03, .388, "run-window departure  •  supportive 7, 8, 1 tinted", fontsize=8,
              color=L.MUTED, va="top", style="italic")
-    fig.text(.355, .388, "sectors 15°S–15°N  •  departure from the run's mean  •  + warm  − cold",
+    fig.text(.355, .388, "sectors 15°S–15°N  •  departure from the run's mean  •  fixed classes",
              fontsize=8, color=L.MUTED, va="top", style="italic")
     fig.text(.70, .388, "PC1  •  PC2  •  amplitude (each PC scaled by its spread in the run)",
              fontsize=8, color=L.MUTED, va="top", style="italic")
     _wheel(fig, [.035, y0, .27, h], rows, kk, fb, fp)
-    _hov(fig, [.375, y0 + .02, .25, h - .02], H["six"], tk, cycle, fb, fp)
+    _hov(fig, [.375, y0 + .02, .25, h - .045], H, tk, cycle, fb, fp)
     _timeline(fig, [.715, y0 + .02, .265, h - .02], rows, kk, fb, fp)
     L._save(fig, path)
     plt.close(fig)
