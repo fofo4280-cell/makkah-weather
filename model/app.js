@@ -4514,7 +4514,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("rstDayLabel").textContent = r.d ? dayLab(r.d) + (f ? `، ${f.h === 0 ? "" : "الساعة "}${HR_LAB[f.h]}` : "") : "";
       // the three Hijaz coast stretches of the panel (28 Nov 2026; the Arabian Sea core line was removed, Fahad)
       const z = f ? f.z : r.hijaz, s = f ? f.s : r.storm, c = r.core;
-      const SECT = ["الشمال (ضباء والوجه وتبوك)", "الوسط (أملج وينبع ورابغ)", "الجنوب (جدة ومكة والليث)"];
+      const SECT = ["البوابة الشمالية (من رابغ إلى حقل)", "البوابة الوسطى (من الليث إلى رابغ)", "البوابة الجنوبية (من جازان إلى الليث)"];
       $("rstNow").innerHTML = z ? `<div><b>أعلى احتمال لعاصفة شديدة${f ? " في هذه الساعة" : ""}: ${z.map((v, i) => `${SECT[i]} ${(v || 0) < 1 ? "دون ١٪" : AR(v) + "٪"}`).join("، ")}.</b></div>`
         : s ? `<div><b>حول قلب النهر: أعلى احتمال لعاصفة شديدة ${AR(s[0])}٪، ومتوسطه ${AR(s[1])}٪.</b></div>`
         : (c ? "<div>قلب النهر خارج منطقة الحساب في هذا الوقت.</div>" : "<div>لا نهر واضحًا في هذا اليوم.</div>");
@@ -5462,11 +5462,15 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         return { tone, t: t + "." };
       } },
     rivCard: { sl: "rivDay", wheel: false,
-      how: "حرّك الأيام وتابع اللسان الملوّن من بحر العرب: إذا بلغ ساحل جدة ومكة وجاء معه أخدود ارتفعت فرصة المطر. وزرّ «الانحراف عن المعتاد» يقول هل النهر أقوى من المعتاد لهذا الوقت من السنة.",
+      how: "ابدأ بخريطة خط الاستواء: كم يدخل النهر إلى بحر العرب، ثم انتقل إلى «السعودية» لترى إلى أي بوابة يمتد على ساحل البحر الأحمر (الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى حقل). والشريط تحت الخريطة يقول متى يلتقي النهر بالحدث الدافئ وإشارة MJO؛ فاليوم المؤطر بالمرجاني هو يوم اجتماع الثلاثة.",
       read(d) {
         const R = M.st.river, r = dayRow(R, d); if (!r || !r.text) return null;
         const g = r.g || {}, G = R.gate || {};
-        const tone = g.hj >= (G.hj || 200) ? "wet" : g.sw >= (G.sw || 100) ? "mid" : "dry";
+        // the three coast gates (Fahad 16 Dec 2026: south Jazan-Al-Lith, middle Al-Lith-Rabigh, north Rabigh-Haql); older
+        // data without them keeps the Jeddah-Makkah gate
+        const CG = ["gs", "gm", "gn"].filter((q) => g[q] != null);
+        const tone = CG.length ? (CG.some((q) => g[q] >= (G[q] || 200)) ? "wet" : CG.some((q) => g[q] >= 0.75 * (G[q] || 200)) ? "mid" : "dry")
+          : g.hj >= (G.hj || 200) ? "wet" : g.sw >= (G.sw || 100) ? "mid" : "dry";
         const z = r.gz && r.gz.hj, x = [];
         if (z != null) x.push(z >= 1 ? "والنهر عند ساحل جدة ومكة أقوى من معتاده بوضوح، وأمطرت الحجاز في مثل هذه الأيام في ٣٦٪ من الحالات في الاختبار."
           : z >= 0.5 ? "والنهر عند ساحل جدة ومكة فوق معتاده قليلًا." : z > -0.5 ? "والنهر عند ساحل جدة ومكة قريب من معتاده." : "والنهر عند ساحل جدة ومكة دون معتاده.");
@@ -5474,10 +5478,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         return { tone, t: r.text + ".", x: x.join(" ") };
       } },
     rstCard: { sl: "rstDay", move: ["rstNow"], wheel: false,
-      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات، وانظر إلى الألوان على سواحل الحجاز: كلما اشتد اللون زاد احتمال عاصفة رعدية شديدة في تلك الساعة. الحكم أعلاه لليوم كله، والسطر بعده للساعة المعروضة.",
+      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات، وانظر إلى الألوان الدافئة على بوابات الساحل الثلاث: كلما اشتد اللون زاد احتمال عاصفة رعدية شديدة في تلك الساعة. الحكم أعلاه لليوم كله، والسطر بعده للساعة المعروضة.",
       read(d) {
         const R = M.st.river, k = R && R.rows ? R.rows.findIndex((r) => r.d === d) : -1; if (k < 0) return null;
-        const hs = (R.storm_hrs || [])[k] || [], SECT = ["الشمال (ضباء والوجه)", "الوسط (أملج وينبع ورابغ)", "الجنوب (جدة ومكة والليث)"];
+        const hs = (R.storm_hrs || [])[k] || [], SECT = ["البوابة الشمالية (من رابغ إلى حقل)", "البوابة الوسطى (من الليث إلى رابغ)", "البوابة الجنوبية (من جازان إلى الليث)"];
         const z = hs.length ? [0, 1, 2].map((i) => Math.max(0, ...hs.map((x) => (x.z || [])[i] || 0))) : R.rows[k].hijaz;
         if (!z) return null;
         const m = Math.max(...z), i = z.indexOf(m);

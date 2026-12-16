@@ -43,7 +43,9 @@ jobs:
               from datetime import datetime
               ecmwf.ALIAS[cyc] = (ec, int((datetime.strptime(cyc, "%Y%m%d%H") - datetime.strptime(ec, "%Y%m%d%H")).total_seconds() // 3600))
           print("cycle", cyc, "ECMWF", ec, flush=True)
-          r = river.run(cyc, f"{out}/fig", gfs_fields=daily.gfs_fields)
+          r = river.run(cyc, f"{out}/fig", gfs_fields=daily.gfs_fields, defer=True)
+          # the river pictures with the days the river meets the warm event and the MJO signal (16 Dec 2026)
+          river.draw_rivers((m.get("tabx") or {}).get("fertility_rows"))
           if r is None or not any(x.get("g") for x in r["rows"]):
               sys.exit("river: nothing drawn")
           r["ver"] = "h" + time.strftime("%H%M")
