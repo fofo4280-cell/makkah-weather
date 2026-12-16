@@ -55,8 +55,10 @@ SEAS = [("بحر العرب", 14.5, 63.0), ("البحر الأحمر", 19.3, 38.
 # same frame and arrows on his light ground (cream land, pale blue sea), the ARIP bands with the navy top, black arrows
 LIGHT_RIV = True
 DARK_RIV = True   # 4 Dec 2026 (Fahad «ارني»): dark map like the other maps, framed on the way to Arabia, flow arrows
-DARK_EXTENT = (25.0, 80.0, -6.0, 38.0)
-DARK_BIG = {"مكة", "جدة", "جازان", "أبها", "الرياض", "المدينة", "عدن", "صنعاء", "مسقط", "سقطرى", "مقديشو", "كراتشي", "مومباي"}
+DARK_EXTENT = (25.0, 100.0, -15.0, 38.0)   # 16 Dec 2026 (Fahad «وسعها لتشمل المحيط الهندي لكي أرى حركتها من المصدر حتى
+                                           # تصل للسعودية»): the whole Indian Ocean source to Arabia; the page zooms
+                                           # onto the Kingdom with a button (st.river.extent gives the frame)
+DARK_BIG = {"كولومبو", "ماليه", "مكة", "جدة", "جازان", "أبها", "الرياض", "المدينة", "عدن", "صنعاء", "مسقط", "سقطرى", "مقديشو", "كراتشي", "مومباي"}
 PAPER = "#ffffff"
 LAND = "#f3ecd3"
 SEA = "#dcebf7"
@@ -269,7 +271,7 @@ def _blend(rgb, col, a):
     return rgb * (1 - a) + np.asarray(col, dtype=float)[None, None, :] * a
 
 
-def draw(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=None, anom=None):
+def draw(path, mag, lat, lon, land, hgt, width_px=1800, track=None, flow=None, anom=None):
     if DARK_RIV or anom is not None:
         return draw_dark(path, mag, lat, lon, land, hgt, width_px, track, flow, anom)
     return draw_light(path, mag, lat, lon, land, hgt, width_px, track)
