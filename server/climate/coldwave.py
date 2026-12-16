@@ -1,6 +1,8 @@
-"""Cold (and, May-September, heat) waves over the Kingdom in the next 16 days: GFS daily minimum (maximum)
-temperature at two or three towns per region (Open-Meteo) against the ERA5 normals of those towns (2001-2020, kept
-per calendar month).
+"""Cold (and, May-September, heat) waves over the Kingdom in the next 16 days: ECMWF (IFS 0.25) daily minimum
+(maximum) temperature at two or three towns per region (Open-Meteo, corrected to each town's height) against the ERA5
+normals of those towns (2001-2020, kept per calendar month). Fahad 16 Dec 2026: «في الموجات الباردة خذها من الأوروبي لا
+الأمريكي مع درجات الحرارة السطحية». GFS answers only a town-day ECMWF leaves empty (its 16th day, or a failed call);
+LAST_SRC counts both so the report says when GFS filled in.
 
 A cold day for a region: the mean minimum of its towns 3 degrees or more below normal (5 or more: a strong one).
 A cold wave: two or more such days in a row. A heat day: the mean maximum 3 degrees or more above normal.
@@ -18,6 +20,8 @@ import today as T
 
 
 LAST_DAILY = {}     # kind -> {region: [[date, mean of its towns, anomaly, coldest (hottest) town, its value]]}
+LAST_SRC = {}       # kind -> {"ec": town-days from ECMWF, "gfs": town-days GFS filled, "last_ec": last ECMWF day}
+EC, GFS = "ecmwf_ifs025", "gfs_seamless"
 
 
 def cold_waves(om, state_dir, day0, days=16, log=print):
@@ -33,15 +37,37 @@ def waves(om, state_dir, day0, kind="cold", days=16, log=print):
     var = "temperature_2m_min" if cold else "temperature_2m_max"
     regs = G.regions()
     towns = sorted({t for ts in G.NORMAL_TOWNS.values() for t in ts})
-    js = om.get(G.FORECAST, {"daily": var, "models": "gfs_seamless", "timezone": "Asia/Riyadh",
-                             "forecast_days": days}, [G.PLACE[t][0] for t in towns], [G.PLACE[t][1] for t in towns],
-                weight=days / 14)
+    try:
+        js = om.get(G.FORECAST, {"daily": var, "models": f"{EC},{GFS}", "timezone": "Asia/Riyadh",
+                                 "forecast_days": days}, [G.PLACE[t][0] for t in towns], [G.PLACE[t][1] for t in towns],
+                    weight=2 * days / 14)
+    except Exception as e:  # noqa: BLE001
+        log(f"{kind} waves: ECMWF and GFS call failed, GFS alone: {e!r}")
+        js = om.get(G.FORECAST, {"daily": var, "models": GFS, "timezone": "Asia/Riyadh",
+                                 "forecast_days": days}, [G.PLACE[t][0] for t in towns], [G.PLACE[t][1] for t in towns],
+                    weight=days / 14)
     tv = {}
     dates = None
+    src = {"ec": 0, "gfs": 0, "last_ec": None}
     for t, j in zip(towns, js):
         d = j.get("daily") or {}
         dates = [date.fromisoformat(x) for x in d.get("time", [])]
-        tv[t] = [np.nan if x is None else x for x in (d.get(var) or d.get(var + "_gfs_seamless") or [])]
+        e = d.get(f"{var}_{EC}") or []
+        g = d.get(f"{var}_{GFS}") or d.get(var) or []
+        row = []
+        for k in range(len(dates)):
+            x = e[k] if k < len(e) else None
+            if x is not None:
+                src["ec"] += 1
+                src["last_ec"] = max(src["last_ec"] or dates[k].isoformat(), dates[k].isoformat())
+            else:
+                x = g[k] if k < len(g) else None
+                if x is not None:
+                    src["gfs"] += 1
+            row.append(np.nan if x is None else x)
+        tv[t] = row
+    LAST_SRC[kind] = src
+    log(f"{kind} waves: town-days ECMWF {src['ec']}, GFS {src['gfs']} (ECMWF to {src['last_ec']})")
     if not dates:
         return []
     norm = {}

@@ -1341,10 +1341,16 @@ def main():
     om = sa_geo.OpenMeteo()
     try:
         status["coldwaves"] = coldwave.cold_waves(om, state, day0)
-        status["tsurf"] = {"day": day0.isoformat(), "kind": "cold", "r": coldwave.LAST_DAILY.get("cold")}
+        status["tsurf"] = {"day": day0.isoformat(), "kind": "cold", "r": coldwave.LAST_DAILY.get("cold"),
+                          "src": coldwave.LAST_SRC.get("cold")}
     except Exception as e:
         print("cold waves unavailable:", repr(e), flush=True)
         status["coldwaves"] = None      # None = not read (the early warning says so), [] = read, no wave
+    try:   # today in Al-Jumum, Makkah, Jeddah and Taif (report8 summary; Fahad 16 Dec 2026), ECMWF hour by hour
+        import fluent
+        status["cities"] = fluent.cities_fetch(om, day0)
+    except Exception as e:  # noqa: BLE001
+        print("towns not read:", repr(e), flush=True)
     # the early warning of cold and heat waves (Fahad 3 Dec 2026): heat waves May-September, and the upstream
     # reading (GFS 850 hPa, thickness, highs, GEFS mean and spread) that report7.s_thermal builds its section from
     if 5 <= day0.month <= 9:
