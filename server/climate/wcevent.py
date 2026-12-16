@@ -225,7 +225,7 @@ def countries(R, I, d0, lead=LEAD):
 def _nm(x):
     """the name of a country entry, or its parts"""
     if x["c"] in ("AUS", "IND", "PHL") and x["parts"]:
-        return "و".join(x["parts"][:2]) if len(x["parts"]) <= 2 else x["parts"][0]
+        return " و".join(x["parts"][:2]) if len(x["parts"]) <= 2 else x["parts"][0]
     if x["c"] == "IDN" and x["parts"]:
         p = x["parts"][:3]
         return x["name"] + " (" + ("، ".join(p[:-1]) + " و" + p[-1] if len(p) > 1 else p[0]) + ")"
@@ -343,7 +343,7 @@ def daily(F, cycle):
         I = index(A, m("t2"), m("q2"))
         rs = [T[t]["pr"] for t in have if t > a and "pr" in T[t]]
         pr = (np.mean(rs, 0) * 86400.0) if rs else np.zeros_like(I)
-        out[d] = (I, A, pr.astype(np.float32), m("cape"), u, v)
+        out[d] = (I, A, pr.astype(np.float32), m("cape"), u, v, len(have) == len(ts))
     return out
 
 
@@ -357,6 +357,9 @@ def core_on(state, d, rows=None):
         x = json.load(open(hp)).get(d.isoformat())
         if x:
             return float(x["cen"])
+    for r in rows or []:          # no history yet: the run's first day, when it is the next day
+        if r.get("core") is not None and 0 <= (datetime.strptime(r["d"], "%Y-%m-%d").date() - d).days <= 1:
+            return float(r["core"])
     return None
 
 
@@ -385,18 +388,28 @@ def run(gfs_fields, cycle, days, fig_dir, state=None, log=print):
         core = {"cen": H[prev]["cen"]}
     rows, PR, NI = [], {}, {}
     for d in ds:
-        I, A, pr, cape, u, v = Dd[d]
+        I, A, pr, cape, u, v, full = Dd[d]
         E = envelopes(I, pr)
-        core = follow(E, core)
+        if full:      # a part day (the run starts after 00 UTC) is drawn but does not move the core
+            core = follow(E, core)
         we, sec = sectors_we(I)
         p = profile(I)
         r = {"d": d.isoformat(), "env": [[e["a"], e["b"], e["mean"], e["N"]] for e in E],
              "core": core["cen"] if core else None, "mean": core["mean"] if core else None,
              "N": core["N"] if core else None, "we": round(we, 1), "sec": [round(x, 1) for x in sec],
              "prof": [round(float(x), 1) for x in p[::2]]}
+        if not full:
+            r["part"] = True
         rows.append(r)
         NI[d] = I
         PR[d] = pr
+    # a part day before any full day: the core of the first full day
+    nxt = next((r for r in rows if not r.get("part") and r["core"] is not None), None)
+    for r in rows:
+        if r.get("part") and r["core"] is None and nxt:
+            r.update(core=nxt["core"], mean=nxt["mean"], N=nxt["N"])
+        elif not r.get("part"):
+            break
     d0 = datetime.strptime(cycle[:8], "%Y%m%d").date()
     today = datetime.now(timezone.utc).date()
     dd = [d for d in ds if d >= max(d0, today)] or ds
@@ -408,7 +421,7 @@ def run(gfs_fields, cycle, days, fig_dir, state=None, log=print):
     if hp:
         try:
             for r in rows[:2]:                 # the first (nearly analysed) days carry the core to the next run
-                if r["core"] is not None:
+                if r["core"] is not None and not r.get("part"):
                     H[r["d"]] = {"cen": r["core"], "mean": r["mean"], "N": r["N"]}
             H = {k: H[k] for k in sorted(H)[-60:]}
             os.makedirs(os.path.dirname(hp), exist_ok=True)
@@ -441,7 +454,7 @@ def draw(path, D, day, rows, cycle):
     from scipy.ndimage import gaussian_filter
     import lowwarm as L
     fp, fb = L._fonts()
-    I, A, pr, cape, u, v = D
+    I, A, pr, cape, u, v = D[:6]
     cm = ListedColormap(COLS[1:-1])
     cm.set_under(COLS[0]); cm.set_over(COLS[-1])
     nm = BoundaryNorm(LEVELS, cm.N)
