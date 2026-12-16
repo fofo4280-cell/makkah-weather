@@ -4465,6 +4465,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const show = () => {
       const k = +$("rivDay").value || 0, r = rows[k] || {};
       $("rivHintZ").hidden = !zm(); $("rivHint").hidden = zm();
+      // a day whose Kingdom picture is missing (its ECMWF read failed) falls back to the equator map
+      $("rivFig").onerror = zm() ? () => { $("rivFig").onerror = null; $("rivFig").src = url(k).replace("/rsa_", "/riv_"); } : null;
       $("rivFig").src = url(k);
       if (rows[k + 1]) { const n = new Image(); n.src = url(k + 1); }
       $("rivDayLabel").textContent = r.d ? dayLab(r.d) : "";
