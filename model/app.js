@@ -4485,11 +4485,13 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       // the frame in R.extent [W, E, S, N], the map itself the top 1/1.1 of the picture (legend strip under it)
       $("rivZoom").addEventListener("click", () => {
         const w = $("rivWrap"), img = $("rivFig"), on = !w.classList.contains("z");
-        if (on) w.style.height = img.clientHeight + "px"; else w.style.height = "";
+        if (on) w.style.height = img.clientHeight + "px"; else { w.style.height = ""; img.style.width = "100%"; }
         w.classList.toggle("z", on);
         $("rivZoom").textContent = on ? "الخريطة كاملة" : "تقريب السعودية";
         if (!on) return;
-        const ex = (M.st.river && M.st.river.extent) || [25, 100, -15, 38];
+        const RR = M.st.river || {}, ex = (zm() ? RR.extent_z : RR.extent) || RR.extent || [25, 100, -15, 38];
+        // the whole globe (the warm/cold event map's frame, 16 Dec 2026) needs a deeper zoom than the regional frame
+        img.style.width = (ex[1] - ex[0] >= 180 ? 600 : 260) + "%";
         const go = () => {
           const fx = (45 - ex[0]) / (ex[1] - ex[0]), fy = (ex[3] - 24) / (ex[3] - ex[2]) / 1.1;
           w.scrollLeft = fx * img.clientWidth - w.clientWidth / 2;
