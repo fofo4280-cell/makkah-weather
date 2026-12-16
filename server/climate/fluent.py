@@ -230,6 +230,7 @@ def cities_fetch(om, d0, log=print):
 
 DIRS = ("شمالية", "شمالية شرقية", "شرقية", "جنوبية شرقية", "جنوبية", "جنوبية غربية", "غربية", "شمالية غربية")
 PARTS = (("فجرًا", 3, 6), ("صباحًا", 6, 12), ("بعد الظهر", 12, 17), ("مساءً", 17, 21), ("ليلًا", 21, 24))
+PARTS3 = (("حتى الظهر", 3, 12), ("بعد الظهر", 12, 18), ("ليلًا", 18, 24))
 
 
 def _dir(ds):
@@ -247,13 +248,14 @@ def _speed(v):
 
 
 def _sky(tc, lc):
+    """three plain classes, and low cloud named when it is most of the cloud (stratocumulus from the sea)"""
     if tc is None:
         return None
-    if tc < 20:
+    if tc < 25:
         return "صحو"
-    if lc is not None and lc >= 40 and lc >= 0.6 * tc:
-        return "سحب منخفضة" if tc < 75 else "سحب منخفضة كثيفة"
-    return "غائم جزئيًا" if tc < 50 else "غائم" if tc < 80 else "غائم كليًا"
+    if lc is not None and lc >= 35 and lc >= 0.6 * tc:
+        return "سحب منخفضة"
+    return "غائم جزئيًا" if tc < 65 else "غائم"
 
 
 def _mean(xs):
@@ -281,7 +283,7 @@ def _town(nm, rec, d0, rows):
         return None
     # the sky part by part, consecutive parts with the same sky joined
     sk = []
-    for lab, h0, h1 in PARTS:
+    for lab, h0, h1 in PARTS3:
         w = _sky(_mean(col("cloud_cover", day, h0, h1)), _mean(col("cloud_cover_low", day, h0, h1)))
         if w:
             if sk and sk[-1][0] == w:
@@ -290,6 +292,8 @@ def _town(nm, rec, d0, rows):
                 sk.append([w, [lab]])
     if len(sk) == 1:
         sky = f"{sk[0][0]} طوال اليوم"
+    elif len(sk) == 3 and sk[0][0] == sk[2][0]:
+        sky = f"{sk[0][0]} أغلب اليوم، و{sk[1][0]} بعد الظهر"
     else:      # in the order of the day
         parts = []
         for n, (w, p) in enumerate(sk):
