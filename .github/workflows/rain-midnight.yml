@@ -25,7 +25,7 @@ jobs:
       - name: Code
         uses: actions/checkout@v4
         with:
-          ref: saudi-wrf
+          ref: lang-ec
           path: code
 
       - name: Python packages
@@ -45,7 +45,25 @@ jobs:
           SA_DATA: /home/runner/sa
           WEST_DATA: /home/runner/west
           REGION_DATA: /home/runner/r_nw /home/runner/r_n /home/runner/r_c /home/runner/r_e /home/runner/r_se
-        run: python3 code/server/climate/refresh_report.py /tmp /home/runner/out midnight
+        run: |
+          python3 code/server/climate/refresh_report.py /tmp /home/runner/out midnight
+          python3 - <<'PY'
+          import json
+          s = json.load(open('/home/runner/out/mjo.json'))
+          for x in s['report']['sections']:
+              print('=====', x['heading'])
+              for b in x.get('blocks', []):
+                  print(json.dumps(b, ensure_ascii=False))
+          print('NEXTWIN', json.dumps(s.get('nextwin'), ensure_ascii=False))
+          print('TSURFSRC', json.dumps((s.get('tsurf') or {}).get('src'), ensure_ascii=False))
+          print('THERMAL', (s.get('thermal') or {}).get('ec'), (s.get('thermal') or {}).get('src'))
+          print('CHECK', json.dumps(s.get('report_check'), ensure_ascii=False)[:2000])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out
+          path: |
+            /home/runner/out/fig/coldmap.png
 
       - name: Publish
         if: inputs.publish == 'yes'
