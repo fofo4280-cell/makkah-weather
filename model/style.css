@@ -614,3 +614,18 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
 .nw-line.on { background: rgba(74, 134, 245, .16); }
 .nw-line.off { background: var(--surface-2); }
 .nw-why { margin: 0 0 6px; padding-inline-start: 1.2em; line-height: 1.9; font-size: .93rem; }
+
+/* the day's verdict under every map of the oscillation page (Fahad, 16 Dec 2026) */
+.dv { margin: 10px 0 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); line-height: 1.75; }
+.dv-h { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #fff; font-size: .9rem; margin-bottom: 4px; }
+.dv-h i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #8d96a0; }
+.dv-h i.wet { background: #4f9bf0; } .dv-h i.dry { background: #ef7a2c; } .dv-h i.mid { background: #8d96a0; }
+.dv-h small { font-weight: 400; color: var(--muted); font-size: .78rem; margin-inline-start: 4px; }
+#p-mjo .dv p { margin: 0 0 4px; }
+#p-mjo .dv .dv-t { color: #fff; font-weight: 600; font-size: .92rem; }
+#p-mjo .dv .dv-x, #p-mjo .dv .dv-s { color: #d6d6d6; font-size: .86rem; }
+.dv-m:empty { display: none; }
+.dv-m > .ksa-low, .dv-m > .tp-now, .dv-m > .tp-now.mapv-box { margin: 4px 0; padding: 0; border: 0; background: none; font-size: .86rem; }
+#p-mjo .dv .dv-how { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed var(--line); font-size: .82rem; color: var(--muted); }
+.dv-how b { color: #cfd5dc; font-weight: 600; }
+.dv.empty .dv-t { color: var(--muted); font-weight: 400; }

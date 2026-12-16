@@ -3064,8 +3064,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const draw = () => {
       box.innerHTML = TX.fertSVG(rows, waves, sel);
       $("txFertDay").innerHTML = TX.fertDetail(rows[sel]);
-      box.querySelectorAll(".tx-hit").forEach((h) => h.onclick = () => { sel = +h.dataset.i; draw(); });
+      box.querySelectorAll(".tx-hit").forEach((h) => h.onclick = () => { sel = +h.dataset.i; draw(); tabGo("resp", rows[sel].d + "T12"); });
     };
+    txFert.go = (d) => { const i = rows.findIndex((r) => r.d === d); if (i >= 0 && i !== sel) { sel = i; draw(); } };
     $("txFertKey").innerHTML = TX.FKEY;
     draw();
     return true;
@@ -3210,12 +3211,13 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       mjoText(); mjoPhase(); mjoPwTable();
     }
     tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); ocCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    setTimeout(dvAll, 0);
     mjoSec(M.sec || (() => { try { return localStorage.getItem("mjoSec"); } catch (e) { return null; } })() || "src", true);
   }
 
   // section tab bar (Fahad 17 Nov 2026): one section at a time instead of one long page
   function mjoSec(k, keepScroll) {
-    setTimeout(() => document.querySelectorAll('#p-mjo span[id$="DayLabel"]').forEach((l) => l._badge && l._badge()), 60);
+    setTimeout(() => { document.querySelectorAll('#p-mjo span[id$="DayLabel"]').forEach((l) => l._badge && l._badge()); dvAll(); }, 60);
     const bar = $("mjoTabs"); if (!bar || !bar.querySelector(`[data-s="${k}"]`)) k = "src";
     M.sec = k;
     try { localStorage.setItem("mjoSec", k); } catch (e) {}
@@ -3617,7 +3619,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         $("phDayLabel").textContent = k ? `توقع ${dayLab(p.d)}` : `اليوم: ${dayLab(p.d)}`;
         hovMark(p.d);
         const c = wheelCls(p);
-        $("phDayLine").hidden = false;
+        $("phDayLine").hidden = true;   // the verdict box under the chart says it (16 Dec 2026)
         $("phDayLine").textContent = `${k ? "في هذا اليوم من التوقع" : "اليوم"}: ` + (c === "weak" ? `التذبذب ضعيف (السعة ${num(p.amp, 2)})، لا طور مؤثر`
           : `الطور ${num(p.phase)} فوق ${AR_AREA[p.phase]} (القطاع ${SEC_AR[secP(p)]}) بسعة ${num(p.amp, 2)}، ${c === "sup" ? "داعم" : c === "sup6" ? "تمهيد ودعم ضعيف" : c === "supr" ? "كابح" : "انتقالي"}`)
           + (k <= 7 ? "، والثقة عالية" : k <= 12 ? "، والثقة متوسطة" : "، والثقة منخفضة") + ".";
@@ -3625,6 +3627,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("phTime").hidden = !FC.length;
       r.max = FC.length;
       if (!mjoPhase.init) { mjoPhase.init = true; r.value = 0; r.oninput = draw; }
+      r._tOf = (i) => { const p = i ? FC[i - 1] : Wh.obs[Wh.obs.length - 1]; return p && p.d + "T12"; };
       draw();
       const o = Wh.obs[Wh.obs.length - 1], c = $("mjoPhaseChip"), k = wheelCls(o);
       if (c) { c.hidden = false; c.textContent = `الطور ${num(o.phase)} · السعة ${num(o.amp, 2)} · ${k === "weak" ? "ضعيف" : k === "sup" ? "داعم" : k === "sup6" ? "دعم ضعيف" : k === "supr" ? "كابح" : "انتقالي"} · القطاع ${SEC_AR[secP(o)]}`; c.className = "osc-chip " + (k === "sup" ? "on" : "off"); }
@@ -4079,7 +4082,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       ? "الرياح عند ٧٠٠ هكتوباسكال (نحو ٣ كم فوق سطح البحر) من توقع جي إف إس. هذه الطبقة توجّه السحب الركامية وتنقل الرطوبة إلى المرتفعات."
       : "الرياح عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم) من توقع جي إف إس. هذه الطبقة تُظهر مسار الأخاديد والمنخفضات العلوية وتوجّه السحب العميقة.", { model: K.wind_model || K.model })
       + " الأسهم تشير إلى الجهة التي تهب نحوها الرياح، وطولها يزيد مع سرعتها، والألوان والخطوط سرعة الرياح كل ٥ م/ث. كبّر الخريطة فتظهر أسهم أكثر في المنطقة التي تنظر إليها، والمس أي موضع لترى إحداثياته واتجاه الرياح وسرعتها فيه.";
-    kwDraw(); kwTapText();
+    kwDraw(); kwTapText(); dvShow("kwCard");
   }
   async function kwCard() {
     const st = M.st, K = st.ksa;
@@ -4239,8 +4242,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         ${at ? `<div>أقوى نقطة: ${at}.</div>` : ""}<div>قوة التصادم: الطائف ${num(r.wt, 1)}، الحافة ${num(r.wg, 1)}، البحر ${num(r.ws, 1)}.</div>`;
         return;
       }
-      $("tcNow").innerHTML = hrLine + `<div><b>حول الطائف: ${TC_WHERE[r.where === "east" && r.fuel === false ? "eastdry" : r.where]}${r.fc ? " (توقع)" : ""}.</b></div>
-        <div>الرياح فوق هضبة الطائف عند ٨٥٠: ${wind}. يصل هواء البحر عصرًا إلى خط طول ${num(r.front, 2)}.</div>
+      $("tcNow").innerHTML = hrLine + `<div>الرياح فوق هضبة الطائف عند ٨٥٠: ${wind}. يصل هواء البحر عصرًا إلى خط طول ${num(r.front, 2)}.</div>
         <div>قوة التصادم بين ١١ صباحًا و١ ظهرًا: الحافة ${num(r.ce, 1)}، شرق الطائف ${num(r.cx, 1)}.</div>${r.cape_edge == null ? "" : `
         <div>طاقة عدم الاستقرار عند ١ ظهرًا: الحافة ${num(r.cape_edge)}، شرق الطائف ${num(r.cape_east)} جول/كجم.</div>`}${tcWest(r)}`;
     };
@@ -4395,7 +4397,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         $("rsHint").textContent = "خريطة ساحلية من النموذج الأمريكي في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا لتظهر الخلايا الليلية فوق البحر: الأسهم الرياح القريبة من السطح، الذهبي منها جنوبية تصعد مع البحر والأزرق شمالية، والألوان طاقة عدم الاستقرار في تلك الساعة. الخط الأبيض وهالته حيث تلتقي الجنوبية بالشمالية فوق البحر. اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر. وحكم اليوم تحت الخريطة محسوب على ساعات العصر.";
         const line = o.z >= 27 ? "الجنوبية تعم البحر كله" : o.z <= 15 ? "الشمالية تعم البحر حتى جنوبه" : `تلتقي الجنوبية بالشمالية فوق البحر عند محاذاة ${o.at}`;
         $("rsNow").innerHTML = `<div><b>في هذه الساعة${fut}: ${line}، ${(o.sc || 0) >= 50 ? `وطاقة جنوب البحر وأوسطه نحو ${num(Math.round(o.sc / 10) * 10)} جول/كجم` : "ولا طاقة تُذكر فوق جنوب البحر وأوسطه"}.</b></div>`
-          + (r.text ? `<div>حكم اليوم: ${r.text[0]}.</div>` : "");
+          ;   // the day's verdict is in the box under the map (16 Dec 2026)
         return;
       }
       const mdl = r.src === "gfs" ? "النموذج الأمريكي" : "النموذج الأوروبي";
@@ -4464,6 +4466,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("rivDayLabel").textContent = r.d ? dayLab(r.d) : "";
       txRivAt(r.d);
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
+      $("rivNow").hidden = true;   // the verdict box under the map carries the day's line (16 Dec 2026)
       $("rivNow").innerHTML = (r.text ? `<div><b>${r.text}${fut}.</b></div>` : "<div>لا تتوفر بيانات لهذا اليوم.</div>")
         + (zm() ? zLine(r) : "")
         + (R.first_text ? `<div>${R.first_text}.</div>` : "");
@@ -4553,8 +4556,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       if (o) {
         $("tpHint").textContent = H0.replace("من النموذج الأوروبي، أعلى قيمها بين ١٢ ظهرًا و٦ مساءً", "من النموذج الأمريكي في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا")
           + " اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر. وحكم اليوم محسوب على ساعات العصر.";
-        $("tpNow").innerHTML = `<div><b>في هذه الساعة${fut}: ${insTxt(o.ins)}.</b></div>`
-          + (r.inland ? `<div>حكم اليوم (العصر): ${LV[r.inland] || ""}${(r.inland_share || 0) >= 0.5 ? `، وتغطي ${num(r.inland_share, 1)}٪ من الداخل` : ""}.</div>` : "");
+        $("tpNow").innerHTML = `<div><b>في هذه الساعة${fut}: ${insTxt(o.ins)}.</b></div>`;   // the day's verdict: the box under the map
         return;
       }
       $("tpHint").textContent = H0.replace("من النموذج الأوروبي", mdl);
@@ -4610,6 +4612,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   function mapVerdict(id, tone, text, sub) {
     const el = $(id);
     if (!el) return;
+    if (DV_MAPV.has(id)) { el.hidden = true; return; }   // the verdict box under the map says it (16 Dec 2026)
     el.hidden = !text;
     if (text) el.innerHTML = `<i class="${tone || "mid"}"></i><span>${text}${sub ? `<small>${sub}</small>` : ""}</span>`;
   }
@@ -4727,6 +4730,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       UW.sel = i; const sl = $(p + "Day"); sl.remove(); windStrip(o); const nw = $(p + "Day"); nw.replaceWith(sl); sl.value = i;
     };
     $(p + "Day").oninput = (e) => keep(+e.target.value);
+    $(p + "Day")._tOf = (i) => all[i] && all[i][0] + "T12";
     const svg = $(p + "Svg");
     svg.onpointerdown = (ev) => { const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W; keep(s0 + Math.max(0, Math.min(u.length - 1, Math.round((px - L) / (W - L - R) * (u.length - 1))))); };
   }  const PW = { win: 120, sel: null };
@@ -4752,7 +4756,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       v += agree.includes(ph) ? ` ويتفق ذلك مع عجلة المراحل الثماني (الطور ${num(ph)}).`
         : pac.cls !== "weak" ? ` أما عجلة المراحل الثماني فتضع القلب في الطور ${num(ph)}، والحكم للعجلة المختبرة.` : "";
     }
-    windStrip({ box: "pacWind", p: "pw", S: PW, all: pac.u, d0, lim: 2, verdict: v,
+    windStrip({ box: "pacWind", p: "pcw", S: PW, all: pac.u, d0, lim: 2, verdict: v,
       title: `Equatorial Pacific wind ${pac.lev} hPa, sub-seasonal (m/s, 145E-100W)`,
       note: "الرياح الاستوائية عند ٨٥٠ فوق المحيط الهادئ بين خطي عرض ١٠ جنوبًا و١٠ شمالًا، بعد تصفيتها لتبقى تذبذبات ما دون الموسم وحدها (بين ١٠ و١٠٠ يوم). الأحمر فوق الصفر رياح غربية، والأزرق تحته شرقية. ذروة الغربيات تعني أن قلب التذبذب عبر إلى الهادئ، وانهيارها يعني أنه غادره نحو نصف الكرة الغربي ثم أفريقيا، وهذا يسبق عادة عودة الدعم إلى الجزيرة العربية. هذا المخطط يقول متى يقترب الدعم، ومخطط الهندي فوقه يقول متى ينتهي الكبح." });
   }
@@ -4772,6 +4776,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("poolDay").value = todayIdx(days);
       $("poolDay").oninput = () => show();
     }
+    $("poolDay")._tOf = (i) => days[i] && days[i] + "T12";
     $("poolDay").max = Math.max(0, days.length - 1);
     function show() {
       const k = +$("poolDay").value || 0, d = days[k], lay = P.layer;
@@ -4817,6 +4822,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("ocDay").value = Math.max(0, days.indexOf(todayISO()));
       $("ocDay").oninput = () => show();
     }
+    $("ocDay")._tOf = (i) => days[i] && days[i] + "T12";
     $("ocDay").max = days.length - 1;
     function show() {
       const k = Math.min(+$("ocDay").value || 0, days.length - 1), d = days[k], i = ld.indexOf(d);
@@ -4824,6 +4830,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("ocFig").src = url; $("ocLink").href = url;
       $("ocDayLabel").textContent = dayLab(d);
       const r = (oc.rows || []).find((x) => x.d === d);
+      $("ocLine").hidden = true;   // the verdict box under the picture says it (16 Dec 2026)
       $("ocLine").textContent = r ? (r.amp < 1 ? `العجلة ضعيفة في هذا اليوم (السعة ${num(r.amp, 2)})، فلا حكم للطور.`
         : `الطور ${num(r.phase)} (${OC_WHERE[r.phase]}) بسعة ${num(r.amp, 2)}${[7, 8, 1].includes(r.phase) ? "، وهو من الأطوار الداعمة" : [2, 3, 4].includes(r.phase) ? "، وهو من الأطوار الكابحة" : ""}.`) : "";
       // one wheel (Fahad 16 Dec 2026 «نعم، عجلة واحدة»): the picture now draws the tested wheel, so no second verdict line
@@ -5326,6 +5333,279 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("mjoPw").innerHTML = t + "</table>";
   }
 
+  // ------------------------------------------------------------------ the day's verdict under every map
+  // Fahad, 16 Dec 2026: «نضيف الأحكام تحت الخرائط … كيف نستخدم الخرائط وشرح لها وقراءة للحكم على اليوم، وإذا حركت الأيام
+  // يعطيك قراءة على الأيام اللي حركها عليها». One box under each map: the verdict on the day (or hour) shown, read from the
+  // same mjo.json numbers the map is drawn from; then where that day stands in the big picture (the tested wheel,
+  // the fertility index and the next fertile window, the same answers as the report: one story); then how to use the map.
+  const DV_MAPV = new Set(["poolV", "waveV"]);
+  const DV_TONE = { sup: "wet", sup6: "mid", supr: "dry", mid: "mid", weak: "mid" };
+  const WCLS_AR = { sup: "وهو طور داعم لأمطار المملكة", sup6: "وهو تمهيد ودعم ضعيف", supr: "وهو طور كابح لأمطار المملكة", mid: "وهو طور انتقالي" };
+  const SEC_PLACE = { E1: "أفريقيا وغرب المحيط الهندي", E2: "شرق المحيط الهندي والقارة البحرية", W1: "المحيط الهادئ", W2: "الأمريكتين والأطلسي" };
+  const ddm = (d) => fmtDMo.format(dOf(d));
+  function whAt(d) {
+    const W = ((M.st || {}).lowwarm || {}).pool, Wh = W && W.wheel;
+    if (!Wh) return null;
+    return (Wh.fc || []).find((x) => x.d === d) || (Wh.obs || []).find((x) => x.d === d) || null;
+  }
+  function whSay(p, vs) {
+    const c = wheelCls(p);
+    if (vs) return c === "weak" ? `أما العجلة المختبرة فضعيفة في هذا اليوم (السعة ${num(p.amp, 2)})، فلا دعم مداري يُعتمد عليه، والحكم لها`
+      : `أما العجلة المختبرة فتضع التذبذب في الطور ${num(p.phase)} فوق ${AR_AREA[p.phase]}، ${WCLS_AR[c]}، والحكم لها`;
+    return c === "weak" ? `العجلة المختبرة ضعيفة (السعة ${num(p.amp, 2)})، فلا دعم مداري يُعتمد عليه`
+      : `العجلة المختبرة في الطور ${num(p.phase)} فوق ${AR_AREA[p.phase]}، ${WCLS_AR[c]}`;
+  }
+  function fertAt(d) {
+    const r = (((M.st || {}).tabx || {}).fertility_rows || []).find((x) => x.d === d);
+    return r ? TX.five(r) : null;
+  }
+  function winSay(d) {
+    const N = (M.st || {}).nextwin;
+    if (!N || !N.line) return "";
+    if (N.state === "none" || !N.a) return "ولا نافذة خصب في مدى التوقع";
+    const w = N.a === N.b || !N.b ? ddm(N.a) : N.a.slice(0, 7) === N.b.slice(0, 7) ? `${num(+N.a.slice(8))} إلى ${ddm(N.b)}` : `${ddm(N.a)} إلى ${ddm(N.b)}`;
+    return d < N.a ? `وهذا اليوم قبل نافذة الخصب القادمة (${w})` : !N.b || d <= N.b ? `وهذا اليوم داخل نافذة الخصب القادمة (${w})` : `وهذا اليوم بعد نافذة الخصب القادمة (${w})`;
+  }
+  // the big picture of the day in one line; o.wheel false where the card's own verdict is the wheel
+  function dvStory(d, o) {
+    const out = [];
+    const p = o.wheel === false ? null : whAt(d);
+    if (p) out.push(whSay(p));
+    const f = o.fert === false ? null : fertAt(d);
+    if (f) out.push(`مؤشر الخصب ${num(f.total)} من ١٠٠`);
+    const w = winSay(d);
+    if (!out.length && !w) return "";
+    return "في الصورة الكبرى: " + (out.length ? out.join("، و") + (w ? "، " + w : "") : w.replace(/^وهذا اليوم /, "هذا اليوم ")) + ".";
+  }
+  const twWord = (x, ref) => x <= -ref ? "داعمة بقوة" : x <= -ref / 3 ? "داعمة" : x < ref / 3 ? "محايدة" : x < ref ? "كابحة" : "كابحة بقوة";
+  const maxBy = (xs, f) => xs.reduce((a, b) => (a == null || f(b) > f(a) ? b : a), null);
+  // the 3-hourly frames of a day in a card's rows (o.hours [{h, ...}])
+  const dayRow = (R, d) => R && R.rows ? R.rows.find((r) => r.d === d) : null;
+  const KW_PTS = [["مكة والطائف", 21.45, 40.1], ["أبها", 18.22, 42.5], ["الرياض", 24.7, 46.7], ["تبوك", 28.4, 36.6]];
+  const DV = {
+    ocCard: { sl: "ocDay", wheel: false,
+      how: "حرّك الأيام وراقب موضع اللون الأحمر على خط الاستواء ونقطة العجلة في الأسفل: إذا انتقلا إلى غرب الهادئ ثم أفريقيا (الأطوار ٧ و٨ و١) اقترب دعم أمطارنا، وإذا بقيا فوق المحيط الهندي (٢ و٣ و٤) استمر الكبح.",
+      read(d) {
+        const p = whAt(d); if (!p) return null;
+        const c = wheelCls(p), row = (((M.st.lowwarm || {}).pool || {}).rows || []).find((x) => x.d === d), S = row && row.sec;
+        let t = c === "weak" ? `التذبذب ضعيف في هذا اليوم (السعة ${num(p.amp, 2)})، فلا دعم ولا كبح يُعتمد عليه`
+          : `الطور ${num(p.phase)} فوق ${AR_AREA[p.phase]} بسعة ${num(p.amp, 2)}، ${WCLS_AR[wheelCls(p)]}`;
+        if (S) { const k = maxBy(Object.keys(S), (x) => S[x]); if (S[k] > 0) t += `، وأقوى دفء على خط الاستواء فوق ${SEC_PLACE[k]}`; }
+        return { tone: DV_TONE[c], t: t + "." };
+      } },
+    phCard: { sl: "phDay", wheel: false,
+      how: "حرّك الشريط ليمشي التوقع يومًا بعد يوم، وانظر أين تقع النقطة الأخيرة: داخل القوس الأزرق (الأطوار ٧ و٨ و١) دعم لأمطارنا، وفي ٢ و٣ و٤ كبح، وداخل الدائرة المتقطعة ضعف لا يُعتمد عليه.",
+      read(d) {
+        const p = whAt(d); if (!p) return null;
+        const c = wheelCls(p), k = dayDiff(d);
+        const conf = k <= 0 ? "" : k <= 7 ? "، والثقة في التوقع عالية" : k <= 12 ? "، والثقة في التوقع متوسطة" : "، والثقة في التوقع منخفضة";
+        return { tone: DV_TONE[c], t: (c === "weak" ? `التذبذب ضعيف (السعة ${num(p.amp, 2)})، فلا طور مؤثر`
+          : `الطور ${num(p.phase)} فوق ${AR_AREA[p.phase]} بسعة ${num(p.amp, 2)}، ${WCLS_AR[c]}`) + conf + "." };
+      } },
+    hovCard: { sl: "phDay", wheel: false,
+      how: "اقرأه من الأعلى إلى الأسفل يومًا بعد يوم، وتابع اللون الأحمر: إذا عبر الخط المتقطع من جانب المحيط الهندي إلى جانب الهادئ والأطلسي فتلك علامة مبكرة لأسبوع أكثر مطرًا بعد ٧ إلى ١٠ أيام. الخط البرتقالي هو اليوم المختار في مخطط الأطوار فوقه.",
+      read(d) {
+        const H = hovCard.H, r = H && (H.rows || []).find((x) => x.d === d); if (!r || !r.s) return null;
+        const ks = ["E1", "E2", "W1", "W2"], i = r.s.indexOf(Math.max(...r.s));
+        let t = r.s[i] > 0.3 ? `أدفأ القطاعات في هذا اليوم فوق ${SEC_PLACE[ks[i]]}` : "لا قطاع دافئ بوضوح في هذا اليوم";
+        const tone = r.we >= 0.85 ? "wet" : r.we <= -0.85 ? "dry" : "mid";
+        t += tone === "wet" ? "، والدفء يميل إلى جانب الهادئ والأطلسي: علامة مبكرة لأسبوع أكثر مطرًا بعد ٧ إلى ١٠ أيام"
+          : tone === "dry" ? "، والدفء باقٍ في جانب المحيط الهندي: علامة كبح للأسبوع الذي يليه بعد ٧ إلى ١٠ أيام"
+          : "، والجانبان متقاربان، فلا إنذار مبكر منه";
+        t += r.fc ? " (من توقع النموذج الأمريكي، وقد يتبدل من تشغيلة لأخرى)" : "";
+        // one story (Fahad 11 Dec 2026): when the chart leans the other way from the tested wheel, the wheel decides
+        const p = whAt(d), c = p && wheelCls(p);
+        if (p && ((tone === "wet" && c !== "sup") || (tone === "dry" && c === "sup"))) {
+          t += `. ${whSay(p, true)}`; return { tone: DV_TONE[c], t: t + "." };
+        }
+        if (p) t += `، ويتفق ذلك مع ${whSay(p)}`;
+        return { tone, t: t + "." };
+      } },
+    poolCard: { sl: "poolDay", wheel: false,
+      how: "اختر الطبقة من الأزرار ثم حرّك الأيام: الأحمر حدث دافئ يساعد على السحب، والأزرق بارد يكبتها. المهم موضع الأحمر على خط الاستواء: فوق الهادئ وأفريقيا يقرّب الدعم، وفوق المحيط الهندي يبعده. والمخططان تحت الخريطة يقولان متى ينتهي الكبح ومتى يقترب الدعم.",
+      read(d) {
+        const pool = (M.st.lowwarm || {}).pool, row = pool && (pool.rows || []).find((x) => x.d === d);
+        if (!row || row.wcls == null) return null;
+        const W = { sup: ["wet", "الحدث الدافئ أقوى في القطاعين الغربيين (الهادئ وما بعده)، وهذا داعم بعد ٣ إلى ٥ أيام"],
+          supr: ["dry", "الحدث الدافئ متركز في القطاعين الشرقيين (المحيط الهندي والقارة البحرية)، وهذا كابح للأيام الخمسة التالية"],
+          mid: ["mid", "الحدث متوازن بين الشرق والغرب، فالإشارة محايدة"] }[row.wcls] || ["mid", "الإشارة محايدة"];
+        let [tone, t] = W;
+        const p = whAt(d);
+        if (p) {
+          const c = wheelCls(p), agree = (c === "sup") === (row.wcls === "sup") && (c === "supr") === (row.wcls === "supr");
+          if (!agree) { t += `. ${whSay(p, true)}`; tone = DV_TONE[c]; }
+          else t += `، ويتفق ذلك مع ${whSay(p)}`;
+        }
+        return { tone, t: t + ".", x: row._sub ? row._sub + "." : "" };
+      } },
+    twCard: { sl: "twDay",
+      how: "انظر إلى لون المملكة في اللوحتين وحرّك الأيام: الأزرق تباعد في الأعلى يساعد الهواء على الصعود، والأحمر يكبته. روسبي تتحرك غربًا وكلفن شرقًا، فتابع متى يصل الأزرق إلينا. وهي عامل مساعد لا يكفي وحده للمطر.",
+      read(d) {
+        const T = M.st.tw, i = T && T.days ? T.days.indexOf(d) : -1; if (i < 0) return null;
+        const ro = T.ros_ksa[i], ke = T.kel_ksa[i], rr = T.ros_ref || 1, kr = T.kel_ref || 1;
+        if (ro == null || ke == null) return null;
+        const s = (x, r) => x <= -r / 3 ? 1 : x >= r / 3 ? -1 : 0, a = s(ro, rr), b = s(ke, kr);
+        const tone = a + b > 0 && a >= 0 && b >= 0 ? "wet" : a + b < 0 && a <= 0 && b <= 0 ? "dry" : "mid";
+        const t = `فوق المملكة في هذا اليوم: روسبي ${twWord(ro, rr)}، وكلفن ${twWord(ke, kr)}`
+          + (tone === "wet" ? "، فالأعلى يساعد الصعود إن وُجدت معه رطوبة وأخدود" : tone === "dry" ? "، فالأعلى يكبت الصعود" : "، فلا أثر واضح منهما");
+        return { tone, t: t + "." };
+      } },
+    rivCard: { sl: "rivDay", wheel: false,
+      how: "حرّك الأيام وتابع اللسان الملوّن من بحر العرب: إذا بلغ ساحل جدة ومكة وجاء معه أخدود ارتفعت فرصة المطر. وزرّ «الانحراف عن المعتاد» يقول هل النهر أقوى من المعتاد لهذا الوقت من السنة.",
+      read(d) {
+        const R = M.st.river, r = dayRow(R, d); if (!r || !r.text) return null;
+        const g = r.g || {}, G = R.gate || {};
+        const tone = g.hj >= (G.hj || 200) ? "wet" : g.sw >= (G.sw || 100) ? "mid" : "dry";
+        const z = r.gz && r.gz.hj, x = [];
+        if (z != null) x.push(z >= 1 ? "والنهر عند ساحل جدة ومكة أقوى من معتاده بوضوح، وأمطرت الحجاز في مثل هذه الأيام في ٣٦٪ من الحالات في الاختبار."
+          : z >= 0.5 ? "والنهر عند ساحل جدة ومكة فوق معتاده قليلًا." : z > -0.5 ? "والنهر عند ساحل جدة ومكة قريب من معتاده." : "والنهر عند ساحل جدة ومكة دون معتاده.");
+        if (R.first_text) x.push(R.first_text + ".");
+        return { tone, t: r.text + ".", x: x.join(" ") };
+      } },
+    rstCard: { sl: "rstDay", move: ["rstNow"], wheel: false,
+      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات، وانظر إلى الألوان على سواحل الحجاز: كلما اشتد اللون زاد احتمال عاصفة رعدية شديدة في تلك الساعة. الحكم أعلاه لليوم كله، والسطر بعده للساعة المعروضة.",
+      read(d) {
+        const R = M.st.river, k = R && R.rows ? R.rows.findIndex((r) => r.d === d) : -1; if (k < 0) return null;
+        const hs = (R.storm_hrs || [])[k] || [], SECT = ["الشمال (ضباء والوجه)", "الوسط (أملج وينبع ورابغ)", "الجنوب (جدة ومكة والليث)"];
+        const z = hs.length ? [0, 1, 2].map((i) => Math.max(0, ...hs.map((x) => (x.z || [])[i] || 0))) : R.rows[k].hijaz;
+        if (!z) return null;
+        const m = Math.max(...z), i = z.indexOf(m);
+        const tone = m >= 20 ? "wet" : m >= 5 ? "mid" : "dry";
+        const t = m < 5 ? "فرصة العواصف الرعدية الشديدة ضعيفة على سواحل الحجاز في هذا اليوم (دون ٥٪)"
+          : `أعلى احتمال لعاصفة رعدية شديدة في هذا اليوم على ${SECT[i]} بنحو ${num(m)}٪` + (m >= 20 ? "، وهي فرصة تستحق المتابعة" : "، وهي فرصة محدودة");
+        return { tone, t: t + "." };
+      } },
+    waveCard: { sl: "waveDay", fert: false,
+      how: "حرّك الأيام وتابع الأزرق (الأخاديد) وهو يتقدم من الغرب: الأخدود الذي يقترب من شمال المملكة أو البحر الأحمر يرفع الهواء، والمرتفع الأحمر فوقنا يكبت السحب. والأخدود لا يمطر إلا إذا وجد رطوبة.",
+      read(d) {
+        const r = (M.st.waves || []).find((x) => x.d === d); if (!r) return null;
+        const t = r.trough, g = r.ridge, ridgeNear = g && g.lat >= 15 && g.lat <= 33 && g.lon >= 34 && g.lon <= 56;
+        const f = fertAt(d), pw = f && f.drv ? f.drv.pw : null;
+        const moist = pw == null ? "" : pw >= 10 ? "، والرطوبة معه جيدة" : pw >= 5 ? "، والرطوبة معه متوسطة" : "، لكن الرطوبة ضعيفة فهو برد أكثر منه مطر";
+        if (!t) return { tone: ridgeNear ? "dry" : "mid", t: (ridgeNear ? "مرتفع موجي فوق المملكة يكبت السحب" : "لا أخدود مؤثر قرب المملكة") + "." };
+        const v = Math.abs(t.v), kind = v >= 60 ? "عميق" : v >= 30 ? "متوسط" : "ضعيف";
+        return { tone: pw != null && pw < 5 ? "mid" : "wet", t: `أخدود ${kind} فوق ${t.area} بعمق ${num(v)} م${moist}.`,
+          x: (ridgeNear ? `ومرتفع موجي فوق المملكة بارتفاع ${num(Math.abs(g.v))} م. ` : "") + (f ? `مؤشر الخصب لهذا اليوم ${num(f.total)} من ١٠٠ (الأخدود ${num(f.drv.trough, 1)} والرطوبة ${num(f.drv.pw, 1)} من ٢٠ لكل منهما).` : "") };
+      } },
+    jetCard: { sl: "jetDay", move: ["jetNow"],
+      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات: الأخضر التيار النفاث وسرعته، والمنقّط أماكن الرفع في الأعلى. حين يقع الرفع فوق منطقة فيها رطوبة تنشأ السحب. الحكم أعلاه لليوم كله، والسطر بعده للساعة المعروضة.",
+      read(d) {
+        const r = dayRow(M.st.jet, d); if (!r || !(r.hours || []).length) return null;
+        const up = {}, dn = {}; let v = 0;
+        r.hours.forEach((o) => { (o.up || []).forEach(([n, p]) => { up[n] = Math.max(up[n] || 0, p); }); (o.dn || []).forEach(([n, p]) => { dn[n] = Math.max(dn[n] || 0, p); }); v = Math.max(v, o.v || 0); });
+        const U = Object.keys(up).sort((a, b) => up[b] - up[a]), D = Object.keys(dn).filter((n) => !up[n]);
+        const tone = U.length ? "wet" : D.length ? "dry" : "mid";
+        const t = U.length ? `رفع علوي في هذا اليوم فوق ${arList(U.slice(0, 4))}، أقواه فوق ${U[0]}` : "لا رفع علوي واضح فوق المملكة في هذا اليوم";
+        return { tone, t: t + (D.length ? `، وهبوط فوق ${arList(D.slice(0, 3))}` : "") + (v ? `، وأقوى التيار قرب الجزيرة نحو ${num(v)} م/ث` : "") + "." };
+      } },
+    kwCard: { sl: "kwDay", wheel: false, fert: false, win: false,
+      how: "الأسهم تشير إلى وجهة الرياح والألوان سرعتها. عند ٧٠٠ تابع الأسهم فوق الغرب والجنوب: القادمة من الجنوب والغرب تحمل هواء البحر الرطب إلى الجبال وتوجّه السحب. وعند ٥٠٠ تكشف الأسهم القوية مسار الأخدود. المس أي موضع لترى الرياح فيه.",
+      read(d) {
+        const K = M.st.ksa, k = K ? K.days.indexOf(d) : -1; if (k < 0 || !KW.data) return null;
+        const lev = KW.lay, out = [], dirs = {};
+        KW_PTS.forEach(([n, la, lo]) => {
+          const uv = kwAt(k, lev, la, lo); if (!uv) return;
+          const sp = Math.hypot(uv[0], uv[1]), di = Math.round((((Math.atan2(-uv[0], -uv[1]) * 180 / Math.PI) + 360) % 360) / 45) % 8;
+          dirs[n] = { sp, di, v: uv[1], u: uv[0] };
+          out.push(`${n} ${sp < 1 ? "هادئة" : `${KW_DIRS[di]} ${num(sp)} م/ث`}`);
+        });
+        if (!out.length) return null;
+        let tone = "mid", t;
+        if (lev === "7") {
+          const w = ["مكة والطائف", "أبها"].map((n) => dirs[n]).filter(Boolean);
+          const moist = w.filter((o) => o.sp >= 2 && [4, 5, 6].includes(o.di)).length, dry = w.filter((o) => o.sp >= 2 && [0, 1, 2].includes(o.di)).length;
+          tone = moist ? "wet" : dry ? "dry" : "mid";
+          t = moist ? "الرياح عند ٧٠٠ فوق الغرب والجنوب قادمة من الجنوب أو الغرب، فتحمل الرطوبة نحو المرتفعات"
+            : dry ? "الرياح عند ٧٠٠ فوق الغرب والجنوب قادمة من البر (شمالية أو شرقية)، فهي جافة لا تغذي السحب"
+            : "الرياح عند ٧٠٠ فوق الغرب والجنوب ضعيفة أو متقلبة، فلا تغذية واضحة للمرتفعات";
+        } else {
+          const n = ["تبوك", "الرياض"].map((x) => dirs[x]).filter(Boolean), fast = n.filter((o) => o.sp >= 20 && [5, 6].includes(o.di)).length;
+          tone = fast ? "wet" : "mid";
+          t = fast ? "رياح جنوبية غربية أو غربية قوية عند ٥٠٠ فوق الشمال أو الوسط، وهي علامة أخدود يمر بالمملكة"
+            : "لا رياح قوية من الجنوب الغربي عند ٥٠٠، فلا أخدود فعّال يمر بالمملكة في هذا اليوم";
+        }
+        return { tone, t: t + ".", x: `عند ${lev === "7" ? "٧٠٠" : "٥٠٠"} في الثالثة عصرًا: ${out.join("، ")}.` };
+      } },
+    tcCard: { sl: "tcDay", move: ["tcNow"], wheel: false, fert: false, win: false,
+      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات: البرتقالي والأحمر حيث تتصادم الرياح السطحية فيصعد الهواء. التصادم فوق طاقة عدم استقرار جيدة يعني سحبًا رعدية، وعلى الحافة (الهدا والشفا) قد تنحدر السحب نحو مكة. الحكم أعلاه لليوم، وما بعده للساعة المعروضة وتفاصيلها.",
+      read(d) {
+        const T = M.st.taifc, r = T && (T.rows || []).find((x) => x.d === d); if (!r || !r.where) return null;
+        const w = r.where === "east" && r.fuel === false ? "eastdry" : r.where;
+        const cape = Math.max(r.cape_edge || 0, r.cape_east || 0);
+        const tone = w === "weak" ? "dry" : cape >= 250 ? "wet" : "mid";
+        return { tone, t: `حول الطائف: ${TC_WHERE[w]}` + (w === "weak" || w === "eastdry" ? "" : cape >= 250 ? `، ومعه طاقة جيدة (${num(cape)} جول/كجم) فقد تنشأ سحب رعدية` : "، والطاقة معه محدودة فالسحب إن نشأت ضعيفة") + (dayDiff(d) > 0 ? " (توقع)." : ".") };
+      } },
+    ksaCard: { sl: "ksaDay", move: ["ksaLow"], wheel: false, fert: false, win: false,
+      how: "اختر الطبقة ثم اضغط ▶: الرطوبة عند ٧٠٠ و٥٠٠ تقول هل الجو رطب بما يكفي للسحب (٧٠٪ فأكثر)، والحرارة عند ٥٠٠ تقول هل الهواء العلوي بارد فيزيد عدم الاستقرار. المس أي موضع لترى قيمته.",
+      read(d) {
+        const K = M.st.ksa, k = K ? K.days.indexOf(d) : -1; if (k < 0) return null;
+        const lay = M.ksaLayer || "krh7", hs = (K.hrs || [])[k] || [];
+        const o = hs.find((x) => x.h === 15) || hs.find((x) => x.h === 12) || hs[0], t = o && o.t && o.t[lay];
+        if (!t) return null;
+        const tone = lay === "kt5" ? "mid" : /^لا رطوبة/.test(t) ? "dry" : /رطوبة عالية/.test(t) ? "wet" : "mid";
+        return { tone, t: `عصر هذا اليوم: ${t}.` };
+      } },
+    rsCard: { sl: "rsDay", move: ["rsNow"], wheel: false, fert: false, win: false,
+      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات: الأسهم الذهبية رياح جنوبية تحمل هواء البحر الدافئ الرطب نحو السواحل، والزرقاء شمالية تكبته، والخط الأبيض حيث تلتقيان؛ ما جنوبه أوفر حظًا بالسحب الساحلية. الحكم أعلاه لعصر اليوم، والسطر بعده للساعة المعروضة.",
+      read(d) {
+        const r = dayRow(M.st.rsflow, d); if (!r || !r.text) return null;
+        const tone = (r.score || 0) > 0 ? "wet" : r.north === "blocked" && !r.south ? "dry" : "mid";
+        return { tone, t: r.text[0] + ".", x: r.text.slice(1).map((x) => x + ".").join(" ") };
+      } },
+    tpCard: { sl: "tpDay", move: ["tpNow"], wheel: false, fert: false, win: false,
+      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات: الألوان طاقة عدم الاستقرار، وتابع هل يتصل لسانها من البحر الأحمر إلى نجد والقصيم والوسطى؛ الاتصال يعني فرصة مطر أوسع في الداخل. الحكم أعلاه لعصر اليوم، والسطر بعده للساعة المعروضة.",
+      read(d) {
+        const r = dayRow(M.st.rsflow, d); if (!r || r.inland == null) return null;
+        const LV = { none: ["dry", "طاقة البحر محصورة على البحر والساحل ولم تدخل الداخل"], start: ["mid", "بداية دخول لطاقة البحر نحو الداخل"],
+          clear: ["wet", "توغّل واضح لطاقة البحر داخل الجزيرة، ومعه تزيد فرصة مطر واسع في الداخل"] }[r.inland] || ["mid", ""];
+        if (!LV[1]) return null;
+        return { tone: LV[0], t: LV[1] + ((r.inland_share || 0) >= 0.5 ? `، وتغطي ${num(r.inland_share, 1)}٪ من نجد والقصيم والوسطى.` : ".") };
+      } },
+  };
+  function dvBox(id) {
+    const card = $(id), o = DV[id];
+    if (!card) return null;
+    let b = card.querySelector(":scope > .dv");
+    if (b) return b;
+    const anchor = [...card.querySelectorAll(":scope > .mjo-time")].pop() || card.querySelector(":scope > .figwrap");
+    if (!anchor) return null;
+    b = document.createElement("div"); b.className = "dv";
+    b.innerHTML = `<div class="dv-h"><i></i><span></span></div><p class="dv-t"></p><p class="dv-x"></p><div class="dv-m"></div><p class="dv-s"></p><p class="dv-how"><b>كيف تستخدمها:</b> <span></span></p>`;
+    anchor.after(b);
+    (o.move || []).forEach((m) => { const el = $(m); if (el) b.querySelector(".dv-m").appendChild(el); });
+    b.querySelector(".dv-how span").textContent = o.how;
+    return b;
+  }
+  function dvShow(id) {
+    const o = DV[id], card = $(id), sl = o && $(o.sl);
+    if (!o || !card || card.hidden || !M.st || !sl || !sl._tOf) return;
+    const t = sl._tOf(+sl.value), d = t && t.slice(0, 10);
+    const b = dvBox(id); if (!b) return;
+    let r = null;
+    try { r = d ? o.read(d) : null; } catch (e) { r = null; }
+    b.classList.toggle("empty", !r);
+    const rel = d ? dayLab(d).split(":")[0] : "";
+    b.querySelector(".dv-h span").innerHTML = d ? `الحكم على يوم ${fmtDayD.format(dOf(d))} <small>${rel}</small>` : "";
+    b.querySelector(".dv-h i").className = r ? r.tone || "mid" : "mid";
+    b.querySelector(".dv-t").textContent = r ? r.t : "لا تتوفر قراءة لهذا اليوم.";
+    b.querySelector(".dv-x").textContent = (r && r.x) || "";
+    b.querySelector(".dv-x").hidden = !(r && r.x);
+    const s = r && o.win !== false ? dvStory(d, o) : "";
+    b.querySelector(".dv-s").textContent = s; b.querySelector(".dv-s").hidden = !s;
+  }
+  function dvAll() { Object.keys(DV).forEach(dvShow); }
+  // any slider, ▶ or layer button of a card redraws its verdict once the card has drawn the frame
+  const dvLater = (e) => {
+    const c = e.target && e.target.closest && e.target.closest("[data-sec]");
+    if (!c) return;
+    setTimeout(() => {
+      if (DV[c.id]) dvShow(c.id);
+      if (c.id === "phCard") dvShow("hovCard");
+    }, 0);
+  };
+  $("p-mjo").addEventListener("input", dvLater, true);
+  $("p-mjo").addEventListener("click", dvLater, true);
+
   // ------------------------------------------------------------------ tabs
   // previous / play / next under every day slider of the oscillation tab; they drive the slider, so each card's own oninput draws the frame
   const PL = { timer: null, btn: null };
@@ -5357,6 +5637,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     (TBUS.t || (TBUS.t = {}))[sec.dataset.sec] = t;
     const bs = sec.dataset.sec === "conv" ? txClock.st : sec.dataset.sec === "pw" ? txHum.st : null;
     if (bs && bs.draw) setTimeout(bs.draw, 0);   // the boards' cursor follows the tab's time
+    if (sec.dataset.sec === "resp" && txFert.go) txFert.go(t.slice(0, 10));   // the fertility day follows the maps (16 Dec 2026)
     TBUS.busy = true;
     try {
       document.querySelectorAll(`#p-mjo [data-sec="${sec.dataset.sec}"] input[type=range]`).forEach((o) => {
