@@ -122,6 +122,8 @@ def tropical(st, d0, nw, C=None, th=None):
                 t += f"، فمفتاح الحمل العميق مفتوح بقوة فوق {place(lon0, lat0)}، وأثره يصل أنماط المطر عالميًا بعد أيام"
             elif not strong:
                 t += "، فمفتاح الحمل العميق مفتوح بلا قوة كافية ليقود الأنماط وحده"
+            if strong and cov >= 55:   # Fahad 16 Dec 2026: a wide, strong warm event damps Kelvin and lifts Rossby
+                t += "؛ وفي بيئة دافئة بهذا الاتساع والقوة يخفت نشاط موجات كلفن ويعلو نشاط روسبي"
             S.append(t + ".")
     else:
         S.append(f"التذبذب المداري الآن فوق {WH.WHERE.get(o['phase'], '')}.")
