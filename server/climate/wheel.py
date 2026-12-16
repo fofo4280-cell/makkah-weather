@@ -12,7 +12,7 @@ wheel.npz: eof (2, 64), sd, sgn, off (alignment), lo, coef (7, 64) seasonal cycl
 The analysed daily profiles are kept in state/hist/wheel_prof.npz (400 days).
 """
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import numpy as np
 
@@ -536,57 +536,109 @@ def hov_read(cur, c, nxt):
     return t + "."
 
 
+# one drawing for both Hovmollers of the tab (Fahad 16 Dec 2026: «اجعلهما متطابقين وتكون الألوان بطريقة أسهل وعملية في
+# التوقع المستقبلي»): the run's 6-hourly departure (24 h running mean), the same FIXED seven classes in every run (the
+# same colour = the same strength from one night to the next), the day grid, the Indian Ocean half split from the
+# Pacific-Atlantic half (the doctor's reading: the warm event leaving the Indian Ocean opens the way to our rain).
+# Bounds in 10^6 m2/s from the GFS run window (|departure| median 0.66, 90th percentile 1.53, 15 Dec 18 UTC run).
+HOV_BOUNDS = (-1.5, -0.8, -0.3, 0.3, 0.8, 1.5)
+HOV_COLS = ("#2b5c9b", "#6f9fd0", "#c6dbef", "#f4f2ed", "#f7cdb2", "#e2805f", "#b3302a")
+HOV_NAMES = ("strong cold", "cold", "weak cold", "neutral", "weak warm", "warm", "strong warm")
+HOV_SECN = ("MJO-EAST 1", "MJO-EAST 2", "MJO-WEST 1", "MJO-WEST 2")
+HOV_SECR = ("Africa / W Indian", "E Indian / Maritime", "Central Pacific", "Atlantic")
+HOV_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def hov_six(H):
+    """the 6-hourly rows [time, E1, E2, W1, W2] of the chart; the daily rows at 12 UTC when the run gave none"""
+    six = H.get("six")
+    if six and len(six) >= 10:
+        return six
+    return [[r["d"] + "T12"] + list(r["s"]) for r in H.get("rows") or []]
+
+
+def hov_panel(fig, ax, six, d0, mark, cycle, fs=1.0, cbar=None):
+    """draw the Hovmoller on ax; y = days from d0 12 UTC (so day k of the daily rows sits at y = k, the page's
+    day marker reads that); mark = the datetime marked (the day shown); returns the colour bar"""
+    from matplotlib.colors import BoundaryNorm, ListedColormap
+    from scipy.ndimage import zoom
+    T = [datetime.strptime(r[0], "%Y-%m-%dT%H") for r in six]
+    M = np.array([r[1:] for r in six], dtype=float)
+    b0 = datetime(d0.year, d0.month, d0.day, 12)
+    yy = np.array([(t - b0).total_seconds() / 86400 for t in T])
+    Z = zoom(M, (3, 10), order=3) if len(T) >= 4 else M
+    y = np.linspace(yy[0], yy[-1], Z.shape[0])
+    x = np.linspace(-.5, 3.5, Z.shape[1])
+    lv = [-99] + list(HOV_BOUNDS) + [99]
+    cm = ListedColormap(HOV_COLS)
+    cf = ax.contourf(x, y, Z, levels=lv, cmap=cm, norm=BoundaryNorm(lv, cm.N))
+    ax.contour(x, y, Z, levels=[HOV_BOUNDS[2], HOV_BOUNDS[3]], colors="#9a948a", linewidths=.35, alpha=.6)
+    ax.set_xlim(-.5, 3.5)
+    ax.set_ylim(yy[0], yy[-1])
+    for k in range(int(np.ceil(yy[0] + .5)), int(yy[-1] + .5) + 1):      # a faint line at every 00 UTC
+        ax.axhline(k - .5, color="#ffffff", lw=.5, alpha=.7, zorder=2)
+    ax.axvline(1.5, color="#3a3a3a", lw=1.1, ls=(0, (4, 3)), zorder=3)
+    ax.text(.5, 1.006, "Indian Ocean side", transform=ax.get_xaxis_transform(), ha="center", va="bottom",
+            fontsize=7.2 * fs, color="#6a6458", fontweight="bold")
+    ax.text(2.5, 1.006, "Pacific / Atlantic side", transform=ax.get_xaxis_transform(), ha="center", va="bottom",
+            fontsize=7.2 * fs, color="#6a6458", fontweight="bold")
+    ax.set_xticks(range(4))
+    ax.set_xticklabels([f"{a}\n{b}" for a, b in zip(HOV_SECN, HOV_SECR)], fontsize=6.6 * fs, fontweight="bold")
+    days = [b0.date() + timedelta(days=k) for k in range(int(np.ceil(yy[0])), int(np.floor(yy[-1])) + 1)]
+    yt = [(d - b0.date()).days for d in days][::3]
+    ax.set_yticks(yt)
+    ax.set_yticklabels([f"{(b0.date() + timedelta(days=k)).day} {HOV_MON[(b0.date() + timedelta(days=k)).month - 1]}"
+                        for k in yt], fontsize=7.6 * fs)
+    ax.tick_params(length=2)
+    ym = (mark - b0).total_seconds() / 86400
+    ax.axhline(ym, color="#111111", lw=1.5, zorder=4)
+    ax.plot([3.5], [ym], marker="<", color="#111111", ms=7 * fs, clip_on=False, zorder=5)
+    sv = M[int(np.argmin(np.abs(yy - ym)))]
+    span = yy[-1] - yy[0]
+    ax.text(-.42, yy[-1] - span * .012, f"GFS {cycle[8:10]} UTC {cycle[:4]}-{cycle[4:6]}-{cycle[6:8]}  •  "
+            f"{mark:%Y-%m-%d %H} UTC", fontsize=7 * fs, color="#333", va="top", zorder=6,
+            bbox=dict(boxstyle="round,pad=0.25", fc="#f3efe6", ec="#d9d2c3", lw=.6))
+    ax.text(-.42, yy[0] + span * .015, f"warm event: {HOV_SECN[int(np.argmax(sv))]}  •  "
+            f"cold event: {HOV_SECN[int(np.argmin(sv))]}", fontsize=7 * fs, color="#111", va="bottom", zorder=6,
+            fontweight="bold", bbox=dict(boxstyle="round,pad=0.3", fc="#fbf9f4", ec="#111111", lw=.8))
+    from matplotlib.cm import ScalarMappable
+    sm = ScalarMappable(norm=BoundaryNorm(range(8), cm.N), cmap=cm)      # seven equal boxes, one name each
+    cb = fig.colorbar(sm, ax=ax, **(cbar or {"fraction": .05, "pad": .02}))
+    cb.set_ticks([k + .5 for k in range(7)])
+    cb.set_ticklabels(list(HOV_NAMES))
+    cb.ax.tick_params(labelsize=6.8 * fs, length=0)
+    cb.outline.set_edgecolor("#999")
+    return cb
+
+
 def draw_hov(H, path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from scipy.ndimage import zoom
     rows = H["rows"]
     if len(rows) < 10:
         return
-    M = np.array([r["s"] for r in rows])
     k0 = max([k for k, r in enumerate(rows) if not r["fc"]] or [0])
-    fig, ax = plt.subplots(figsize=(6.4, 7.6), dpi=170)
-    fig.patch.set_facecolor("#faf8f3")
-    Z = zoom(M, (4, 8), order=3)
-    y = np.linspace(0, len(rows) - 1, Z.shape[0])
-    x = np.linspace(-0.5, 3.5, Z.shape[1])
-    v = max(float(np.nanpercentile(np.abs(M), 98)), 1.0)
-    cf = ax.contourf(x, y, Z, levels=np.linspace(-v, v, 21), cmap="RdBu_r", extend="both")
-    ax.set_xticks(range(4))
-    ax.set_xticklabels(["MJO-EAST 1\nAfrica / W Indian", "MJO-EAST 2\nE Indian / Maritime", "MJO-WEST 1\nCentral Pacific",
-                        "MJO-WEST 2\nAtlantic"], fontsize=7.5)
-    mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    yt = list(range(0, len(rows), 3))
-    ax.set_yticks(yt)
-    ax.set_yticklabels([f"{int(rows[k]['d'][8:])} {mon[int(rows[k]['d'][5:7]) - 1]}" for k in yt], fontsize=8)
     win = H.get("mode") == "window"
-    if win:      # the doctor's layout: the run's own days, today marked, the warm and cold sectors of today named
+    if win:
         td = H.get("today") or rows[k0]["d"]
         k0 = next((k for k, r in enumerate(rows) if r["d"] == td), k0)
-        sv = rows[k0]["s"]
-        nm = ["MJO-EAST 1", "MJO-EAST 2", "MJO-WEST 1", "MJO-WEST 2"]
-        ax.axhline(k0, color="#c8643c", lw=1.6)
-        ax.plot([3.5], [k0], marker="<", color="#c8643c", ms=8, clip_on=False)
-        ax.text(-0.42, len(rows) - 1.15, f"GFS {H.get('cycle', '')[8:10]} UTC {H.get('cycle', '')[:4]}-"
-                f"{H.get('cycle', '')[4:6]}-{H.get('cycle', '')[6:8]}  •  today {td}", fontsize=7.5, color="#333",
-                bbox=dict(boxstyle="round,pad=0.25", fc="#f3efe6", ec="#d9d2c3", lw=0.6))
-        ax.text(-0.42, 0.25, f"warm event: {nm[int(np.argmax(sv))]}  •  cold event: {nm[int(np.argmin(sv))]}",
-                fontsize=7.5, color="#111", bbox=dict(boxstyle="round,pad=0.3", fc="#fbf9f4", ec="#c8643c", lw=0.8))
+    d0 = date.fromisoformat(rows[0]["d"])
+    dk = date.fromisoformat(rows[k0]["d"])
+    fig, ax = plt.subplots(figsize=(7.4, 6.2), dpi=170)
+    fig.patch.set_facecolor("#faf8f3")
+    hov_panel(fig, ax, hov_six(H), d0, datetime(dk.year, dk.month, dk.day, 12), H.get("cycle", ""), fs=1.1,
+              cbar={"shrink": .9, "pad": .02})
+    if win:
         ax.set_title("Four-stage Hovmöller: departure from the forecast window's own mean\n"
-                     "800 hPa convergence potential 15S-15N, daily means   + warm event   − cold event", fontsize=9.5)
+                     "800 hPa convergence potential 15S-15N, every 6 h (24 h mean)", fontsize=9.5, pad=16)
     else:
-        ax.axhline(k0, color="#111", lw=1.2, ls="--")
-        ax.text(3.45, k0 + 0.35, "today · GFS forecast above", ha="right", fontsize=7.5, color="#111")
         ax.set_title(f"Four-stage Hovmöller: departure from the previous {H['n']} days\n"
-                     "800 hPa convergence potential 15S-15N   + warm event   − cold event", fontsize=9.5)
-    c = fig.colorbar(cf, ax=ax, shrink=0.82)
-    c.set_label(r"$10^6\ m^2\ s^{-1}$", fontsize=8)
-    c.ax.tick_params(labelsize=7)
+                     "800 hPa convergence potential 15S-15N", fontsize=9.5, pad=16)
     fig.tight_layout()
     pos, yl = ax.get_position(), ax.get_ylim()
     # where the days sit in the picture, so the page moves a day marker with the wheel's day slider (Fahad 11 Dec 2026:
-    # «مخطط هوفمولر ايضا لا يتحرك مع الأيام»)
+    # «مخطط هوفمولر ايضا لا يتحرك مع الأيام»); y = k for day k of the rows (12 UTC)
     H["ax"] = {"x0": round(float(pos.x0), 4), "x1": round(float(pos.x1), 4), "y0": round(float(pos.y0), 4),
                "y1": round(float(pos.y1), 4),
                "lo": round(float(yl[0]), 3), "hi": round(float(yl[1]), 3)}
