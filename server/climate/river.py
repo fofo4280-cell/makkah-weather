@@ -55,9 +55,14 @@ SEAS = [("بحر العرب", 14.5, 63.0), ("البحر الأحمر", 19.3, 38.
 # same frame and arrows on his light ground (cream land, pale blue sea), the ARIP bands with the navy top, black arrows
 LIGHT_RIV = True
 DARK_RIV = True   # 4 Dec 2026 (Fahad «ارني»): dark map like the other maps, framed on the way to Arabia, flow arrows
+GLOBE = (0.0, 360.0, -90.0, 90.0)          # the river picture on the warm/cold event map's frame (Fahad 16 Dec 2026:
+                                           # «ابي خريطة النهر بنفس سعة خريطة الحدث الدافئ والبارد لكي اقارن حركة النهر
+                                           # بموقع الحدث مع زر تقريب للسعودية»); the anomaly view stays on DARK_EXTENT
+                                           # (its ERA5 normal covers 24-81 E, 7 S-39 N)
 DARK_EXTENT = (25.0, 100.0, -15.0, 38.0)   # 16 Dec 2026 (Fahad «وسعها لتشمل المحيط الهندي لكي أرى حركتها من المصدر حتى
                                            # تصل للسعودية»): the whole Indian Ocean source to Arabia; the page zooms
                                            # onto the Kingdom with a button (st.river.extent gives the frame)
+GLOBE_BIG = {"مكة", "الرياض", "مسقط", "مومباي", "مقديشو", "كولومبو"}
 DARK_BIG = {"كولومبو", "ماليه", "مكة", "جدة", "جازان", "أبها", "الرياض", "المدينة", "عدن", "صنعاء", "مسقط", "سقطرى", "مقديشو", "كراتشي", "مومباي"}
 PAPER = "#ffffff"
 LAND = "#f3ecd3"
@@ -129,6 +134,21 @@ def fetch_step(cycle, fh, field=None):
     u = {lv: got[("u", str(lv))] for lv in LEVELS}
     v = {lv: got[("v", str(lv))] for lv in LEVELS}
     mag, iw, qu, qv = ivt(q, u, v, got[("sp", "")])
+    return mag.astype(np.float32), qu.astype(np.float32), qv.astype(np.float32), lat, lon
+
+
+def whole_step(cycle, fh, every=2):
+    """IVT and its components over the whole globe (0.5 deg) for the picture, from the fields fetch_step just read
+    (ecmwf's cache), and the land mask; lat 90..-90, lon 0..359.5"""
+    import ecmwf
+    jobs = [("sp", "")] + [(par, str(lv)) for lv in LEVELS for par in ("q", "u", "v")]
+    got = {pl: ecmwf._field(cycle, fh, *pl)[::every, ::every].astype(np.float64) for pl in jobs}
+    q = {lv: got[("q", str(lv))] for lv in LEVELS}
+    u = {lv: got[("u", str(lv))] for lv in LEVELS}
+    v = {lv: got[("v", str(lv))] for lv in LEVELS}
+    mag, _iw, qu, qv = ivt(q, u, v, got[("sp", "")])
+    lat = np.linspace(90, -90, 721)[::every]
+    lon = (np.arange(1440) * 0.25)[::every]
     return mag.astype(np.float32), qu.astype(np.float32), qv.astype(np.float32), lat, lon
 
 
@@ -271,13 +291,13 @@ def _blend(rgb, col, a):
     return rgb * (1 - a) + np.asarray(col, dtype=float)[None, None, :] * a
 
 
-def draw(path, mag, lat, lon, land, hgt, width_px=1800, track=None, flow=None, anom=None):
+def draw(path, mag, lat, lon, land, hgt, width_px=1800, track=None, flow=None, anom=None, extent=None):
     if DARK_RIV or anom is not None:
-        return draw_dark(path, mag, lat, lon, land, hgt, width_px, track, flow, anom)
+        return draw_dark(path, mag, lat, lon, land, hgt, width_px, track, flow, anom, extent)
     return draw_light(path, mag, lat, lon, land, hgt, width_px, track)
 
 
-def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=None, anom=None):
+def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=None, anom=None, extent=None):
     """the dark river map (4 Dec 2026): the same six IVT bands on the dark ground of the other maps, framed from East
     Africa to India so Arabia stays large, the transport direction as light arrows on the river only, bigger names"""
     import math
@@ -289,7 +309,8 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
     from scipy.ndimage import gaussian_filter, zoom
     import figures as F
     fam = _font()
-    W, E, S, N = DARK_EXTENT
+    W, E, S, N = extent or DARK_EXTENT
+    glob = (E - W) >= 180          # the whole-globe frame of the warm/cold event map (Fahad 16 Dec 2026)
     j = (lat >= S) & (lat <= N)
     i = (lon >= W) & (lon <= E)
     la, lo = lat[j], lon[i]
@@ -304,7 +325,7 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
     fig.patch.set_facecolor(bg)
     ax = fig.add_axes([0, leg_h / (1 + leg_h), 1, 1 / (1 + leg_h)])
     ax.set_facecolor(SEA if L else bg)
-    up = 4
+    up = 2 if glob else 4
     ext = [lo[0], lo[-1], la[-1], la[0]]
     lf = np.clip(gaussian_filter(zoom(sb(land).astype(float), up, order=1), 1.0), 0, 1)
     from matplotlib.colors import to_rgb
@@ -327,21 +348,27 @@ def draw_dark(path, mag, lat, lon, land, hgt, width_px=1400, track=None, flow=No
     ax.contour(flo, fla, lf, levels=[0.5], colors=["#5d6670" if L else "#8a96a3"], linewidths=[.55], zorder=3)
     if flow is not None:   # the direction of the transport, on the river only
         qu, qv = flow
-        st = 6
+        st = 6 if not glob else 5
         U, V, M = sb(qu)[::st, ::st], sb(qv)[::st, ::st], sb(mag)[::st, ::st]
         LO, LA = np.meshgrid(lo[::st], la[::st])
         k = M >= CATS[0] if anom is None else (M >= CATS[0]) | (np.nan_to_num(sb(anom)[::st, ::st]) >= 1.0)
         if k.any():
             nn = np.hypot(U, V) + 1e-6
-            ax.quiver(LO[k], LA[k], (U / nn)[k], (V / nn)[k], color="#111111" if L else "#ffffff", alpha=.8, scale=48, width=0.0022,
+            ax.quiver(LO[k], LA[k], (U / nn)[k], (V / nn)[k], color="#111111" if L else "#ffffff", alpha=.8,
+                      scale=48 if not glob else 110, width=0.0022 if not glob else 0.0009,
                       headwidth=4, headlength=4.5, zorder=4)
     halo = [pe.withStroke(linewidth=2.8, foreground=bg)]
     for nm, y, x in SEAS:
-        if W < x < E and S < y < N:
+        if W < x < E and S < y < N and (not glob or nm in ("بحر العرب", "المحيط الهندي", "خليج البنغال")):
             ax.text(x, y, F.en(nm), ha="center", va="center", fontsize=8.5, color="#6f88a0" if L else "#7f93a8", family=fam, zorder=5,
                     path_effects=halo, alpha=.9)
+    if glob:   # the warm/cold event map's frame: equator, 30 N / 30 S and the four MJO sectors (0/90/180/270 E)
+        for y_ in (-30, 0, 30):
+            ax.axhline(y_, color="#7d8a96", lw=.5 if y_ else .7, ls=(0, (4, 4)) if y_ else "-", alpha=.6, zorder=2)
+        for x_ in (90, 180, 270):
+            ax.axvline(x_, color="#7d8a96", lw=.5, ls=(0, (4, 4)), alpha=.6, zorder=2)
     for nm, y, x, side in PLACES:
-        if nm not in DARK_BIG or not (W < x < E and S < y < N):
+        if nm not in (GLOBE_BIG if glob else DARK_BIG) or not (W < x < E and S < y < N):
             continue
         ax.plot(x, y, "o", ms=3.2, color="#2b333d" if L else "#ffffff", mec=bg, mew=.6, zorder=6)
         dx, dy, ha = {"e": (.45, .05, "left"), "w": (-.45, -.35, "right"), "n": (.2, .95, "center"), "s": (0, -.55, "center")}[side]
@@ -513,6 +540,7 @@ def _run(cycle, out_fig, log=print, gfs_fields=None):
     t0 = datetime.strptime(cycle, "%Y%m%d%H")
     d0 = (t0 + timedelta(days=1)).date() if t0.hour >= 12 else t0.date()
     rows, masks, land, hgt, mags, grid, flows, zs = [], None, None, None, [], None, [], []
+    gms, gland = {}, [None]          # the whole-globe picture of each day (k -> (mag, qu, qv, lat, lon)), its land
     days = [d0 + timedelta(days=k) for k in range(DAYS)]
     fhs = [int((datetime(d.year, d.month, d.day, 12) - t0).total_seconds() // 3600) for d in days]
     for d, fh in zip(days, fhs):
@@ -534,6 +562,14 @@ def _run(cycle, out_fig, log=print, gfs_fields=None):
             if za is not None:
                 r["gz"] = {k: (round(float(np.nanmean(za[mk])), 1) if np.isfinite(za[mk]).any() else None) for k, mk in masks.items()}
             r["peak"] = round(float(np.nanmax(np.where(~land, m, np.nan))), 0)
+            try:
+                gw = whole_step(cycle, fh)
+                if gland[0] is None:
+                    import ecmwf as _E
+                    gland[0] = _E._field(cycle, 0, "lsm", "")[::2, ::2] > 0.5
+                gms[len(rows)] = gw
+            except Exception as e:  # noqa: BLE001
+                log("river: whole globe not read", d, repr(e)[:120], flush=True)
             log("river", d, r["g"], r["peak"], flush=True)
         except Exception as e:  # noqa: BLE001
             log("river failed", d, repr(e)[:160], flush=True)
@@ -577,7 +613,12 @@ def _run(cycle, out_fig, log=print, gfs_fields=None):
         if m is None:
             continue
         try:
-            draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k), flow=flows[k])
+            if k in gms and gland[0] is not None:
+                gm, gu, gv, gla, glo = gms[k]
+                draw(os.path.join(out_fig, f"riv_{k:02d}.png"), gm, gla, glo, gland[0], None, width_px=3200,
+                     track=(path, days, k), flow=(gu, gv), extent=GLOBE)
+            else:
+                draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k), flow=flows[k])
             if zs[k] is not None:
                 draw(os.path.join(out_fig, f"riz_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k), flow=flows[k],
                      anom=zs[k])
@@ -597,7 +638,8 @@ def _run(cycle, out_fig, log=print, gfs_fields=None):
         r["text"] = t
     storm_days = sum(p is not None for p in probs)
     return {"days": [r["d"] for r in rows], "rows": rows, "first": first, "first_text": first_line(first, d0),
-            "extent": list(DARK_EXTENT if DARK_RIV else EXTENT), "gate": GATE_IVT, "model": "ecmwf", "storm_days": storm_days,
+            "extent": list(GLOBE if gms and gland[0] is not None else DARK_EXTENT if DARK_RIV else EXTENT),
+            "extent_z": list(DARK_EXTENT), "gate": GATE_IVT, "model": "ecmwf", "storm_days": storm_days,
             "storm_box": list(RS.STORM_BOX), "storm_hrs": hrs, "anom": any(z is not None for z in zs)}
 
 
