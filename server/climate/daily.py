@@ -892,7 +892,12 @@ def main():
     river_out = None
     try:
         import river
-        river_out = river.run(cycle, os.path.join(out, "fig"), log=lambda *a, **k: print(*a, flush=True), gfs_fields=gfs_fields)
+        # the river pictures carry the days the river meets the warm event and the MJO signal (tabx fertility rows,
+        # Fahad 16 Dec 2026): the night run draws them after tabx, the maps refresh now with the published rows
+        river_out = river.run(cycle, os.path.join(out, "fig"), log=lambda *a, **k: print(*a, flush=True),
+                              gfs_fields=gfs_fields, defer=True)
+        if maps_only:
+            river.draw_rivers(river_fert_prev(out))
     except Exception as e:  # noqa: BLE001
         print("river failed:", repr(e), flush=True)
 
@@ -1507,7 +1512,20 @@ def main():
         import traceback
         traceback.print_exc()
         print("tab charts failed:", repr(e), flush=True)
+    try:   # the river pictures with the support strip of tonight's fertility index (drawn here, after tabx)
+        import river
+        river.draw_rivers(((status.get("tabx") or {}).get("fertility_rows")) or river_fert_prev(out))
+    except Exception as e:  # noqa: BLE001
+        print("river pictures failed:", repr(e), flush=True)
     print("done; surge days:", len(surge), "fit:", fit, flush=True)
+
+
+def river_fert_prev(out):
+    """the fertility rows of the published page (for the river pictures' support strip when tonight's are missing)"""
+    try:
+        return (json.load(open(os.path.join(out, "mjo.json"))).get("tabx") or {}).get("fertility_rows")
+    except Exception:  # noqa: BLE001
+        return None
 
 
 AR_DIGITS = str.maketrans("0123456789.", "٠١٢٣٤٥٦٧٨٩٫")
