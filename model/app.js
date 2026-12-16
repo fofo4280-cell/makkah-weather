@@ -4481,6 +4481,22 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         $("rivMode").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
         show();
       });
+      // zoom onto the Kingdom (Fahad 16 Dec 2026: «زر زوم ان اذا أردت التقريب للسعودية»): the map is plate carree,
+      // the frame in R.extent [W, E, S, N], the map itself the top 1/1.1 of the picture (legend strip under it)
+      $("rivZoom").addEventListener("click", () => {
+        const w = $("rivWrap"), img = $("rivFig"), on = !w.classList.contains("z");
+        if (on) w.style.height = img.clientHeight + "px"; else w.style.height = "";
+        w.classList.toggle("z", on);
+        $("rivZoom").textContent = on ? "الخريطة كاملة" : "تقريب السعودية";
+        if (!on) return;
+        const ex = (M.st.river && M.st.river.extent) || [25, 100, -15, 38];
+        const go = () => {
+          const fx = (45 - ex[0]) / (ex[1] - ex[0]), fy = (ex[3] - 24) / (ex[3] - ex[2]) / 1.1;
+          w.scrollLeft = fx * img.clientWidth - w.clientWidth / 2;
+          w.scrollTop = fy * img.clientHeight - w.clientHeight / 2;
+        };
+        requestAnimationFrame(go);
+      });
       $("rivDay").max = Math.max(0, rows.length - 1); $("rivDay").value = todayIdx(R.days);
       $("rivDay").oninput = show;
       $("rivDay")._tOf = (i) => rows[i] && rows[i].d && rows[i].d + "T15";
