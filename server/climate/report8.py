@@ -707,9 +707,9 @@ PLAIN_WHY = {"الحمل الحراري": "سببها الحمل الحراري 
              "الحمل الحراري التضاريسي": "سببها سحب ركامية تتولد فوق المرتفعات",
              "الأخدود البارد القادم من الشمال": "سببها الأخدود البارد القادم من الشمال",
              "الحمل الحراري مع الأخدود البارد معًا": "سببها الحمل الحراري والأخدود البارد معًا",
-             "هطول طبقي فوق طبقة رطبة": "مطر خفيف من سحب طبقية",
+             "هطول طبقي فوق طبقة رطبة": "تأتي خفيفة من سحب طبقية فوق طبقة رطبة",
              "خلايا بحرية ليلية": "سببها خلايا تتولد فوق البحر ليلًا",
-             "نموذجنا وحده، والمكونات لا تفسره": "يظهر في نموذجنا وحده"}
+             "نموذجنا وحده، والمكونات لا تفسره": "تظهر في نموذجنا وحده"}
 
 
 def _note_short(C):
@@ -738,7 +738,7 @@ def s_today(C, rows):
             cls = list(dict.fromkeys(mech_class(r[4]) for r in rs))
             when = rs[0][2]
             why = "، و".join(PLAIN_WHY.get(c, "سببها " + c) for c in cls)
-            lines.append(f"{reg}: أمطار {lv}" + (" قد تغزر" if heavy else "") + f" {when}، {why}.")
+            lines.append(f"{reg}: أمطار {lv} {when}" + ("، وقد تغزر" if heavy else "") + f"، {why}.")
         B.append({"p": "أمطار اليوم:"})
         B.append({"ul": lines})
     tr = R7._trough_today(C)
@@ -764,6 +764,15 @@ def s_today(C, rows):
     ct = _cold_today(C)
     if ct:
         B.append({"p": "البرودة: " + ct})
+    try:   # today in Al-Jumum, Makkah, Jeddah and Taif (Fahad 16 Dec 2026: «خصص سطر في التقرير للطقس اليوم في الجموم،
+        # مكة وجدة والطائف»): ECMWF hour by hour, rain from our own table first
+        import fluent as FL
+        tw = FL.cities(C["st"], d0, rows)
+        if tw:
+            B.append({"p": "اليوم في مكة وما حولها:"})
+            B.append({"ul": tw})
+    except Exception as e:  # noqa: BLE001
+        print("report8: towns line failed:", repr(e), flush=True)
     return sec(HEAD[0], "today", B)
 
 
@@ -772,10 +781,23 @@ def s_window(C):
     import nextwin as NW
     nw = NW.read(C["st"], C["day0"], C)
     C["st"]["nextwin"] = {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in nw.items()}
-    B = [{"p": nw["line"]}]
-    if nw.get("why"):
-        B.append({"p": "لماذا:"})
-        B.append({"ul": nw["why"]})
+    trop = None
+    try:   # the tropical source in one flowing paragraph (Fahad 16 Dec 2026: «اكتب بهذه اللغة الرشيقة في التقرير»)
+        import fluent as FL
+        import thermalreport as TR
+        trop = FL.tropical(C["st"], C["day0"], C["st"]["nextwin"], C, TR.read(C["st"], C["day0"]))
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        print("report8: tropical paragraph failed:", repr(e), flush=True)
+    if trop:
+        C["st"]["nextwin"]["story"] = trop
+        B = [{"p": trop}]
+    else:
+        B = [{"p": nw["line"]}]
+        if nw.get("why"):
+            B.append({"p": "لماذا:"})
+            B.append({"ul": nw["why"]})
     try:
         import troughhigh as TH
         th = [x for x in C["st"].get("troughhigh") or [] if _d(x["d"]) >= C["day0"]]
@@ -809,26 +831,35 @@ def s_coldplain(C, base, out_dir):
     if not r.get("kind") or not r.get("a"):
         B.append({"p": "لا موجة باردة ولا اندفاع بارد في الأيام الستة عشر القادمة."})
     else:
+        # one flowing paragraph (Fahad 16 Dec 2026: «اكتب بهذه اللغة الرشيقة ... في الموجات الباردة خذها من الأوروبي لا
+        # الأمريكي مع درجات الحرارة السطحية»): when, why, where and how cold at the surface, all from ECMWF
         a, end = _d(r["a"]), _d(r.get("end") or r["a"])
         wave = bool(r.get("wave"))
-        word = "موجة باردة" if wave else "اندفاع بارد"
-        t = f"{word} من {ar_date(a)} إلى {ar_date(end, weekday=False)}"
+        word = "موجة باردة" if wave else "دفعة باردة"
+        t = f"تصل {word} من {ar_date(a)} إلى {ar_date(end, weekday=False)}"
         if r.get("peak"):
-            t += f"، وأبرده فجر {ar_date(_d(r['peak']), weekday=False)}"
-        B.append({"p": t + "."})
-        s = r.get("src")
-        if s:
-            name, _flow, _core, nat = s
+            pk = _d(r["peak"])
+            t += f"، وأبرد ما فيها فجر {ar_date(pk)}"
+        s_ = r.get("src")
+        if s_:
+            name, _flow, _core, nat = s_
             nat = nat.replace(" مصحوب بكتلة باردة", "")
-            t = f"السبب: {nat} يدفع هواءً باردًا من {name}"
+            t += f"؛ يدفعها {nat} بهواء بارد من {name}"
             try:
                 sib = (st.get("thermal") or {}).get("sib") or []
                 k = r.get("kx")
                 if k is not None and sib and sib[k][0] >= 1040:
-                    t += "، ويقويه المرتفع السيبيري"
+                    t += "، ويقويها المرتفع السيبيري"
             except Exception:  # noqa: BLE001
                 pass
-            B.append({"p": t + "."})
+        B.append({"p": t + "."})
+        # the coldest surface dawn of the case (ECMWF 2 m minima of the towns, tsurf)
+        R = ((st.get("tsurf") or {}).get("r")) or {}
+        lo = None
+        for reg, rs in R.items():
+            for x in rs:
+                if x[4] is not None and a.isoformat() <= x[0] <= end.isoformat() and (lo is None or x[4] < lo[1]):
+                    lo = (reg, x[4], x[3], x[0])
         cm = None
         try:
             import coldmap as CM
@@ -837,30 +868,46 @@ def s_coldplain(C, base, out_dir):
             import traceback
             traceback.print_exc()
             print("report8: cold map failed:", repr(e), flush=True)
+        deg = lambda v: (R2.n1(v) if v >= 0 else "‎−" + R2.n1(-v)) + "°"
         if cm:
             import coldmap as CM
             most, part = CM.words(cm["regions"])
             towns = [x for x in cm["towns"] if x[1] >= 1][:4]
             if most or part:
-                t = "المناطق المتأثرة: " + (f"أغلب {jl(most)}" if most else "") + ("، و" if most and part else "") \
-                    + (f"أجزاء من {jl(part)}" if part else "")
+                t = "وتنخفض الحرارة فجرًا ثلاث درجات فأكثر عن معتادها على " + (f"أغلب {jl(most)}" if most else "") \
+                    + ("، و" if most and part else "") + (f"أجزاء من {jl(part)}" if part else "")
                 if towns:
-                    t += "؛ ومن المدن " + "، ".join(f"{nm} ({_nights(n)})" for nm, n, _x in towns)
-                B.append({"p": t + "."})
+                    t += "؛ وأكثر المدن تأثرًا " + "، و".join(f"{nm} ({_nights(n)})" for nm, n, _x in towns)
             else:
-                B.append({"p": "المناطق المتأثرة: لا تنخفض الحرارة ٣ درجات عن معتادها على أي منطقة بمساحة تُذكر، "
-                               "فهو برد عابر محدود."})
+                t = "ولا تنخفض الحرارة ثلاث درجات عن معتادها على أي منطقة بمساحة تُذكر، فهو برد عابر محدود"
+            if lo:
+                t += f". وأدنى صغرى متوقعة {deg(lo[1])} في {lo[2]} فجر {ar_date(_d(lo[3]))}"
+            B.append({"p": t + "."})
             if cm.get("img"):
                 B.append({"img": cm["img"], "v": str(st.get("cycle") or "") + "c",
                           "alt": "خريطة الليالي الباردة"})
-                B.append({"note": "الخريطة: عدد الليالي التي تنخفض فيها الحرارة فجرًا ٣ درجات فأكثر عن معتادها، "
-                                  "مجموعة لأيام الحالة كلها (النموذج الأمريكي بدقة ربع درجة، والمعتاد من إعادة التحليل "
-                                  "الأوروبي ١٩٩٠ إلى ٢٠١٩)."})
+                src = cm.get("src") or {}
+                ng = src.get("n_gfs") or 0
+                B.append({"note": "الخريطة: عدد الليالي التي تنخفض فيها الحرارة فجرًا ثلاث درجات فأكثر عن معتادها، "
+                                  "مجموعة لأيام الحالة كلها، من النموذج الأوروبي بدقة ربع درجة"
+                                  + (f" (وأكمل النموذج الأمريكي {_nights(ng).replace('ليلة', 'يومًا').replace('ليلتان', 'يومين').replace('ليالٍ', 'أيام')} لم يبلغها الأوروبي)"
+                                     if ng and src.get("n_ec") else "" if not ng else
+                                     "؛ وتعذر الأوروبي الليلة فرُسمت من النموذج الأمريكي")
+                                  + "، والمعتاد من إعادة التحليل الأوروبي ١٩٩٠ إلى ٢٠١٩."})
         else:
             regs = R7.regions_text((r.get("regions") or [])[:4])
-            if regs:
-                B.append({"p": f"المناطق المتأثرة: {regs}."})
-        B.append({"p": f"الثقة: {TR.CONF[r['conf']]}" + ("." if wave else "، ولا تبلغ البرودة حد الموجة حتى الآن.")})
+            t = f"وتتأثر بها {regs}" if regs else ""
+            if lo:
+                t += ("، و" if t else "") + f"أدنى صغرى متوقعة {deg(lo[1])} في {lo[2]} فجر {ar_date(_d(lo[3]))}"
+            if t:
+                B.append({"p": t + "."})
+        B.append({"p": f"الثقة {TR.CONF[r['conf']]}" + ("." if wave else "، ولا تبلغ البرودة حد الموجة حتى الآن.")})
+        ts = (st.get("tsurf") or {}).get("src") or {}
+        if ts.get("ec"):
+            B.append({"note": "درجات السطح من النموذج الأوروبي" + (f"، وأكمل الأمريكي ما بعد {ar_date(_d(ts['last_ec']), weekday=False)}"
+                                                                 if ts.get("gfs") and ts.get("last_ec") else "") + "."})
+        elif ts:
+            B.append({"note": "تعذر النموذج الأوروبي الليلة، فدرجات السطح من النموذج الأمريكي."})
     try:
         sn = snow(C)
         if sn:

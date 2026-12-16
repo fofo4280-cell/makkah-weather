@@ -1,7 +1,8 @@
 """ONE map of a coming cold wave (Fahad 12 Dec 2026: «موجات البرد القادمة اكتب سبب الموجة ومناطق تأثيرها بشكل عام ثم
 خريطة توضح فيها أماكن التأثير وارسمها مجمعة بعدد الأيام في صورة واحدة»).
 
-For each day of the case (thermalreport.read: start .. end, at most 8 days) the GFS 0.25 deg 2 m temperature at
+For each day of the case (thermalreport.read: start .. end, at most 8 days) the ECMWF IFS 0.25 deg (GFS only where IFS
+cannot answer; Fahad 16 Dec 2026) 2 m temperature at
 00 UTC (3 AM Makkah, near the dawn minimum) is compared with its normal for that day and hour (ERA5 1990-2019
 hourly climatology of WeatherBench2, 00 UTC, t2m00_clim.npz, same 0.25 deg grid). A night counts at a place when it
 is 3 degrees or more below normal (the cold-wave threshold of the report). The map shows, over land, how many nights
@@ -57,8 +58,13 @@ def normal(d):
     return C["t"][k], C["lat"], C["lon"]
 
 
+SRC = {}       # the model of the last map: {"ec": IFS cycle or None, "n_ec": days from ECMWF, "n_gfs": days from GFS}
+
+
 def fetch(cycle, days, gfs_fields=None, log=print):
-    """{day: GFS 2 m at 00 UTC on the climatology's grid}, land mask"""
+    """{day: 2 m at 00 UTC on the climatology's grid}, land mask. ECMWF IFS 0.25 (Fahad 16 Dec 2026: «في الموجات
+    الباردة خذها من الأوروبي لا الأمريكي مع درجات الحرارة السطحية»), from the newest complete IFS run at or before the
+    cycle; GFS 0.25 of the cycle only for a day ECMWF cannot answer (counted in SRC, said under the map)"""
     if gfs_fields is None:
         import daily
         gfs_fields = daily.gfs_fields
@@ -66,18 +72,42 @@ def fetch(cycle, days, gfs_fields=None, log=print):
     t0 = datetime.strptime(cycle, "%Y%m%d%H")
     out, land = {}, None
     C = clim()
+    ec = None
+    try:
+        import ecmwf
+        ec = ecmwf.latest_full(t0)
+    except Exception as e:  # noqa: BLE001
+        log("cold map: no ECMWF run found", repr(e)[:120], flush=True)
+    SRC.clear()
+    SRC.update(ec=ec, n_ec=0, n_gfs=0)
     for d in days:
-        fh = int((datetime(d.year, d.month, d.day, 0) - t0).total_seconds() // 3600)
+        vt = datetime(d.year, d.month, d.day, 0)
+        if ec:
+            try:
+                import ecmwf
+                fe = int((vt - datetime.strptime(ec, "%Y%m%d%H")).total_seconds() // 3600)
+                a, la, lo = TM._cut(ecmwf._at(ec, fe, "2t", "") - 273.15)
+                out[d] = _regrid(a, la, lo, C["lat"], C["lon"])
+                SRC["n_ec"] += 1
+                if land is None:
+                    lm, la2, lo2 = TM._cut(ecmwf._field(ec, 0, "lsm", ""))
+                    land = _regrid(lm, la2, lo2, C["lat"], C["lon"]) > 0.5
+                continue
+            except Exception as e:  # noqa: BLE001
+                log("cold map: ECMWF 2 m not read, GFS used", d, repr(e)[:120], flush=True)
+        fh = int((vt - t0).total_seconds() // 3600)
         if fh < 0 or fh > 384:
             continue
         try:
             a, la, lo = TM._cut(gfs_fields(cycle, fh, res="0p25", fields=TM.T2)["t2"] - 273.15)
             out[d] = _regrid(a, la, lo, C["lat"], C["lon"])
+            SRC["n_gfs"] += 1
             if land is None:
                 lm, la2, lo2 = TM._cut(gfs_fields(cycle, max(fh, 3), res="0p25", fields=TM.LAND)["land"])
                 land = _regrid(lm, la2, lo2, C["lat"], C["lon"]) > 0.5
         except Exception as e:  # noqa: BLE001
             log("cold map: GFS 2 m not read", d, fh, repr(e)[:120], flush=True)
+    log(f"cold map: {SRC['n_ec']} days ECMWF {ec}, {SRC['n_gfs']} days GFS", flush=True)
     return out, land
 
 
@@ -258,7 +288,8 @@ def build(st, r, out_dir, name="coldmap.png", log=print):
     rs = by_region(n, lat, lon)
     d1, d2 = min(fs), max(fs)
     lab = f"{d1.day} {EN_MON[d1.month - 1]}" + (f" - {d2.day} {EN_MON[d2.month - 1]}" if d2 != d1 else "")
-    out = {"days": [d.isoformat() for d in sorted(fs)], "regions": rs, "max": int(n.max()), "img": None}
+    out = {"days": [d.isoformat() for d in sorted(fs)], "regions": rs, "max": int(n.max()), "img": None,
+           "src": dict(SRC)}
     if out_dir:
         fig = os.path.join(out_dir, "fig")
         os.makedirs(fig, exist_ok=True)

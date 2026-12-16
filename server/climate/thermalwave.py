@@ -2,7 +2,8 @@
 للموجات الباردة والحارة على السعودية», verbatim in docs/REPORT.md). The upstream reading that the report's section
 «الرصد الاستباقي للموجات الباردة والحارة القادمة على السعودية» (report7.s_thermal) is built from.
 
-scan(cycle) reads, once a day to the end of the range (GFS 1 degree, every 24 h from the cycle's 12 UTC frame):
+scan(cycle) reads, once a day to the end of the range (ECMWF IFS since 16 Dec 2026, Fahad «خذها من الأوروبي لا
+الأمريكي»; GFS only for frames IFS does not reach; 1 degree, every 24 h from the cycle's 12 UTC frame):
   box[name][k]     the mean 850 hPa temperature (C) over five Kingdom boxes (north, centre, east, west, south)
   thick[k]         the 1000-500 hPa thickness over the north box (dam)
   wind[k]          the mean 850 hPa wind over the north box (u, v m/s)
@@ -47,10 +48,40 @@ def _sub(a, la, lo, b):
     return a[np.ix_(j, i)]
 
 
-def _one(cycle, fh):
+EC_PAR = {"t850": ("t", "850"), "u850": ("u", "850"), "v850": ("v", "850"), "z500": ("gh", "500"),
+          "z1000": ("gh", "1000"), "mslp": ("msl", "")}
+SRC = {}       # the model of each frame of the last scan: fh -> "ec" | "gfs"
+
+
+def _one(cycle, fh, ec=None):
+    """the frame from ECMWF (Fahad 16 Dec 2026: cold waves from the European model, not the American), on the GFS
+    1 degree grid (every 4th point of the IFS 0.25 grid); GFS when ECMWF cannot answer (beyond its 360 h, or a
+    failed read). ec = (IFS cycle, hours from it to the GFS cycle)"""
+    if ec:
+        try:
+            import ecmwf
+            f = {k: ecmwf._at(ec[0], fh + ec[1], par, lev)[::4, ::4] for k, (par, lev) in EC_PAR.items()}
+            SRC[fh] = "ec"
+            return f
+        except Exception as e:  # noqa: BLE001
+            print("thermal: ECMWF frame not read, GFS used:", fh, repr(e)[:120], flush=True)
     import daily
     f = daily.gfs_fields(cycle, fh, fields=FIELDS)
+    SRC[fh] = "gfs"
     return f
+
+
+def ec_cycle(cycle):
+    """(the newest complete IFS 00/12 run at or before the GFS cycle, hours between them) or None"""
+    try:
+        import ecmwf
+        c0 = datetime.strptime(cycle, "%Y%m%d%H")
+        ec = ecmwf.latest_full(c0)
+        if ec:
+            return ec, int((c0 - datetime.strptime(ec, "%Y%m%d%H")).total_seconds() // 3600)
+    except Exception as e:  # noqa: BLE001
+        print("thermal: no ECMWF run found:", repr(e)[:120], flush=True)
+    return None
 
 
 def _gefs(cycle, fh, kind):
@@ -84,16 +115,20 @@ def scan(cycle, log=print):
     lead0 = (12 - c0.hour) % 24            # the first 12 UTC frame (3 PM Makkah)
     fhs = [lead0 + 24 * k for k in range(DAYS) if lead0 + 24 * k <= 384]
     la, lo = daily.LAT1, daily.LON1
-    with ThreadPoolExecutor(6) as ex:
-        res = list(ex.map(lambda fh: _try(_one, cycle, fh), fhs))
+    ec = ec_cycle(cycle)
+    SRC.clear()
+    with ThreadPoolExecutor(4 if ec else 6) as ex:
+        res = list(ex.map(lambda fh: _try(_one, cycle, fh, ec), fhs))
     hot = heat_season((c0 + timedelta(hours=fhs[0])).date())
     out = {"cycle": cycle, "season": "heat" if hot else "cold", "days": [], "box": {k: [] for k in BOX},
+           "ec": ec[0] if ec else None, "src": [],
            "thick": [], "wind": [], "pool": [], "core": [], "sib": [], "ridge": [], "z5": []}
     for fh, f in zip(fhs, res):
         if f is None:
             continue
         t = f["t850"] - 273.15
         out["days"].append((c0 + timedelta(hours=fh) + timedelta(hours=3)).date().isoformat())
+        out["src"].append(SRC.get(fh, "gfs"))
         for k, b in BOX.items():
             out["box"][k].append(round(float(np.nanmean(_sub(t, la, lo, b))), 1))
         th = (f["z500"] - f["z1000"]) / 10.0
@@ -138,7 +173,8 @@ def scan(cycle, log=print):
         g["mean"].append(None if m is None else round(float(np.nanmean(_sub(m, la5, lo5, BOX[bk]))) - 273.15, 1))
         g["spread"].append(None if s is None else round(float(np.nanmean(_sub(s, la5, lo5, BOX[bk]))), 1))
     out["gefs"] = g if any(x is not None for x in g["mean"]) else None
-    log(f"thermal: {len(out['days'])} days read, GEFS {'yes' if out['gefs'] else 'no'}")
+    log(f"thermal: {len(out['days'])} days read ({out['src'].count('ec')} ECMWF {out['ec']}, "
+        f"{out['src'].count('gfs')} GFS), GEFS {'yes' if out['gefs'] else 'no'}")
     return out
 
 
