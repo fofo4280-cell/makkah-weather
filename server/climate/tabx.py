@@ -7,8 +7,9 @@ previews in the thread «نماذج أولية لأفكار التبويبات �
                                  how long it stays (ECMWF q, u, v at 925/850/700/500 hPa over the ground, every 6 hours)
   convclock.png  «الحمل الحراري»   a 24-hour dial per zone: rings = days, wedges = 3-hour frames, colour = the engine's
                                  frame score (moisture and lift in the same frame, engine.py), first 5 days
-  fertility.png  «طور التذبذب»    one fertility index 0..100 per day for 15 days: the big-picture drivers stacked
-                                 (bigreport.strength, each 0..1 -> 20 points, total held at 100), the engine's hourly
+  fertility.png  «طور التذبذب»    one fertility index 0..100 per day for 15 days: five big-picture components stacked
+                                 (warm event, MJO signal, moisture, trough, Rossby from bigreport.strength, each
+                                 0..1 -> 20 points), the engine's hourly
                                  reading (top quarter of zone-days x 20) as a line over the first 5 days, wave windows
   yesterday.png  «التقرير»        yesterday between forecast and reality: the zone calls of the midnight report (lead 0,
                                  verif.json zf) beside the observed satellite rain (obsz, PDIR-Now), hit / missed /
@@ -409,9 +410,17 @@ def draw_clock(st, day0, path):
     return {"d": [d.isoformat() for d in days], "cyc": cyc, "z": zs}
 
 
-FERT_DRV = [("trough", "Upper trough", "#6f9fd8"), ("pw", "Moisture (PW)", "#3fb8a6"), ("ros", "Rossby", "#b48ad8"),
-            ("mjof", "MJO component", "#e0b14a"), ("mjo", "MJO phase", "#e0895a"),
-            ("warm", "Low-level warm event", "#d86a6a")]
+# five components (Fahad, 16 Dec 2026: «الحدث الدافئ، إشارة MJO، الرطوبة، أخدود، روسبي»), stacked in his order.
+# The MJO signal is ONE reading: the wheel/verdict phase strength and the isolated MJO component over the Kingdom
+# (already gated by the wheel class) merged by their maximum, so it is zero outside the supportive phases and the
+# tropical points are never counted twice.
+FERT_DRV = [("warm", "Low-level warm event", "#d86a6a"), ("mjo", "MJO signal", "#e0b14a"),
+            ("pw", "Moisture (PW)", "#3fb8a6"), ("trough", "Trough", "#6f9fd8"), ("ros", "Rossby", "#b48ad8")]
+
+
+def mjo_signal(s):
+    """the one MJO signal 0..1 of a bigreport.strength row"""
+    return max(min(s.get("mjo", 0), 1), min(s.get("mjof", 0), 1))
 
 
 def fertility(st, day0):
@@ -423,6 +432,7 @@ def fertility(st, day0):
         d = day0 + timedelta(k)
         s = R.strength(st, d)
         drv, tot = {}, 0.0
+        s = dict(s, mjo=mjo_signal(s))
         for key, *_ in FERT_DRV:
             v = min(min(s.get(key, 0), 1) * 20, 100 - tot)
             drv[key], tot = round(v, 1), tot + v
