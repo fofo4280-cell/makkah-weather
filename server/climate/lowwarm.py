@@ -144,7 +144,8 @@ def run(gfs_fields, cycle, days, fig_dir, log=print, state=None):
     log("lowwarm maps:", len(out_days), "makkah low ground", box[:3], "taif", hbox[:3])
     pool = None
     try:
-        pool = pool_week(IF, UV, [_d(x) for x in out_days], fig_dir, log, UP=UPAST, G=G, state=state, today=t0.date())
+        pool = pool_week(IF, UV, [_d(x) for x in out_days], fig_dir, log, UP=UPAST, G=G, state=state, today=t0.date(),
+                         GF=(gfs_fields, cycle))
     except Exception as e:  # noqa: BLE001
         log("lowwarm pool week failed:", repr(e))
     try:   # the Hovmoller on the doctor's own method: the run's 16 days against their own mean (wheel.hov_window)
@@ -349,7 +350,7 @@ def chi_class(we):
 LAST = {}
 
 
-def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, today=None):
+def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, today=None, GF=None):
     UP = UP or {}
     G = G or {}
     B = {d: box_mean(i) for d, i in IF.items()}
@@ -423,6 +424,11 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
         out["wheel"] = wheel.run(CH, today or days[0], state, log, fig_dir=fig_dir) if CH else None
     except Exception as e:  # noqa: BLE001
         log("wheel failed:", repr(e))
+    try:              # the equatorial Pacific wind beside the Indian Ocean one (pacwind.py; Fahad 16 Dec 2026)
+        import pacwind
+        out["pac"] = pacwind.run(GF[0], GF[1], today or days[0], state, log) if GF else None
+    except Exception as e:  # noqa: BLE001
+        log("pacific wind failed:", repr(e))
     log("lowwarm pool week:", [(r["d"][5:], r["ch"], r["cls"], r.get("we"), r.get("wcls")) for r in rows[:12]])
     return out
 
