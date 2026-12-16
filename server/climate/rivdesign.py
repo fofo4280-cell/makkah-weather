@@ -461,11 +461,12 @@ def _storm_map(path, p, lat, lon, land, mag, series, now, gate, cycle_txt="", da
     _shrink(path)
 
 
-def _shrink(path):
+def _shrink(path, colors=160, dither=False):
     try:
         from PIL import Image
-        Image.open(path).convert("RGB").quantize(colors=160, method=Image.Quantize.MEDIANCUT,
-                                                 dither=Image.Dither.NONE).save(path, optimize=True)
+        Image.open(path).convert("RGB").quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
+                                                 dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE
+                                                 ).save(path, optimize=True)
     except Exception:  # noqa: BLE001
         pass
 
@@ -478,3 +479,287 @@ def river_map(*a, **k):
 def storm_map(*a, **k):
     with plt.rc_context({"font.family": FAM}):
         return _storm_map(*a, **k)
+
+
+# ================================================================ the two Red Sea maps (16 Dec 2026)
+# Fahad: «طاقة الحمل في البحر الأحمر وتدفق البحر الأحمر خريطتين. هل لك تصميم أيضا جميل لها، ونريد أن ننقلها تحت
+# تبويب الأنهار الجوية»: the flow map (rsf) and the inland energy map (rsc) in the same coral & teal hand, the coast
+# gates read (never drawn), the key inside the picture.
+GATE_BANDS = [("South gate", 16.4, 20.15, P["coral"]), ("Middle gate", 20.15, 22.8, P["sand"]),
+              ("North gate", 22.8, 29.5, P["teal"])]
+GATE_AR = {"South gate": "من جازان إلى الليث", "Middle gate": "من الليث إلى رابغ", "North gate": "من رابغ إلى حقل"}
+CAPE_RAMP = [(0, "#fbe6cf"), (.18, "#f7c99b"), (.36, "#f4a261"), (.55, "#e05a47"), (.75, "#b8344a"), (1, "#5a1030")]
+
+
+def gate_of(z):
+    """the coast gate the southerly reaches: the meeting latitude inside a gate's stretch (north of the last one = the
+    whole coast)"""
+    if z is None:
+        return None
+    for nm, a, b, _c in GATE_BANDS:
+        if a <= z < b:
+            return nm
+    return "North gate" if z >= 29.5 else None
+
+
+def _cape_cmap(alpha_floor=0.0):
+    from matplotlib.colors import LinearSegmentedColormap
+    return LinearSegmentedColormap.from_list("capeP", [(p, to_rgb(c)) for p, c in CAPE_RAMP], N=256)
+
+
+def _relief(ax, sb, hgt, land, ext, up):
+    from matplotlib.colors import LightSource
+    h = gaussian_filter(zoom(np.clip(sb(hgt), 0, None), up, order=3), 2)
+    shade = LightSource(azdeg=315, altdeg=40).hillshade(h, vert_exag=0.02, dx=1, dy=1)
+    lf = np.clip(gaussian_filter(zoom(sb(land).astype(float), up, order=1), 2), 0, 1)
+    g = (0.9 + 0.12 * shade)[..., None] * np.array(to_rgb(P["land"]))[None, None, :]
+    sea = np.array(to_rgb(P["sea"]))[None, None, :]
+    rgb = np.clip(sea * (1 - lf[..., None]) + g * lf[..., None], 0, 1)
+    ax.imshow(rgb, extent=ext, interpolation="bilinear", zorder=0)
+    return h, lf
+
+
+def _cape_key(fig, rect, vmax, label):
+    bx = fig.add_axes(rect)
+    vv = np.linspace(0, 1, 300)[None, :]
+    bx.imshow(vv, aspect="auto", cmap=_cape_cmap(), extent=[0, vmax, 0, 1])
+    step = 500 if vmax <= 4000 else 1000
+    bx.set_xticks(list(range(step, int(vmax) + 1, step)))
+    bx.set_xticklabels([f"{v:,}" for v in range(step, int(vmax) + 1, step)], fontsize=7.5, color=P["muted"])
+    bx.set_yticks([]); bx.tick_params(length=0)
+    for s_ in bx.spines.values():
+        s_.set_visible(False)
+    H_ = fig.get_figheight()
+    fig.text(rect[0], rect[1] + rect[3] + .38 / H_, label, fontsize=8.5, fontweight="bold", color=P["ink"])
+
+
+def _gate_track(fig, rect, ts, zs, now, title, sub):
+    """the meeting latitude through time on the three gates' bands (coloured south -> north)"""
+    from datetime import datetime, timedelta
+    a = fig.add_axes(rect); a.set_facecolor(P["paper"])
+    for nm, s_, n_, c in GATE_BANDS:
+        a.axhspan(s_, min(n_, 28.5), color=c, alpha=.13, lw=0, zorder=0)
+        a.text(1.005, (s_ + min(n_, 28.5)) / 2, nm.split()[0], transform=a.get_yaxis_transform(), fontsize=7.2,
+               color=c, va="center", ha="left", fontweight="bold")
+    if ts:
+        t0 = datetime(ts[0].year, ts[0].month, ts[0].day)
+        x = np.array([(q - t0).total_seconds() / 86400 for q in ts])
+        y = np.array([np.nan if v is None else v for v in zs], float)
+        a.plot(x, y, color=P["ink"], lw=1.8, zorder=3)
+        a.scatter(x, y, s=9, color=[next((c for _n, s_, n_, c in GATE_BANDS if s_ <= v < n_), P["muted"])
+                                    for v in np.nan_to_num(y)], zorder=4, edgecolors="white", linewidths=.4)
+        xn = (now - t0).total_seconds() / 86400
+        a.axvline(xn, color=P["coral"], lw=1.2, zorder=5)
+        nd = int(np.ceil(x[-1] + 1e-6))
+        a.set_xlim(0, nd)
+        a.set_xticks([q + .5 for q in range(nd)])
+        a.set_xticklabels([f"{(t0 + timedelta(days=q)).day}" for q in range(nd)], fontsize=7.2, color=P["muted"])
+        a.set_xticks(range(nd + 1), minor=True)
+        a.grid(axis="x", which="minor", color=P["line"], lw=.5)
+    a.set_ylim(14, 28.5)
+    a.set_yticks([16.4, 20.15, 22.8])
+    a.set_yticklabels([F.en("جازان"), F.en("الليث"), F.en("رابغ")], fontsize=7.5, color=P["muted"])
+    a.tick_params(length=0, which="both")
+    for s_ in ("top", "right", "left"):
+        a.spines[s_].set_visible(False)
+    a.spines["bottom"].set_color(P["line"])
+    H_ = fig.get_figheight()
+    fig.text(rect[0], rect[1] + rect[3] + .3 / H_, title, fontsize=8.5, fontweight="bold", color=P["ink"])
+    fig.text(rect[0], rect[1] + rect[3] + .2 / H_, sub, fontsize=7, color=P["muted"], va="top")
+
+
+def _rs_names(ax, places, W, E, S, N, side=None, fs=10):
+    halo = [pe.withStroke(linewidth=2.6, foreground=P["paper"])]
+    for nm, y, x in places:
+        if not (W < x < E and S < y < N):
+            continue
+        sd = (side or {}).get(nm, "e")
+        dx, dy, ha, va = {"e": (.16, 0, "left", "center"), "w": (-.16, 0, "right", "center"),
+                          "n": (0, .16, "center", "bottom")}[sd]
+        ax.plot(x, y, "o", ms=3.4, color=P["ink"], mec="white", mew=.8, zorder=7)
+        ax.text(x + dx, y + dy, F.en(nm), ha=ha, va=va, fontsize=fs, color=P["ink"], path_effects=halo, zorder=7)
+
+
+def _rs_flow(path, lat, lon, u, v, cape, m, hgt, r, when, series, now, cmax, src_txt, width_in=11.0):
+    import redsea as RSF
+    W, E, S, N = RSF.EXTENT
+    j = (lat >= S - .5) & (lat <= N + .5); i = (lon >= W - .5) & (lon <= E + .5)
+    la, lo = lat[j], lon[i]
+    sb = lambda a: a[np.ix_(j, i)]  # noqa: E731
+    kx = math.cos(math.radians((S + N) / 2))
+    map_w = .96
+    map_h_in = width_in * map_w * (N - S) / ((E - W) * kx)
+    hdr_in, bot_in = 1.25, 2.6
+    H = hdr_in + map_h_in + bot_in + .15
+    fig = plt.figure(figsize=(width_in, H), dpi=140, facecolor=P["paper"])
+    z = r.get("z")
+    gn = gate_of(z) if z is not None and 15 < z < 29.5 else None
+    nv = {"yes": ("supportive", P["coral"]), "confined": ("sea only", P["sand"]),
+          "blocked": ("blocked", P["teal"]), "no": ("not supportive", P["teal"])}.get(r.get("north"), ("—", P["ink"]))
+    whole = z is not None and z >= 27
+    cards = [("Southerly reaches", "whole sea" if whole else (gn.split()[0] if gn else "none"),
+              _ar(GATE_AR[gn]) if gn and not whole else ("to the north" if whole else "northerly rules"),
+              P["coral"] if gn or whole else P["teal"]),
+             ("Meeting zone", F.en(r["at"]) if r.get("at") else "—", f"{z:.1f}°N" if z is not None else "", P["ink"]),
+             ("Sea energy", f"{int(r.get('scape') or 0):,}", "CAPE J/kg · 75th pct",
+              P["coral"] if (r.get("scape") or 0) >= 2500 else P["teal"]),
+             ("Flow to the coast", nv[0], "Jeddah · Rabigh · Al-Lith", nv[1])]
+    header(fig, 18, "RED SEA FLOW", when + (f"   ·   {src_txt}" if src_txt else ""), cards, hdr_in / H)
+    ax = fig.add_axes([(1 - map_w) / 2, (bot_in + .05) / H, map_w, map_h_in / H])
+    up = 6
+    ext = [lo[0], lo[-1], la[-1], la[0]]
+    h, lf = _relief(ax, sb, hgt, m["land"], ext, up)
+    cp = np.clip(gaussian_filter(zoom(sb(cape), up, order=1), 3), 0, None)
+    cm = _cape_cmap()
+    rgba = cm(np.clip(cp / cmax, 0, 1))
+    rgba[..., 3] = np.clip((cp - 150) / 600, 0, 1) * .82
+    ax.imshow(rgba, extent=ext, interpolation="bilinear", zorder=1)
+    flo, fla = np.linspace(lo[0], lo[-1], h.shape[1]), np.linspace(la[0], la[-1], h.shape[0])
+    ax.contour(flo, fla, lf, levels=[0.5], colors=[P["coast"]], linewidths=[.7], zorder=2)
+    ax.contour(flo, fla, h, levels=[1500], colors=["#b9ad92"], linewidths=[.45], zorder=2)
+    # the wind on the sea: coral = southerly up the sea, teal = northerly down it; the land's arrows faint
+    u2, v2 = sb(u)[::3, ::3], sb(v)[::3, ::3]
+    L2, A2 = np.meshgrid(lo[::3], la[::3])
+    a2 = -0.5 * u2 + 0.866 * v2
+    n2 = gaussian_filter(sb(m["sea"]).astype(float), 2)[::3, ::3] > 0.08
+    c2 = np.where(a2 > 1, P["coral"], np.where(a2 < -1, P["teal"], P["muted"]))
+    ax.quiver(L2[n2], A2[n2], u2[n2], v2[n2], color=list(c2[n2].ravel()), scale=190, width=0.0042, headwidth=3.4,
+              headlength=3.8, zorder=4, edgecolor="white", linewidth=0.3)
+    u3, v3 = sb(u)[::7, ::7], sb(v)[::7, ::7]
+    L3, A3 = np.meshgrid(lo[::7], la[::7])
+    f3 = gaussian_filter(sb(m["sea"]).astype(float), 2)[::7, ::7] <= 0.08
+    ax.quiver(L3[f3], A3[f3], u3[f3], v3[f3], color=P["muted"], alpha=.35, scale=260, width=0.0026, headwidth=3.6,
+              headlength=4, zorder=3)
+    jj = int(np.argmin(abs(lat - z))) if z is not None else 0
+    xs = lon[m["sea"][jj]] if z is not None else []
+    if len(xs) and 15 < z < 27:   # the meeting zone where it really lies on the sea: a soft band and the turning line
+        A = gaussian_filter(zoom(-0.5 * sb(u) + 0.866 * sb(v), up, order=1), 6)
+        sea_f = gaussian_filter(zoom(sb(m["sea"]).astype(float), up, order=1), 3) > 0.5
+        FLA = np.linspace(la[0], la[-1], A.shape[0])[:, None] * np.ones((1, A.shape[1]))
+        conv = -np.gradient(A, axis=0) * np.sign(FLA[1, 0] - FLA[0, 0])
+        near_z = np.abs(FLA - z) <= 2.2
+        band = gaussian_filter(np.where(sea_f & near_z & (np.abs(A) < 2.2) & (conv > 0), 1.0 - np.abs(A) / 2.2, 0.), 4)
+        from matplotlib.colors import LinearSegmentedColormap
+        ax.imshow(np.ma.masked_less(band, .05), extent=ext, cmap=LinearSegmentedColormap.from_list(
+            "meet", [(0, (1, 1, 1, 0)), (1, (*to_rgb(P["wine"]), .35))]), vmin=0, vmax=.8, interpolation="bilinear",
+            zorder=3.5)
+        Am = np.where(sea_f & near_z, A, np.nan)
+        ax.contour(flo, fla, Am, levels=[0], colors=[P["wine"]], linewidths=[2.0], zorder=5,
+                   path_effects=[pe.withStroke(linewidth=4.5, foreground="white")])
+        ax.text(xs.min() - .3, z - (.75 if abs(z - 19.62) < .8 else 0), "Meeting zone", ha="right", va="center",
+                fontsize=10, color=P["wine"], fontweight="bold", path_effects=[pe.withStroke(linewidth=3, foreground="white")],
+                zorder=6)
+    _rs_names(ax, RSF.PLACES, W, E, S, N, RSF.SIDE, fs=10.5)
+    ax.set_xlim(W, E); ax.set_ylim(S, N); ax.set_aspect(1 / kx); ax.axis("off")
+    _cape_key(fig, [.06, 1.75 / H, .36, .13 / H], cmax, "INSTABILITY  (CAPE, J/kg)")
+    H_ = H
+    fig.text(.06, 1.25 / H_, "coral arrows: southerly up the sea  ·  teal: northerly  ·  wine line: where they meet",
+             fontsize=7.2, color=P["muted"], va="top")
+    ts, zs = series
+    _gate_track(fig, [.55, .35 / H, .38, 1.55 / H], ts, zs, now, "HOW FAR THE SOUTHERLY CLIMBS THE COAST",
+                "the meeting zone through time on the three coast gates")
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    fig.savefig(path, facecolor=P["paper"])
+    b = ax.get_position()
+    F.GEO["rsf.png"] = [[round(float(q), 5) for q in (b.x0, b.x1, b.y0, b.y1)] + [W, E, S, N]]
+    plt.close(fig)
+    _shrink(path, 256, True)
+
+
+def _rs_energy(path, lat, lon, u, v, cape, m, hgt, conn, r, share, level, when, series, now, thr, src_txt,
+               width_in=11.0):
+    import redsea as RSF
+    W, E, S, N = RSF.IN_EXTENT
+    j = (lat >= S - .5) & (lat <= N + .5); i = (lon >= W - .5) & (lon <= E + .5)
+    la, lo = lat[j], lon[i]
+    sb = lambda a: a[np.ix_(j, i)]  # noqa: E731
+    kx = math.cos(math.radians((S + N) / 2))
+    map_w = .96
+    map_h_in = width_in * map_w * (N - S) / ((E - W) * kx)
+    hdr_in, bot_in = 1.25, 2.5
+    H = hdr_in + map_h_in + bot_in + .15
+    fig = plt.figure(figsize=(width_in, H), dpi=140, facecolor=P["paper"])
+    lv = {"clear": ("clear push", P["coral"]), "start": ("starting", P["sand"]), "none": ("coast only", P["teal"])}
+    lw_, lc = lv.get(level, ("—", P["ink"]))
+    tip = r.get("tip")
+    cards = [("Energy inland", f"{share:.1f}%", "of Najd · Qassim · centre", lc),
+             ("Inland verdict", lw_, "sea-joined energy", lc),
+             ("Energy tongue", F.en(r["tip_at"]) if r.get("tip_at") and (tip or 0) >= 17 else "stays south",
+              "≥1000 J/kg up the sea", P["coral"] if (tip or 0) >= 17 else P["teal"]),
+             ("South sea moisture", f"{r.get('spw', 0):.0f} mm", "supports Al-Qunfudhah · Jazan" if r.get("south")
+              else "below support (35)", P["coral"] if r.get("south") else P["teal"])]
+    header(fig, 18, "CONVECTIVE ENERGY  ·  FROM THE RED SEA", when + (f"   ·   {src_txt}" if src_txt else ""), cards,
+           hdr_in / H)
+    ax = fig.add_axes([(1 - map_w) / 2, (bot_in + .05) / H, map_w, map_h_in / H])
+    up = 5
+    ext = [lo[0], lo[-1], la[-1], la[0]]
+    h, lf = _relief(ax, sb, hgt, m["land"], ext, up)
+    vmax = 3600.0
+    cp = np.clip(gaussian_filter(zoom(sb(cape), up, order=1), 3), 0, None)
+    rgba = _cape_cmap()(np.clip(cp / vmax, 0, 1))
+    rgba[..., 3] = np.clip((cp - thr * .6) / max(thr, 100), 0, 1) * .85
+    ax.imshow(rgba, extent=ext, interpolation="bilinear", zorder=1)
+    flo, fla = np.linspace(lo[0], lo[-1], h.shape[1]), np.linspace(la[0], la[-1], h.shape[0])
+    ax.contour(flo, fla, lf, levels=[0.5], colors=[P["coast"]], linewidths=[.7], zorder=2)
+    cf = gaussian_filter(zoom(sb(conn).astype(float), up, order=1), 2)
+    if cf.max() > .5:   # the energy joined to the Red Sea: one teal dashed edge with a soft teal wash
+        ax.contourf(flo, fla, cf, levels=[.5, 2], colors=[P["teal"]], alpha=.10, zorder=2.5)
+        ax.contour(flo, fla, cf, levels=[.5], colors=[P["teal"]], linewidths=[1.3], linestyles=[(0, (5, 2.5))],
+                   zorder=3)
+    uu, vv = sb(u)[::-1], sb(v)[::-1]
+    spd = np.hypot(uu, vv)
+    lw = np.clip(.4 + 1.1 * spd / max(float(np.nanpercentile(spd, 98)), 1e-6), .4, 1.5)
+    ax.streamplot(lo, la[::-1], uu, vv, density=(1.2, 1.1), color=(*to_rgb(P["ink"]), .38), linewidth=lw,
+                  arrowsize=.8, minlength=.35, zorder=4)
+    places = [q for q in RSF.IN_PLACES if q[0] != "الدوادمي"]
+    _rs_names(ax, places, W, E, S, N, {"جدة": "w", "بورتسودان": "w", "مكة": "n"}, fs=9.5)
+    ax.set_xlim(W, E); ax.set_ylim(S, N); ax.set_aspect(1 / kx); ax.axis("off")
+    _cape_key(fig, [.06, 1.7 / H, .36, .13 / H], vmax, "CONVECTIVE ENERGY  (CAPE, J/kg)")
+    fig.text(.06, 1.2 / H, "teal dashed edge: energy joined to the Red Sea  ·  lines: the wind", fontsize=7.2,
+             color=P["muted"], va="top")
+    # panel: the share of the interior under sea-joined energy through time, the two levels dashed
+    from datetime import datetime, timedelta
+    a = fig.add_axes([.55, .35 / H, .4, 1.45 / H]); a.set_facecolor(P["paper"])
+    ts, vs = series
+    lo_, hi_ = RSF.INLAND_SRC["gfs"][1]
+    if ts:
+        t0 = datetime(ts[0].year, ts[0].month, ts[0].day)
+        x = np.array([(q - t0).total_seconds() / 86400 for q in ts])
+        y = np.array([np.nan if q is None else q for q in vs], float)
+        a.fill_between(x, 0, np.nan_to_num(y), color=P["sand"], alpha=.35, lw=0)
+        a.plot(x, y, color=P["coral"], lw=1.8)
+        a.axvline((now - t0).total_seconds() / 86400, color=P["ink"], lw=1.1)
+        nd = int(np.ceil(x[-1] + 1e-6))
+        a.set_xlim(0, nd)
+        a.set_xticks([q + .5 for q in range(nd)])
+        a.set_xticklabels([f"{(t0 + timedelta(days=q)).day}" for q in range(nd)], fontsize=7.2, color=P["muted"])
+        top = max(float(np.nanmax(y)) if np.isfinite(y).any() else 0, hi_) * 1.25
+        a.set_ylim(0, top)
+    for lvv, nm in ((lo_, "starting"), (hi_, "clear")):
+        a.axhline(lvv, color=P["wine"], lw=.8, ls=(0, (4, 3)))
+        a.text(1.005, lvv, nm, transform=a.get_yaxis_transform(), fontsize=7, color=P["wine"], va="center")
+    a.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda q, _: f"{q:.0f}%"))
+    a.tick_params(labelsize=7.2, colors=P["muted"], length=0)
+    for s_ in ("top", "right", "left"):
+        a.spines[s_].set_visible(False)
+    a.spines["bottom"].set_color(P["line"])
+    fig.text(.55, (1.8 + .35) / H, "HOW FAR THE SEA'S ENERGY GOES INLAND", fontsize=8.5, fontweight="bold",
+             color=P["ink"])
+    fig.text(.55, (1.8 + .25) / H, "share of Najd, Qassim and the centre joined to the Red Sea's energy", fontsize=7,
+             color=P["muted"], va="top")
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    fig.savefig(path, facecolor=P["paper"])
+    b = ax.get_position()
+    F.GEO["rsc.png"] = [[round(float(q), 5) for q in (b.x0, b.x1, b.y0, b.y1)] + [W, E, S, N]]
+    plt.close(fig)
+    _shrink(path, 256, True)
+
+
+def rs_flow(*a, **k):
+    with plt.rc_context({"font.family": FAM}):
+        return _rs_flow(*a, **k)
+
+
+def rs_energy(*a, **k):
+    with plt.rc_context({"font.family": FAM}):
+        return _rs_energy(*a, **k)
