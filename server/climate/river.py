@@ -59,7 +59,9 @@ GLOBE = (0.0, 360.0, -90.0, 90.0)          # the river picture on the warm/cold 
                                            # «ابي خريطة النهر بنفس سعة خريطة الحدث الدافئ والبارد لكي اقارن حركة النهر
                                            # بموقع الحدث مع زر تقريب للسعودية»); the anomaly view stays on DARK_EXTENT
                                            # (its ERA5 normal covers 24-81 E, 7 S-39 N)
-DARK_EXTENT = (25.0, 100.0, -15.0, 38.0)   # 16 Dec 2026 (Fahad «وسعها لتشمل المحيط الهندي لكي أرى حركتها من المصدر حتى
+DARK_EXTENT = (25.0, 100.0, -15.0, 38.0)
+SA_EXTENT = (25.0, 80.0, -6.0, 38.0)       # the old regional frame, now the «السعودية» view of the card (Fahad 16 Dec
+                                           # 2026: «احذف تبويب الانحراف واجعله خاص بالسعودية واضف فيه الخريطة القديمة»)   # 16 Dec 2026 (Fahad «وسعها لتشمل المحيط الهندي لكي أرى حركتها من المصدر حتى
                                            # تصل للسعودية»): the whole Indian Ocean source to Arabia; the page zooms
                                            # onto the Kingdom with a button (st.river.extent gives the frame)
 GLOBE_BIG = {"مكة", "الرياض", "مسقط", "مومباي", "مقديشو", "كولومبو"}
@@ -619,9 +621,9 @@ def _run(cycle, out_fig, log=print, gfs_fields=None):
                      track=(path, days, k), flow=(gu, gv), extent=GLOBE)
             else:
                 draw(os.path.join(out_fig, f"riv_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k), flow=flows[k])
-            if zs[k] is not None:
-                draw(os.path.join(out_fig, f"riz_{k:02d}.png"), m, *grid, land, hgt, track=(path, days, k), flow=flows[k],
-                     anom=zs[k])
+            # the Kingdom view: the old regional river map (rsa_KK.png); the anomaly picture is no longer drawn
+            draw(os.path.join(out_fig, f"rsa_{k:02d}.png"), m, *grid, land, hgt, width_px=1400, track=(path, days, k),
+                 flow=flows[k], extent=SA_EXTENT)
             if probs[k] is not None:
                 RS.draw(os.path.join(out_fig, f"rst_{k:02d}.png"), probs[k], *grid, land, dser,
                         _dt(days[k].year, days[k].month, days[k].day, 15), mag=m, gate=gate)
@@ -639,7 +641,7 @@ def _run(cycle, out_fig, log=print, gfs_fields=None):
     storm_days = sum(p is not None for p in probs)
     return {"days": [r["d"] for r in rows], "rows": rows, "first": first, "first_text": first_line(first, d0),
             "extent": list(GLOBE if gms and gland[0] is not None else DARK_EXTENT if DARK_RIV else EXTENT),
-            "extent_z": list(DARK_EXTENT), "gate": GATE_IVT, "model": "ecmwf", "storm_days": storm_days,
+            "extent_z": list(DARK_EXTENT), "sa": True, "extent_sa": list(SA_EXTENT), "gate": GATE_IVT, "model": "ecmwf", "storm_days": storm_days,
             "storm_box": list(RS.STORM_BOX), "storm_hrs": hrs, "anom": any(z is not None for z in zs)}
 
 
