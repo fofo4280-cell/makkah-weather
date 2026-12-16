@@ -4688,7 +4688,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // at 2 m / 800 hPa over 45 N-45 S with the MJO sectors, its change, and the equatorial Indian Ocean wind at 800 hPa).
   // Maps fig/lwG_KK (index), lwGd_KK (24 h change), lwg_KK (7-day change); the tested reading st.lowwarm.pool.read
   const POOL_HINT = {
-    lwG: "الأحمر حيث يلتقي الهواء قرب الأرض ويصعد فتتكون السحب العميقة، والأزرق حيث يهبط فيكبتها. حين يقوى الأحمر في القطاعين الغربيين (المحيط الهادئ والأمريكتين) يكون الأسبوع بعد ٣ إلى ٥ أيام أكثر مطرًا عندنا.",
+    lwG: "مؤشر الحدث الدافئ والبارد: التقاء الهواء عند ٨٠٠ مضروبًا في دفء الهواء ورطوبته قرب الأرض. الأحمر حيث يلتقي الهواء الدافئ الرطب ويصعد فتتكون السحب العميقة، والأزرق حيث يهبط فيكبتها. حين يقوى الأحمر في القطاعين الغربيين (المحيط الهادئ والأمريكتين) يكون الأسبوع بعد ٣ إلى ٥ أيام أكثر مطرًا عندنا (٥١٪ مقابل ٢٦٪ في اختبار خمسة مواسم).",
+    wce: "الحدث حول قلب التذبذب: الدائرة البيضاء مركز القلب، والخط الأخضر طاقة الحمل المقترنة بالحدث، والأسهم رياح ٨٠٠. وعلى اليمين المؤشر على خط الاستواء لأيام التوقع، والخط الأسود مسار القلب: يبقى القلب في غلافه حتى يصير غلاف آخر أقوى منه بمرتين. القلب فوق المحيط الهندي والقارة البحرية والتذبذب كابح: الأسبوع بعد ٣ إلى ٧ أيام ممطر عندنا في ٢٣٪ إلى ٢٦٪ من المرات فقط، وحين يعبر شرق ١٤٠ شرقًا ترتفع إلى ٣١٪ إلى ٣٩٪، ومع تذبذب داعم إلى ٥٣٪ إلى ٥٨٪.",
     lwGd: "تغير الحدث خلال ٢٤ ساعة: الأحمر اشتداد، والأزرق ضعف. العبرة بانتقاله بين القطاعات خلال أيام لا بتغير يوم واحد.",
     lwg: "تغير الحدث خلال أسبوع: يظهر انتقال الدفء شرقًا، وهو يسبق موجات المطر عندنا بنحو أسبوع.",
     lwc: "طاقة الحمل تحت الحدث: الأحمر طاقة تتحول إلى سحب عميقة، والأزرق طاقة مكبوتة.",
@@ -4821,6 +4822,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("poolStats").textContent = S ? `يغطي الحدث الدافئ ${num(S.cov)}٪ من الحزام بين ٤٥ شمالًا و٤٥ جنوبًا. `
         + `أقوى حدث دافئ ${sgn(S.max[0])} عند ${lonLab(S.max[1])} و${latLab(S.max[2])}، وأقوى حدث بارد ${sgn(S.min[0])} عند ${lonLab(S.min[1])} و${latLab(S.min[2])}. `
         + (Q ? `على خط الاستواء: الشرقي الأول ${sgn(Q.E1, 1)}، الشرقي الثاني ${sgn(Q.E2, 1)}، الغربي الأول ${sgn(Q.W1, 1)}، الغربي الثاني ${sgn(Q.W2, 1)}.` : "") : "";
+      // the core and the countries under the warm event with heavy rain or floods (Fahad 16 Dec 2026)
+      const we_ = pool.wce || {}, ct = [we_.core_read, we_.countries_read].filter(Boolean).map((x) => x.replace(/^و/, ""));
+      $("poolCtry").hidden = !ct.length;
+      if (ct.length) $("poolCtry").textContent = ct.join(" ");
       poolWind(pool, days[todayIdx(days)] || d);
       $("poolRead").hidden = true;   // the window card at the top of the tab answers (Fahad 12 Dec 2026: «لا نريد تفاصيل أخرى»)
       if (pool.read) $("poolRead").textContent = "قراءة الليلة: " + pool.read;
