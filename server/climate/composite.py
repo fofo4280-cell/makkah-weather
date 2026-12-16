@@ -172,7 +172,7 @@ def draw(path, field, u, v, day, H, k, cycle, stats):
     fig = plt.figure(figsize=(14, 9.6), dpi=140, facecolor=L.PAPER)
     tk = datetime(day.year, day.month, day.day, 12)
     fig.text(.02, .975, f"GFS  •  {tk:%Y-%m-%d} 12:00 UTC", fontweight="bold", fontsize=17, color=L.INK, va="top")
-    fig.text(.02, .938, "Warm/Cold Event: 800 hPa convergence potential, 45°N–45°S", fontweight="bold", fontsize=12,
+    fig.text(.02, .938, "Warm/Cold Event Index (2 m / 800 hPa), 45°N–45°S", fontweight="bold", fontsize=12,
              color=L.INK, va="top")
     fig.text(.98, .94, f"run {cycle[:4]}-{cycle[4:6]}-{cycle[6:8]} {cycle[8:10]} UTC  •  800 hPa streamlines", fontsize=9, color=L.MUTED, ha="right", va="top", style="italic")
     ax, im = _globe(fig, [.045, .535, .935, .385], field, u, v, fb)
@@ -195,7 +195,7 @@ def draw(path, field, u, v, day, H, k, cycle, stats):
              va="top")
     fig.text(.78, .452, "Deep Convection Favored (Warm Event)", fontweight="bold", fontsize=8, color=L.WARM_INK,
              ha="right", va="top")
-    fig.text(.515, .452, "Units: 10⁶ m²/s", fontweight="bold", fontsize=8, color=L.MUTED, ha="center", va="top")
+    fig.text(.515, .452, "Units: dimensionless", fontweight="bold", fontsize=8, color=L.MUTED, ha="center", va="top")
     # ONE wheel in the tab (Fahad 16 Dec 2026 chose «نعم، عجلة واحدة»): the tested daily wheel (departure from the previous
     # 15 days), not the run-window wheel, which subtracts a warm event that stays all 16 days and so read phase 6 on
     # 16 Dec while the warm event sat at 94 E; the warm/cold longitudes are the map's own peaks
@@ -238,8 +238,11 @@ def run(last, hw, wh, fig_dir, log=print):
             continue
         g = G.get(d)
         try:
-            draw(os.path.join(fig_dir, f"oc_{k:02d}.png"), CH[d], g[1] if g else None, g[2] if g else None, d, hw, k,
-                 hw.get("cycle", ""), L._cstats(CH[d]))
+            fld = (last.get("NI") or {}).get(d)      # the published index (16 Dec 2026); its scale is GLOBAL_VMAX
+            if fld is None:
+                continue
+            draw(os.path.join(fig_dir, f"oc_{k:02d}.png"), fld, g[1] if g else None, g[2] if g else None, d, hw, k,
+                 hw.get("cycle", ""), L._cstats(fld))
             out.append(d.isoformat())
         except Exception as e:  # noqa: BLE001
             log("combined picture", d, "failed:", repr(e))

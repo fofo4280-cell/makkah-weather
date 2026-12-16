@@ -125,6 +125,12 @@ def tropical(st, d0, nw, C=None, th=None):
             if strong and cov >= 55:   # Fahad 16 Dec 2026: a wide, strong warm event damps Kelvin and lifts Rossby
                 t += "؛ وفي بيئة دافئة بهذا الاتساع والقوة يخفت نشاط موجات كلفن ويعلو نشاط روسبي"
             S.append(t + ".")
+        # the core and the countries under the warm event with heavy rain or floods (wcevent.py; Fahad 16 Dec 2026:
+        # «اذكر الدول المتأثرة بالحدث الدافئ والمتوقع يكون عليها أمطار غزيرة أو فيضانات»)
+        wce = (((st.get("lowwarm") or {}).get("pool") or {}).get("wce")) or {}
+        for k in ("core_read", "countries_read"):
+            if wce.get(k):
+                S.append(wce[k])
     else:
         S.append(f"التذبذب المداري الآن فوق {WH.WHERE.get(o['phase'], '')}.")
     # 2. what the phase means, and how it evolves (the tested wheel)
