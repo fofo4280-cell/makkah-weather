@@ -447,7 +447,7 @@
   // for the live map of the model page (the satellite loop, Fahad 2 Dec 2026: «ابي احفظها فيديو وعليها شعاري»):
   // the same encoder, strip with the name and logo, and player
   window.SWRF_VIDEO = {
-    CAM, logoReady, strip,
+    CAM, logoReady, strip, en,
     async encode(size, frames, onFrame, msg) {
       let blob = await webcodecs(size, frames, onFrame);
       if (!blob) blob = await recorder(size, frames, onFrame, msg);
