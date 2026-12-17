@@ -1011,6 +1011,6 @@ def check8(report, st, img=None):
                 err.append(f"repeated clause (sections {seen[g] + 1} and {k + 1}): {g[:60]}")
                 break
             seen.setdefault(g, k)
-    if (report.get("words") or 0) > report8.MAX_WORDS:
-        err.append(f"words: {report.get('words')} > {report8.MAX_WORDS}")
+    if (report.get("words") or 0) > report8.word_cap(report):
+        err.append(f"words: {report.get('words')} > {report8.word_cap(report)}")
     return err
