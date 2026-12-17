@@ -25,6 +25,12 @@ DAYS = 16
 LEVELS = (200, 250, 300)
 FIELDS = ([(f"u{p}", rf":UGRD:{p} mb:") for p in LEVELS] + [(f"v{p}", rf":VGRD:{p} mb:") for p in LEVELS]
           + [("z500", r":HGT:500 mb:")])
+try:   # our identity (mapid.py, 17 Dec 2026) paints the land from the land mask
+    import mapid as _MI
+    if _MI.ON:
+        FIELDS = FIELDS + [("land", r":LAND:surface:")]
+except Exception:  # noqa: BLE001
+    _MI = None
 DIV_ON = 1.0          # 1e-5 /s: a grid point lifts / sinks from this divergence ...
 SHARE_ON = 0.2        # ... and a region is named when a fifth of it does
 DIV_MAX = 4.0
@@ -187,7 +193,10 @@ def _frame(job):
         dd = datetime.fromisoformat(d)
         when = dd.strftime("%a %d %b") + f", {h:02d}:00 Makkah"
         png = os.path.join(out_fig, f"jet_{k:02d}_{h:02d}.png")
-        draw(png, lat, lon, f, div, spd, when)
+        if _MI is not None and _MI.ON:   # our identity (Fahad 17 Dec 2026)
+            _MI.jet(png, lat, lon, f, div, spd, r, _MI.when_txt(dd, h), _MI.run_txt("GFS", _G.get("cycle")))
+        else:
+            draw(png, lat, lon, f, div, spd, when)
         from PIL import Image
         Image.open(png).convert("RGB").save(png[:-4] + ".webp", "WEBP", quality=80, method=4)
         os.remove(png)

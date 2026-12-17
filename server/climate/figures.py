@@ -989,7 +989,17 @@ WAVE_TITLE = {"twr": ("Westward planetary chi 200 hPa  •  Rossby family 5-90 d
               "twk": ("Eastward planetary chi 200 hPa  •  Kelvin family 2-30 d, 8-60 m/s, k 1-9", "Kelvin")}
 
 
-def draw_wave(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400, day=None):
+def draw_wave(path, field, lat, lon, kind, vectors, vec_ref, width_px=2400, day=None, src="GFS"):
+    import mapid
+    if mapid.ON:
+        # our identity with its colours (Fahad 17 Dec 2026, «الهوية كاملة بألوانها»): coral supports, teal suppresses
+        try:
+            from datetime import date as _d
+            dd = _d.fromisoformat(str(day)[:10])
+            day = f"{mapid.D.WK[dd.weekday()]} {dd.day} {mapid.D.MON[dd.month - 1]} {dd.year}"
+        except Exception:  # noqa: BLE001
+            pass
+        return mapid.belt(path, field, lat, lon, kind, vectors, vec_ref, day=day, src=src)
     """Dr. Khalid's look for the Kelvin and Rossby families (Fahad, 11 Dec 2026: «نفس ألوان الدكتور ... ما حبيت الألوان
     الداكنة»): cream paper, blue-white-red shading of the filtered 200 hPa velocity potential (blue = divergence aloft,
     supports convection), faint white contours, white divergent-wind arrows, thin black coasts, the whole globe 40 S-40 N
@@ -1353,7 +1363,13 @@ WAVE_PAPER = False
 WAVE_INK = "#2b2b2b"
 
 
-def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400, ext=None, vmax=None, title=None):
+def draw_waves(path, zp, fx, fy, lat, lon, extent, marks, width_px=1400, ext=None, vmax=None, title=None, day=None,
+               src="GFS"):
+    import mapid
+    if mapid.ON and os.path.basename(path).startswith("wave_"):
+        # our identity (Fahad 17 Dec 2026: «كلها بنفس الهوية الجديدة حتى موجات روسبي في الطبقة المتوسطة»)
+        return mapid.midwave(path, zp, lat, lon, marks, ext or WAVE_REGION, vmax or SCALES["wave"]["vmax"],
+                             day=day, src=src)
     """the mid-level wave map on Dr. Khalid's light paper with the Kelvin/Rossby colours (Fahad, 11 Dec 2026: «غير
     ألوان موجات روسبي بنفس ألوان كلفن وروسبي، الأحمر والأزرق»): blue troughs, red ridges (RdBu), thin coloured
     contours, black coasts, the flow arrows around the strong centres, L/H boxes. extent ignored (WAVE_REGION)."""
