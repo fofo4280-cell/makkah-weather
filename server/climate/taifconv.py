@@ -263,6 +263,7 @@ def _near(la, lo, coast=False):
 
 
 def run(gfs_fields, cycle, out_fig, model="الأمريكي", draw=True):
+    _RUN["cycle"] = cycle
     t0 = datetime.strptime(cycle, "%Y%m%d%H").replace(tzinfo=timezone.utc)
     d0 = t0.date()
     # the nightly 12Z cycle is published after midnight Makkah, so its "today" is the next day; a daytime (00Z/06Z)
@@ -316,7 +317,10 @@ def run(gfs_fields, cycle, out_fig, model="الأمريكي", draw=True):
         traceback.print_exc()
         print("taif collision timeline failed", repr(e)[:160], flush=True)
     print("taif collision:", [(r["d"][5:], r.get("where"), r.get("u850")) for r in rows], flush=True)
+    import mapid
+    box = {kd: mapid.BOX[kd] for kd in ("tconv", "tcape") if kd in mapid.BOX} if mapid.ON and draw else None
     return {"days": [d.isoformat() for d in days], "today": today.isoformat(), "rows": rows, "u_east": U_EAST, "extent": list(MAP), "hours": list(HOURS),
+            **({"box": box, "baked": True} if box else {}),
             "cape_legend": {"label": CAPE_SCALE["label"], "unit": CAPE_SCALE["unit"], "vmin": CAPE_SCALE["vmin"],
                             "vmax": CAPE_SCALE["vmax"], "ticks": CAPE_SCALE["ticks"],
                             "stops": [{"p": p, "c": c[:7]} for p, c in CAPE_SCALE["cols"][2:]]}}
@@ -330,7 +334,15 @@ def _font():
         return "sans-serif"
 
 
+_RUN = {}
+
+
 def draw_map(path, f, width_px=1400, kind="conv", hour="11", when=None, model="الأمريكي", lines=()):
+    import mapid
+    if mapid.ON and when is not None:
+        # our identity (Fahad 17 Dec 2026, «عدل جميع الخرائط في الموقع بنفس الهوية»): mapid.collision
+        return mapid.collision(path, f, str(hour), mapid.when_txt(when, int(hour)),
+                               mapid.run_txt("GFS", _RUN.get("cycle")), kind)
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -583,6 +595,7 @@ def hourly(gfs_fields, cycle, out_fig, out, procs=3, log=print):
     """adds rows[k]["hours"] to run()'s result `out` (forecast days only) and draws the frames"""
     import time
     from multiprocessing import get_context
+    _RUN["cycle"] = cycle
     t0 = datetime.strptime(cycle, "%Y%m%d%H").replace(tzinfo=timezone.utc)
     st, _, _ = _get(gfs_fields, cycle, 24, STATIC)
     _H.update(gfs_fields=gfs_fields, cycle=cycle, static={"hgt": st["hgt"], "land": st["land"]})
