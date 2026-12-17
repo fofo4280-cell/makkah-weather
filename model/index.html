@@ -222,7 +222,7 @@
             <input type="range" id="twDay" min="0" max="22" value="7" dir="ltr" aria-label="اليوم">
             <span id="twDayLabel"></span>
           </div>
-          <p class="hint">الأزرق فوق المملكة يساعد على الأمطار، والأحمر يكبتها. روسبي تتحرك غربًا وكلفن شرقًا، فحرّك الشريط لترى متى يصل الأزرق. آخر الأيام أقل ثقة.</p>
+          <p class="hint">المرجاني فوق المملكة يساعد على الأمطار (تباعد في الأعلى)، والفيروزي يكبتها. روسبي تتحرك غربًا وكلفن شرقًا، فحرّك الشريط لترى متى يصل المرجاني. والبطاقات أعلى الخريطة حال المملكة وأقوى دعم وأقوى كبت على الحزام الاستوائي، والأعمدة تحتها كل قطاع منه. آخر الأيام أقل ثقة.</p>
         </div>
         <div data-sec="river" class="card" id="rivCard" hidden>
           <h3>النهر الجوي من بحر العرب</h3>
@@ -309,10 +309,10 @@
           <p class="hint">الماء القابل للهطول في كل منطقة نسبة إلى معدله فيها في هذا الوقت من السنة، <span class="pw-src">من توقع جي إف إس</span>. اسحب الجدول لترى الأيام الخمسة عشر. يُكتب تقرير المد الرطوبي حين يتجاوز ١٥٠٪ فوق إقليم واسع.</p>
         </div>
         <div data-sec="river" class="card" id="ksaCard" hidden>
-          <h3>خرائط الرطوبة والحرارة فوق المملكة</h3>
+          <h3>خرائط الرطوبة فوق المملكة</h3>
           <div class="seg" id="ksaMode" hidden><button data-m="h" class="on">بالساعات</button><button data-m="d">٣ عصرًا</button></div>
           <div class="seg" id="ksaLayer">
-            <button data-l="krh7" class="on">رطوبة ٧٠٠</button><button data-l="krh5">رطوبة ٥٠٠</button><button data-l="kt5">حرارة ٥٠٠</button>
+            <button data-l="krh7" class="on">رطوبة ٧٠٠</button><button data-l="krh5">رطوبة ٥٠٠</button>
           </div>
           <div class="ksa-map" dir="ltr">
             <div class="ksa-scroll" id="ksaScroll"><div class="ksa-inner" id="ksaInner"><img loading="lazy" id="ksaFig" alt="خريطة المملكة" draggable="false"><i id="ksaPin" class="ksa-pin" hidden></i></div></div>
@@ -338,7 +338,7 @@
           </div>
           <div class="wv-key"><span><i class="ln lo"></i>منخفض موجي (أخدود)</span><span><i class="ln hi"></i>مرتفع موجي</span><span><i class="ln zero"></i>خط الصفر</span><span><i class="ar">➜</i>اتجاه الرياح حول المراكز</span></div>
           <div id="waveList"></div>
-          <p class="hint">ارتفاعات ٥٠٠ هكتوباسكال (٥٫٥ كم) بعد إبقاء الموجات السينوبتيكية فقط (الأرقام الموجية ٤ إلى ٨) من توقع جي إف إس. الأزرق منخفضات وأخاديد، والأحمر مرتفعات، وكل خط أبيض ثلاثون مترًا، والخط الرمادي المتقطع خط الصفر. وفوق كل مركز قيمته بالمتر. الأسهم المنحنية تتبع دوران الرياح حول كل مركز: عكس عقارب الساعة حول المنخفض ومعها حول المرتفع. اسحب الخريطة يمينًا ويسارًا، أو المس أي موضع فيها لترى خط العرض وخط الطول.</p>
+          <p class="hint">ارتفاعات ٥٠٠ هكتوباسكال (٥٫٥ كم) بعد إبقاء الموجات السينوبتيكية فقط (الأرقام الموجية ٤ إلى ٨) من توقع جي إف إس. الفيروزي منخفضات وأخاديد بخطوط متقطعة، والمرجاني مرتفعات، وكل خط ثلاثون مترًا. والأعمدة تحت الخريطة قيمة الموجة فوق مدن المملكة. وفوق كل مركز قيمته بالمتر. الأسهم المنحنية تتبع دوران الرياح حول كل مركز: عكس عقارب الساعة حول المنخفض ومعها حول المرتفع. اسحب الخريطة يمينًا ويسارًا، أو المس أي موضع فيها لترى خط العرض وخط الطول.</p>
         </div>
         <div data-sec="resp" class="card" id="jetCard" hidden>
           <h3>التيار النفاث ومناطق الرفع</h3>
@@ -351,7 +351,7 @@
             <input type="range" id="jetDay" min="0" max="7" value="0" dir="ltr" aria-label="الوقت">
             <span id="jetDayLabel"></span>
           </div>
-          <p class="hint" id="jetHint">الأخضر هو التيار النفاث عند ٢٥٠ هكتوباسكال (نحو ١٠ كم)، وكلما غمق لونه زادت سرعته، والمناطق المنقّطة بحدّ متقطع أماكن الرفع العلوي، حيث يتباعد الهواء في الأعلى فيصعد الهواء من تحته، وأقواها عادة أمام نهاية الأخضر مباشرة من جهته الشمالية. والسطر تحت الخريطة يسمّي مناطق الرفع والهبوط في الساعة المعروضة. الخطوط الداكنة ارتفاع ٥٠٠ هكتوباسكال وتُظهر المنخفض والأخدود، والخطوط الخفيفة اتجاه التيار. الرفع العلوي وحده لا يصنع المطر، فلا بد معه من رطوبة وعدم استقرار تحته. من النموذج الأمريكي كل ٣ ساعات بتوقيت مكة لمدة ١٦ يومًا، اضغط ▶ لتتحرك الخريطة.</p>
+          <p class="hint" id="jetHint">الألوان هي التيار النفاث عند ٢٥٠ هكتوباسكال (نحو ١٠ كم): الفيروزي أبطؤه، ثم يشتد إلى البرتقالي والمرجاني كلما زادت سرعته، والمناطق المنقّطة بحدّ متقطع أماكن الرفع العلوي، حيث يتباعد الهواء في الأعلى فيصعد الهواء من تحته، وأقواها عادة أمام نهاية التيار مباشرة من جهته الشمالية. والبطاقات أعلى الخريطة أقوى التيار ومنطقة الرفع والهبوط، والأعمدة تحتها نصيب كل منطقة من الرفع (فوق الخط) أو الهبوط (تحته) في الساعة المعروضة. الخطوط الداكنة ارتفاع ٥٠٠ هكتوباسكال وتُظهر المنخفض والأخدود، والخطوط الخفيفة اتجاه التيار. الرفع العلوي وحده لا يصنع المطر، فلا بد معه من رطوبة وعدم استقرار تحته. من النموذج الأمريكي كل ٣ ساعات بتوقيت مكة لمدة ١٦ يومًا، اضغط ▶ لتتحرك الخريطة.</p>
         </div>
         <div data-sec="resp" class="card" id="tx_fertility" hidden>
           <h3>مؤشر الخصب للأيام الخمسة عشر</h3>
@@ -390,6 +390,23 @@
           <h3>أمس بين التوقع والواقع</h3>
           <div class="figwrap" dir="ltr"><a id="tx_yesterday_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_yesterday_img" alt="أمس بين التوقع والواقع" style="width:100%;display:block;border-radius:12px"></a></div>
           <p class="hint">خريطة توقعنا في تقرير منتصف الليل لآخر يوم اكتمل رصده، بجانب المطر المرصود بالقمر الصناعي في المناطق الثلاثين (البحر والساحل والبر). تُعد المنطقة ممطرة إذا نال ٣٪ منها ملمًا فأكثر. الإطار الأخضر إصابة، والأحمر المتقطع مطر فاتنا، والأصفر المتقطع إنذار لم يتحقق. وتحتها توقيت كل منطقة: الصف البرتقالي ساعات توقعنا، والأزرق ساعات المطر المرصود.</p>
+        </div>
+        <div data-sec="report" class="card" id="ktCard" hidden>
+          <h3>الحرارة فوق المملكة</h3>
+          <div class="seg" id="ktLayer">
+            <button data-l="kt2" class="on">الحرارة السطحية</button><button data-l="kt5">حرارة ٥٠٠</button>
+          </div>
+          <div class="ksa-map" dir="ltr">
+            <div class="ksa-scroll" id="ktScroll"><div class="ksa-inner" id="ktInner"><img loading="lazy" id="ktFig" alt="الحرارة فوق المملكة" draggable="false"><i id="ktPin" class="ksa-pin" hidden></i></div></div>
+            <div class="ksa-zoom"><button id="ktIn" aria-label="تكبير">+</button><button id="ktOut" aria-label="تصغير" disabled>−</button></div>
+          </div>
+          <div id="ktCoord" class="ksa-coord" hidden></div>
+          <div id="ktNow" class="ksa-low" hidden></div>
+          <div class="mjo-time">
+            <input type="range" id="ktDay" min="0" max="15" value="0" dir="ltr" aria-label="اليوم">
+            <span id="ktDayLabel"></span>
+          </div>
+          <p class="hint" id="ktHint"></p>
         </div>
         <div data-sec="report" class="card" id="kwCard" hidden>
           <h3>الرياح</h3>
@@ -497,7 +514,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261216rs1"></script>
+<script src="app.js?v=20261217id3"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>
