@@ -2836,12 +2836,12 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // the fertility index and the river timetable drawn by the page itself (Fahad, 2 Dec 2026: «الخصب والنهر أولًا»,
   // after the oscillation charts): big Arabic labels on a phone, time running right to left, a tap opens the day/city
   const TX = (() => {
-    const C = { bg: "#171717", grid: "rgba(255,255,255,.07)", ink: "#f4f4f4", muted: "#8a8a8a", sea: "#4a86f5" };
+    const C = { bg: "#f6f4ef", grid: "rgba(19,41,61,.07)", ink: "#13293d", muted: "#5f6b76", sea: "#1f7a80" };
     const FONT = 'direction="ltr" font-family="IBM Plex Sans Arabic, Inter, -apple-system, Segoe UI, sans-serif"';
     // five components (Fahad, 16 Dec 2026: «الحدث الدافئ، إشارة MJO، الرطوبة، أخدود، روسبي»), stacked from the bottom
     // in his order; the MJO signal is one reading of the wheel/verdict (the old phase + isolated component merged)
-    const DRV = [["warm", "الحدث الدافئ", "#d86a6a"], ["mjo", "إشارة MJO", "#e0b14a"], ["pw", "الرطوبة", "#3fb8a6"],
-                 ["trough", "أخدود", "#6f9fd8"], ["ros", "روسبي", "#b48ad8"]];
+    const DRV = [["warm", "الحدث الدافئ", "#e05a47"], ["mjo", "إشارة MJO", "#f4a261"], ["pw", "الرطوبة", "#2f8f8f"],
+                 ["trough", "أخدود", "#13495a"], ["ros", "روسبي", "#8f1d3a"]];
     // rows written before the change carry the phase and the component apart: merge them the same way as the server
     const five = (r) => {
       const d = r.drv || {};
@@ -2865,8 +2865,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const i = rows.findIndex((r) => r.d === w.start), j = rows.findIndex((r) => r.d === w.end);
         if (i < 0 && j < 0) continue;
         const a = i < 0 ? 0 : i, b = j < 0 ? n - 1 : j;
-        g += `<rect x="${X(b) - slot / 2}" y="${top - 16}" width="${(b - a + 1) * slot}" height="${H - top - bot + 16}" rx="6" fill="rgba(74,134,245,.10)"/>`;
-        g += `<text x="${(X(a) + X(b)) / 2}" y="${top - 6}" font-size="10" fill="#7da8f7" text-anchor="middle">موجة ${dayN(w.peak || w.start)}</text>`;
+        g += `<rect x="${X(b) - slot / 2}" y="${top - 16}" width="${(b - a + 1) * slot}" height="${H - top - bot + 16}" rx="6" fill="rgba(224,90,71,.10)"/>`;
+        g += `<text x="${(X(a) + X(b)) / 2}" y="${top - 6}" font-size="10" fill="#e05a47" text-anchor="middle">موجة ${dayN(w.peak || w.start)}</text>`;
       }
       rows.forEach((r, i) => {
         let y0 = 0;
@@ -2876,16 +2876,16 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
           g += `<rect x="${X(i) - bw / 2}" y="${Y(y0 + v)}" width="${bw}" height="${Y(y0) - Y(y0 + v)}" fill="${col}" opacity="${sel == null || on ? .92 : .45}"/>`;
           y0 += v;
         }
-        g += `<text x="${X(i)}" y="${Y(r.total) - 5}" font-size="${on ? 12 : 10.5}" font-weight="700" fill="${on ? C.ink : "#c9d1db"}" text-anchor="middle">${num(r.total)}</text>`;
+        g += `<text x="${X(i)}" y="${Y(r.total) - 5}" font-size="${on ? 12 : 10.5}" font-weight="700" fill="${on ? C.ink : "#33414f"}" text-anchor="middle">${num(r.total)}</text>`;
         g += `<text x="${X(i)}" y="${H - bot + 14}" font-size="10" font-weight="${on ? 700 : 500}" fill="${on ? C.ink : C.muted}" text-anchor="middle">${dayN(r.d)}</text>`;
         g += `<text x="${X(i)}" y="${H - bot + 27}" font-size="8" fill="${C.muted}" text-anchor="middle">${wdS.format(dOf_(r.d)).replace("ال", "")}</text>`;
-        if (on) g += `<rect x="${X(i) - slot / 2 + 1}" y="${top - 18}" width="${slot - 2}" height="${H - top - bot + 48}" rx="7" fill="none" stroke="rgba(255,255,255,.35)"/>`;
+        if (on) g += `<rect x="${X(i) - slot / 2 + 1}" y="${top - 18}" width="${slot - 2}" height="${H - top - bot + 48}" rx="7" fill="none" stroke="rgba(19,41,61,.35)"/>`;
         g += `<rect class="tx-hit" data-i="${i}" x="${X(i) - slot / 2}" y="0" width="${slot}" height="${H}" fill="transparent"/>`;
       });
       const ex = rows.map((r, i) => [r.eng, i]).filter(([e]) => e != null);
       if (ex.length > 1) {
-        g += `<polyline points="${ex.map(([e, i]) => `${X(i)},${Y(e)}`).join(" ")}" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" pointer-events="none"/>`;
-        for (const [e, i] of ex) g += `<circle cx="${X(i)}" cy="${Y(e)}" r="3.2" fill="#fff" pointer-events="none"/>`;
+        g += `<polyline points="${ex.map(([e, i]) => `${X(i)},${Y(e)}`).join(" ")}" fill="none" stroke="#13293d" stroke-width="1.8" stroke-linejoin="round" pointer-events="none"/>`;
+        for (const [e, i] of ex) g += `<circle cx="${X(i)}" cy="${Y(e)}" r="3.2" fill="#13293d" pointer-events="none"/>`;
       }
       return g + "</svg>";
     }
@@ -2896,7 +2896,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         (r.eng != null ? `<div class="tx-eng">اجتماع المكونات فعلًا (قراءة كل ٣ ساعات): <b>${num(r.eng)}</b></div>` : "");
     }
     // ---- river timetable
-    const LV = [[150, "#2f6f8f", "ضعيف"], [250, "#3fb8a6", "نهر"], [400, "#e0b14a", "قوي"], [600, "#e0675a", "شديد"]];
+    const LV = [[150, "#86c6c0", "ضعيف"], [250, "#2f8f8f", "نهر"], [400, "#f4a261", "قوي"], [600, "#e05a47", "شديد"]];
     const lvOf = (v) => { let c = null; for (const l of LV) if (v != null && v >= l[0]) c = l; return c; };
     const hrAr = (iso) => { const h = +iso.slice(11, 13); return h === 0 ? "منتصف الليل" : h === 12 ? "الظهر" : `${num(h % 12)} ${h < 12 ? (h < 5 ? "فجرًا" : "صباحًا") : (h < 17 ? "عصرًا" : h < 19 ? "مساءً" : "ليلًا")}`; };
     function spells(v) {
@@ -2917,23 +2917,23 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       if (cur) { kf = (Date.parse(cur + ":00Z") - Date.parse(t[0] + ":00Z")) / 216e5; const k = Math.floor(kf + 1e-6); if (k >= 0 && k < n) jc = k; }
       let g = `<svg viewBox="0 0 ${W} ${H}" ${FONT} data-w="${W}" data-step="${step}" data-name="${nameW}" data-top="${top}" data-rh="${rh}" style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
       t.forEach((iso, j) => {
-        if (iso.slice(11, 13) === "00" && j) g += `<line x1="${X(j) + step / 2}" x2="${X(j) + step / 2}" y1="${top - 22}" y2="${H - 6}" stroke="rgba(255,255,255,.09)"/>`;
+        if (iso.slice(11, 13) === "00" && j) g += `<line x1="${X(j) + step / 2}" x2="${X(j) + step / 2}" y1="${top - 22}" y2="${H - 6}" stroke="rgba(19,41,61,.09)"/>`;
         if (iso.slice(11, 13) === "12") g += `<text x="${X(j)}" y="${top - 18}" font-size="10" fill="${C.muted}" text-anchor="middle">${wdS.format(dOf_(iso)).replace("ال", "")} ${dayN(iso)}</text>`;
       });
-      if (jc >= 0) g += `<rect x="${X(jc) - step / 2}" y="${top - 12}" width="${step}" height="${H - top + 6}" rx="4" fill="rgba(255,255,255,.07)"/>`;
+      if (jc >= 0) g += `<rect x="${X(jc) - step / 2}" y="${top - 12}" width="${step}" height="${H - top + 6}" rx="4" fill="rgba(19,41,61,.07)"/>`;
       rows.forEach((c, r) => {
         const y = top + r * rh + rh / 2, on = r === sel, lit = jc >= 0 && lvOf(c.v[jc]);
-        if (on) g += `<rect x="2" y="${y - rh / 2 + 1}" width="${W - 4}" height="${rh - 2}" rx="7" fill="rgba(255,255,255,.06)"/>`;
-        g += `<line x1="${L}" x2="${W - nameW}" y1="${y}" y2="${y}" stroke="#222a33" stroke-width="7" stroke-linecap="round"/>`;
+        if (on) g += `<rect x="2" y="${y - rh / 2 + 1}" width="${W - 4}" height="${rh - 2}" rx="7" fill="rgba(19,41,61,.06)"/>`;
+        g += `<line x1="${L}" x2="${W - nameW}" y1="${y}" y2="${y}" stroke="#e2ddd2" stroke-width="7" stroke-linecap="round"/>`;
         c.v.forEach((v, j) => { const l = lvOf(v); if (l) g += `<rect x="${X(j) - step * .46}" y="${y - 7}" width="${step * .92}" height="14" rx="3.5" fill="${l[1]}" opacity="${jc < 0 || j === jc ? 1 : .55}"/>`; });
         for (const s of spells(c.v)) if (s.b - s.a >= 1) g += `<text x="${X(s.pk)}" y="${y + .5}" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="middle">${num(c.v[s.pk])}</text>`;
         if (lit) g += `<circle cx="${W - nameW + 7}" cy="${y}" r="3.5" fill="${lit[1]}"/>`;
-        g += `<text x="${W - 6}" y="${y}" font-size="12" font-weight="${on || lit ? 700 : 600}" fill="${on || lit ? C.ink : jc >= 0 ? "#7c848d" : "#dfe5ec"}" text-anchor="end" dominant-baseline="middle">${c.n}</text>`;
+        g += `<text x="${W - 6}" y="${y}" font-size="12" font-weight="${on || lit ? 700 : 600}" fill="${on || lit ? C.ink : jc >= 0 ? "#7c848d" : "#33414f"}" text-anchor="end" dominant-baseline="middle">${c.n}</text>`;
       });
       if (jc >= 0) {
         const xl = X(kf);
-        g += `<line x1="${xl}" x2="${xl}" y1="${top - 12}" y2="${H - 4}" stroke="#fff" stroke-width="1.4" stroke-dasharray="3 3" opacity=".8"/>`;
-        g += `<text x="${xl}" y="${top - 2}" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">${hrAr(cur).replace("منتصف الليل", "١٢ ليلًا")}</text>`;
+        g += `<line x1="${xl}" x2="${xl}" y1="${top - 12}" y2="${H - 4}" stroke="#13293d" stroke-width="1.4" stroke-dasharray="3 3" opacity=".8"/>`;
+        g += `<text x="${xl}" y="${top - 2}" font-size="9" font-weight="700" fill="#13293d" text-anchor="middle">${hrAr(cur).replace("منتصف الليل", "١٢ ليلًا")}</text>`;
       }
       g += `<rect class="tx-tap" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
       return g + "</svg>";
@@ -2953,7 +2953,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const FKEY = DRV.map(([, lab, col]) => `<span><i style="background:${col}"></i>${lab}</span>`).join("") + `<span><i class="ln"></i>اجتماع المكونات</span>`;
     // ---- convection clock as a board (Fahad, 2 Dec 2026: «ساعة الحمل… مثل الخصب والنهر»): a row per zone, 8 cells per
     // day (3-hour frames, Makkah time), time right to left like the river timetable; colour = moisture and lift meeting
-    const CK = [[0.15, "#2f6f8f", "ضعيف"], [0.3, "#3fb8a6", "اجتماع"], [0.45, "#e0b14a", "قوي"], [0.6, "#e0675a", "قوي جدًا"]];
+    const CK = [[0.15, "#86c6c0", "ضعيف"], [0.3, "#2f8f8f", "اجتماع"], [0.45, "#f4a261", "قوي"], [0.6, "#e05a47", "قوي جدًا"]];
     const ckOf = (v) => { let c = null; for (const l of CK) if (v != null && v >= l[0]) c = l; return c; };
     const HRS = [0, 3, 6, 9, 12, 15, 18, 21];
     const hAr = (h) => h === 0 ? "منتصف الليل" : h === 12 ? "الظهر" : `${num(h % 12)} ${h < 12 ? (h < 5 ? "فجرًا" : "صباحًا") : (h < 17 ? "عصرًا" : h < 19 ? "مساءً" : "ليلًا")}`;
@@ -2965,23 +2965,23 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const kf = colOf(info.d[0] + "T00", 3, cur), jc = kf != null && kf >= 0 && kf < n ? Math.floor(kf + 1e-6) : -1;
       let g = `<svg viewBox="0 0 ${W} ${H}" ${FONT} data-w="${W}" data-step="${step}" data-name="${nameW}" data-top="${top}" data-rh="${rh}" style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
       info.d.forEach((d, k) => {
-        if (k) g += `<line x1="${X(k * 8) + step / 2}" x2="${X(k * 8) + step / 2}" y1="${top - 22}" y2="${H - 6}" stroke="rgba(255,255,255,.10)"/>`;
+        if (k) g += `<line x1="${X(k * 8) + step / 2}" x2="${X(k * 8) + step / 2}" y1="${top - 22}" y2="${H - 6}" stroke="rgba(19,41,61,.10)"/>`;
         g += `<text x="${X(k * 8 + 3.5)}" y="${top - 18}" font-size="10" fill="${C.muted}" text-anchor="middle">${wdS.format(dOf_(d)).replace("ال", "")} ${dayN(d)}</text>`;
         g += `<line x1="${X(k * 8 + 4) + step / 2}" x2="${X(k * 8 + 4) + step / 2}" y1="${top - 8}" y2="${top - 3}" stroke="#5d6773"/>`;   // noon
       });
-      if (jc >= 0) g += `<rect x="${X(jc) - step / 2}" y="${top - 2}" width="${step}" height="${H - top - 4}" rx="2" fill="rgba(255,255,255,.08)"/>`;
+      if (jc >= 0) g += `<rect x="${X(jc) - step / 2}" y="${top - 2}" width="${step}" height="${H - top - 4}" rx="2" fill="rgba(19,41,61,.08)"/>`;
       rows.forEach((z, r) => {
         const y = top + r * rh + rh / 2, on = r === sel, lit = jc >= 0 && ckOf(z.f[Math.floor(jc / 8)][jc % 8]);
-        if (on) g += `<rect x="2" y="${y - rh / 2 + 1}" width="${W - 4}" height="${rh - 2}" rx="7" fill="rgba(255,255,255,.06)"/>`;
-        g += `<line x1="${L}" x2="${W - nameW}" y1="${y}" y2="${y}" stroke="#222a33" stroke-width="7" stroke-linecap="round"/>`;
+        if (on) g += `<rect x="2" y="${y - rh / 2 + 1}" width="${W - 4}" height="${rh - 2}" rx="7" fill="rgba(19,41,61,.06)"/>`;
+        g += `<line x1="${L}" x2="${W - nameW}" y1="${y}" y2="${y}" stroke="#e2ddd2" stroke-width="7" stroke-linecap="round"/>`;
         z.f.forEach((fr, k) => fr.forEach((v, h) => { const l = ckOf(v), j = k * 8 + h;
           if (l) g += `<rect x="${X(j) - step * .5 + .4}" y="${y - 7}" width="${step - .8}" height="14" rx="2" fill="${l[1]}" opacity="${jc < 0 || j === jc ? 1 : .6}"/>`; }));
         if (lit) g += `<circle cx="${W - nameW + 7}" cy="${y}" r="3.5" fill="${lit[1]}"/>`;
-        g += `<text x="${W - 6}" y="${y}" font-size="11.5" font-weight="${on || lit ? 700 : 600}" fill="${on || lit ? C.ink : jc >= 0 ? "#7c848d" : "#dfe5ec"}" text-anchor="end" dominant-baseline="middle">${z.n}</text>`;
+        g += `<text x="${W - 6}" y="${y}" font-size="11.5" font-weight="${on || lit ? 700 : 600}" fill="${on || lit ? C.ink : jc >= 0 ? "#7c848d" : "#33414f"}" text-anchor="end" dominant-baseline="middle">${z.n}</text>`;
       });
       if (jc >= 0) {
         const xl = X(kf);
-        g += `<line x1="${xl}" x2="${xl}" y1="${top - 2}" y2="${H - 4}" stroke="#fff" stroke-width="1.3" stroke-dasharray="3 3" opacity=".8"/>`;
+        g += `<line x1="${xl}" x2="${xl}" y1="${top - 2}" y2="${H - 4}" stroke="#13293d" stroke-width="1.3" stroke-dasharray="3 3" opacity=".8"/>`;
       }
       g += `<rect class="tx-tap" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
       return g + "</svg>";
@@ -3004,7 +3004,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
           : `<p class="muted">لا تجتمع الرطوبة والرفع في ${z.n} خلال الأيام الخمسة.</p>`);
     }
     // ---- humidity column (Fahad, 2 Dec 2026): one city at a time, levels 1000 (bottom) to 500 hPa, 3-hourly, ECMWF
-    const RH = [[0, "#2a1d14"], [30, "#4a3420"], [45, "#3b4a4a"], [60, "#2f6f8f"], [75, "#3fb8a6"], [85, "#9be3c9"]];
+    const RH = [[0, "#e3cba3"], [30, "#f1e6cf"], [45, "#eef0e6"], [60, "#a9d8d3"], [75, "#2f8f8f"], [85, "#13495a"]];
     const rhCol = (v) => { let c = RH[0][1]; for (const [t, col] of RH) if (v >= t) c = col; return c; };
     function humSVG(info, c, cur) {
       const t = info.t, n = t.length, lv = info.lv, W = 360, labW = 34, L = 6, top = 30, rh = 22, H = top + lv.length * rh + 10;
@@ -3012,21 +3012,21 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const kf = colOf(t[0].slice(0, 13), 3, cur), jc = kf != null && kf >= -.5 && kf < n ? Math.max(0, Math.round(kf)) : -1;
       let g = `<svg viewBox="0 0 ${W} ${H}" ${FONT} data-w="${W}" data-step="${step}" data-name="${labW}" style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
       t.forEach((iso, j) => {
-        if (iso.slice(11, 13) === "00" && j) g += `<line x1="${X(j) + step / 2}" x2="${X(j) + step / 2}" y1="${top - 20}" y2="${H - 6}" stroke="rgba(255,255,255,.14)"/>`;
+        if (iso.slice(11, 13) === "00" && j) g += `<line x1="${X(j) + step / 2}" x2="${X(j) + step / 2}" y1="${top - 20}" y2="${H - 6}" stroke="rgba(19,41,61,.14)"/>`;
         if (iso.slice(11, 13) === "12") g += `<text x="${X(j)}" y="${top - 14}" font-size="10" fill="${C.muted}" text-anchor="middle">${wdS.format(dOf_(iso)).replace("ال", "")} ${dayN(iso)}</text>`;
       });
       lv.forEach((p, i) => {
         g += `<text x="${W - 4}" y="${Y(i) + rh / 2}" font-size="9" fill="${C.muted}" text-anchor="end" dominant-baseline="middle">${num(p)}</text>`;
         c.r.forEach((row, j) => {
           const v = row[i], x = X(j) - step / 2 + .5, y = Y(i) + 1;
-          g += v == null ? `<rect x="${x}" y="${y}" width="${step - 1}" height="${rh - 2}" fill="#3a2f25" opacity=".55"/>`
+          g += v == null ? `<rect x="${x}" y="${y}" width="${step - 1}" height="${rh - 2}" fill="#d8d2c4" opacity=".55"/>`
             : `<rect x="${x}" y="${y}" width="${step - 1}" height="${rh - 2}" rx="2" fill="${rhCol(v)}" opacity="${jc < 0 || j === jc ? 1 : .8}"/>`;
-          if (v != null && j === jc) g += `<text x="${X(j)}" y="${y + rh / 2 - 1}" font-size="7.5" font-weight="700" fill="${v >= 75 ? "#111" : "#fff"}" text-anchor="middle" dominant-baseline="middle">${num(v)}</text>`;
+          if (v != null && j === jc) g += `<text x="${X(j)}" y="${y + rh / 2 - 1}" font-size="7.5" font-weight="700" fill="${v >= 75 ? "#fff" : "#13293d"}" text-anchor="middle" dominant-baseline="middle">${num(v)}</text>`;
         });
       });
       const nb = lv.filter((_, i) => c.r.every((row) => row[i] == null)).length;
       if (nb) g += `<text x="${(W - labW) / 2}" y="${Y(0) + rh / 2 + (nb - 1) * -rh / 2}" font-size="9" fill="#9a8a76" text-anchor="middle" dominant-baseline="middle">تحت سطح الأرض</text>`;
-      if (jc >= 0) g += `<rect x="${X(jc) - step / 2}" y="${top - 3}" width="${step}" height="${lv.length * rh + 6}" rx="3" fill="none" stroke="#fff" stroke-width="1.2"/>`;
+      if (jc >= 0) g += `<rect x="${X(jc) - step / 2}" y="${top - 3}" width="${step}" height="${lv.length * rh + 6}" rx="3" fill="none" stroke="#13293d" stroke-width="1.2"/>`;
       g += `<rect class="tx-tap" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
       return g + "</svg>";
     }
@@ -3046,14 +3046,14 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         if (ks[j][0]) { const a = j; while (j + 1 < ks.length && ks[j + 1][0] === ks[a][0]) j++;
           const end = new Date(Date.parse(t[j] + ":00Z") + 3 * 3600e3).toISOString().slice(0, 16);
           const same = t[a].slice(0, 10) === end.slice(0, 10);
-          out.push(`<div class="tx-spell"><i style="background:${["", "#3b4a4a", "#2f6f8f", "#9be3c9"][ks[a][0]]}"></i>${fmtDayD.format(dOf_(t[a]))} ${hrAr(t[a])} إلى ${same ? "" : fmtDayD.format(dOf_(end)) + " "}${hrAr(end)}: ${ks[a][1]}.</div>`); }
+          out.push(`<div class="tx-spell"><i style="background:${["", "#eef0e6", "#a9d8d3", "#13495a"][ks[a][0]]}"></i>${fmtDayD.format(dOf_(t[a]))} ${hrAr(t[a])} إلى ${same ? "" : fmtDayD.format(dOf_(end)) + " "}${hrAr(end)}: ${ks[a][1]}.</div>`); }
         j++;
       }
       return `<div class="tx-day"><b>${c.n}</b><small class="muted">ضغط السطح نحو ${num(c.ps)} هكتوباسكال</small></div>` +
         (out.length ? out.join("") : `<p class="muted">العمود جاف فوق ${c.n} في الأيام الثلاثة: لا تشبع في أي طبقة.</p>`);
     }
     const CKEY = CK.map(([, col, lab]) => `<span><i style="background:${col}"></i>${lab}</span>`).join("");
-    const HKEY = [["#2a1d14", "جاف"], ["#3b4a4a", "٤٥٪"], ["#2f6f8f", "٦٠٪"], ["#3fb8a6", "٧٥٪"], ["#9be3c9", "تشبع ٨٥٪"]].map(([col, lab]) => `<span><i style="background:${col}"></i>${lab}</span>`).join("");
+    const HKEY = [["#e3cba3", "جاف"], ["#eef0e6", "٤٥٪"], ["#a9d8d3", "٦٠٪"], ["#2f8f8f", "٧٥٪"], ["#13495a", "تشبع ٨٥٪"]].map(([col, lab]) => `<span><i style="background:${col}"></i>${lab}</span>`).join("");
     return { five, fertSVG, fertDetail, rivSVG, rivDetail, spells, hrAr, KEY, FKEY, clockSVG, clockDetail, humSVG, humDetail, CKEY, HKEY, HRS };
   })();
   function txFert() {
@@ -3312,8 +3312,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // as the wet phases; our 25 seasons: phase 2 about 120 % of usual, 3-5 about 40 %), forecast amber
   const OSC = (() => {
     // shared minimal identity for the two oscillation charts
-    const C = { bg:"#171717", grid:"rgba(255,255,255,.07)", ring:"rgba(255,255,255,.16)", ink:"#f4f4f4", muted:"#8a8a8a",
-                sea:"#4a86f5", amber:"#e3ad55", red:"#ff6f61", fert:"rgba(74,134,245,.16)", fert2:"rgba(74,134,245,.07)", fertInk:"#7da8f7", fc:"#e3ad55", dwell:"#52cf8c" };
+    const C = { bg:"#f6f4ef", grid:"rgba(19,41,61,.07)", ring:"rgba(19,41,61,.16)", ink:"#13293d", muted:"#5f6b76",
+                sea:"#1f7a80", amber:"#1f7a80", red:"#e05a47", fert:"rgba(224,90,71,.16)", fert2:"rgba(224,90,71,.07)", fertInk:"#e05a47", fc:"#1f7a80", dwell:"#2f8f8f" };
     const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     const dm = (d) => `${+d.slice(8)} ${MON[+d.slice(5,7)-1]}`;
     function frame(R, size, sectors, labels) {
@@ -3349,7 +3349,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     function phaseChart(st, size=560) {
       const R = 3, ang = (p)=>[[180,225],[225,270],[270,315],[315,360],[0,45],[45,90],[90,135],[135,180]][p-1];
       const L = [];
-      for (let p = 1; p <= 8; p++) { const [a0,a1]=ang(p); L.push({a:(a0+a1)/2, r:2.75, t:String(p), fs:15, w:600, c:(st.supP||[7,8,1]).includes(p)?C.fertInk:p===2&&!st.supP?"#5f7fb8":"#5c5c5c"}); }
+      for (let p = 1; p <= 8; p++) { const [a0,a1]=ang(p); L.push({a:(a0+a1)/2, r:2.75, t:String(p), fs:15, w:600, c:(st.supP||[7,8,1]).includes(p)?C.fertInk:p===2&&!st.supP?"#f4a261":"#8a9199"}); }
       L.push({a:90,r:2.25,t:"W. PACIFIC",fs:10},{a:270,r:2.25,t:"INDIAN OCEAN",fs:10},{a:0,r:2.2,t:"MARITIME",fs:10},{a:180,r:2.2,t:"AFRICA",fs:10});
       const f = frame(R, size, st.supArc || (st.tv ? [[90,225]] : [[90,225],[225,270,C.fert2]]), L), {X,Y} = f; let g = f.g;
       const cl = (v)=>Math.max(-R+.05,Math.min(R-.05,v));
@@ -3388,7 +3388,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const X = (l)=>P + (nl(l)-lo0)/(lo1-lo0)*(W-2*P), y0 = 50, y1 = 112, yt = 66, yf = 96;
       let g = `<svg viewBox="0 0 ${W} ${H}" direction="ltr" font-family="Inter, -apple-system, Segoe UI, sans-serif" style="display:block;width:100%;background:${C.bg};border-radius:14px">`;
       const band = (a,b,fill)=>`<rect x="${X(a)}" y="${y0}" width="${X(b)-X(a)}" height="${y1-y0}" fill="${fill}"/>`;
-      g += band(-20,50,"rgba(74,134,245,.32)") + band(50,165,"rgba(255,255,255,.06)") + band(165,339.9,"rgba(74,134,245,.32)");
+      g += band(-20,50,"rgba(224,90,71,.2)") + band(50,165,"rgba(19,41,61,.06)") + band(165,339.9,"rgba(224,90,71,.2)");
       g += `<line x1="${X(-20)}" y1="${(yt+yf)/2}" x2="${X(339.9)}" y2="${(yt+yf)/2}" stroke="${C.bg}" stroke-opacity=".6"/>`;
       g += `<text x="${X(-18)}" y="${yt+4}" font-size="9" fill="${C.ink}" fill-opacity=".55">NOW</text><text x="${X(-18)}" y="${yf+4}" font-size="9" fill="${C.fc}" fill-opacity=".8">FCST</text>`;
       g += `<text x="${(X(165)+X(339))/2}" y="${y0-8}" text-anchor="middle" font-size="11" font-weight="700" fill="${C.fertInk}">SUPPORT</text>`;
@@ -3675,7 +3675,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     beltDayLabel: () => ["اللوحة الاستوائية الشاملة — النموذج الأمريكي", "حول الأرض من ٣٥ جنوبًا إلى ٣٥ شمالًا، والخطوط مراكز الموجات"],
     mjofDayLabel: () => [($("mjofLayer").querySelector(".on") || {}).dataset?.l === "mjop"
       ? "الأمطار المرتبطة بالتذبذب — النموذج الأمريكي" : "مكوّن التذبذب المعزول عند ٨٠٠ هكتوباسكال — النموذج الأمريكي",
-      "الأزرق يدعم الأمطار والأحمر يكبتها، فانظر إلى لون المملكة"],
+      "المرجاني يدعم الأمطار والفيروزي يكبتها، فانظر إلى لون المملكة"],
     waveDayLabel: () => ["موجات روسبي عند ٥٠٠ هكتوباسكال — النموذج الأمريكي", "الفيروزي أخدود منخفض والمرجاني مرتفع، والأسهم اتجاه الرياح"],
     rivDayLabel: () => ["النهر الجوي — النموذج الأوروبي", ""],
     rstDayLabel: () => ["العواصف الرعدية على مسار النهر — النموذج الأوروبي", ""],
@@ -4221,11 +4221,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // where the afternoon winds collide around Taif (Fahad, 17 Nov 2026): the Al-Hada / Ash-Shafa edge or east and
   // north-east of Taif; 7 days before today, today and 7 after (taifconv.py on the nightly run)
   const TC_WHERE = { edge: "التصادم على حافة الهدا والشفا", east: "التصادم شرق الطائف وشماله الشرقي (السيل والهضبة)", weak: "التصادم ضعيف حول الطائف", eastdry: "التصادم شمال الطائف وشرقه، والطاقة أعلى على الحواف فتقوى السحب عليها مع تقدم النهار" };
-  const TC_HINT_H = "البرتقالي والأحمر تصادم الرياح السطحية فوق المملكة في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا لتظهر تصادمات الليل والفجر فوق البحر والسهول، والخط المتقطع محور منطقة التصادم، والخطوط الرمادية اتجاه الرياح، والأعمدة تحت الخريطة قوة التصادم قرب المدن، من النموذج الأمريكي لليوم وما بعده. اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر، وكبّر الخريطة والمس أي موضع لترى إحداثياته. والسطر الأول تحت الخريطة لتلك الساعة، وما بعده قراءة اليوم حول الطائف بين ١١ صباحًا و١ ظهرًا.";
+  const TC_HINT_H = "الرملي فالمرجاني فالنبيذي تصادم الرياح السطحية فوق المملكة في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا لتظهر تصادمات الليل والفجر فوق البحر والسهول، والخط المتقطع محور منطقة التصادم، والخطوط الرمادية اتجاه الرياح، والأعمدة تحت الخريطة قوة التصادم قرب المدن، من النموذج الأمريكي لليوم وما بعده. اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر، وكبّر الخريطة والمس أي موضع لترى إحداثياته. والسطر الأول تحت الخريطة لتلك الساعة، وما بعده قراءة اليوم حول الطائف بين ١١ صباحًا و١ ظهرًا.";
   const TC_HINT = {
     line: "مؤشر واحد للمنطقة الغربية (الطائف ومكة وجدة والجموم والحرات وجنوب مكة والبحر الأحمر المجاور): أين أقوى تصادم للرياح السطحية بين ١١ صباحًا و١ ظهرًا. الموجب البرتقالي: التصادم على الطائف نفسه وهضبته وشماله الشرقي والحرات، فالسحب تنشأ فوق الهضبة ولا تنزل على الحافة. السالب الأزرق: التصادم على الحافة والجبال (الهدا والشفا وجبال جنوب مكة) وما تحتها من السهول (مكة والجموم). الفيروزي المموّج: التصادم فوق البحر نفسه، فالسحب بحرية تنشأ فوق البحر وقد تدخل على الساحل. النقطة الرمادية: لا تصادم يُذكر. الرقم فوق العمود قوة التصادم، والخط المتقطع اليوم وما بعده توقع من النموذج الأمريكي.",
     cape: "طاقة عدم الاستقرار السطحية في الساعة المختارة من النموذج الأمريكي، والخط المتقطع محور تصادم الرياح، والخطوط الباهتة اتجاه الرياح. التصادم فوق طاقة جيدة (٢٥٠ فأكثر) يعني سحبًا رعدية أقوى. انتقل بين الأيام بالسهمين، وكبّر الخريطة والمس أي موضع لترى إحداثياته وأقرب مكان له.",
-    day: "البرتقالي والأحمر تصادم الرياح السطحية فوق المملكة في الساعة المختارة (١١ صباحًا وقت نشوء السحب على الحافة غالبًا، ثم ينزاح التصادم مع العصر)، والخط المتقطع محور منطقة التصادم، والخطوط البيضاء اتجاه الرياح، والكنتور الرمادي ارتفاع ٩٠٠ و١٥٠٠ متر. انتقل بين الأيام بالسهمين: ٧ أيام مضت واليوم و٧ قادمة، من النموذج الأمريكي. كبّر الخريطة على أي منطقة لترى أماكن التصادم فيها، والمس أي موضع لترى إحداثياته. والسطر تحت الخريطة قراءة حول الطائف.",
+    day: "الرملي فالمرجاني فالنبيذي تصادم الرياح السطحية فوق المملكة في الساعة المختارة (١١ صباحًا وقت نشوء السحب على الحافة غالبًا، ثم ينزاح التصادم مع العصر)، والخط المتقطع محور منطقة التصادم، والخطوط البيضاء اتجاه الرياح، والكنتور الرمادي ارتفاع ٩٠٠ و١٥٠٠ متر. انتقل بين الأيام بالسهمين: ٧ أيام مضت واليوم و٧ قادمة، من النموذج الأمريكي. كبّر الخريطة على أي منطقة لترى أماكن التصادم فيها، والمس أي موضع لترى إحداثياته. والسطر تحت الخريطة قراءة حول الطائف.",
   };
 
   // zoom and tap on the Taif collision maps (Fahad, 17 Nov 2026): as the Kingdom map, and the tap also names the
@@ -4724,7 +4724,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // the upper (200 hPa) warm/cold event map was removed on 25 Nov 2026 (Fahad, after Dr. Khalid: «نحتاج فقط السطحية»);
   // the low-level event and its convective energy are two tabs, each with its own map
   const LW_HINT = "الحدث الدافئ والبارد قرب الأرض: حرارة الهواء ورطوبته معًا عند ٢ متر و٨٠٠ هكتوباسكال مقارنة بمعدل التاريخ (٢٠٢١-٢٠٢٥)، الثالثة عصرًا. الأحمر بيئة تهيئ للحمل العميق، والأزرق حدث بارد يكبته، والخطوط البيضاء الرياح عند ٨٠٠ هكتوباسكال. اختُبر على ٣٨٢ يومًا حول مكة وتهامة والطائف: في الحدث البارد (١ سالب أو أقل) لم يبلغ المطر ٢٠ ملم في أي يوم، فهو يلغي المطر في التقرير، أما الدافئ فمعزز يرفع الثقة مع المكونات الأخرى ولا يصنع مطرًا وحده. المس أي موضع لترى خط العرض وخط الطول.";
-  const LWD_HINT = "تغير مؤشر الحدث الدافئ والبارد قرب الأرض خلال ٢٤ ساعة حتى الثالثة عصرًا. البرتقالي اشتداد الحدث الدافئ أو ضعف البارد، والأزرق العكس.";
+  const LWD_HINT = "تغير مؤشر الحدث الدافئ والبارد قرب الأرض خلال ٢٤ ساعة حتى الثالثة عصرًا. المرجاني اشتداد الحدث الدافئ أو ضعف البارد، والفيروزي العكس.";
   const LWE_HINT = "طاقة الحمل في الحدث: مؤشر الحدث الدافئ والبارد قرب الأرض مضروبًا في جذر طاقة عدم الاستقرار (من ١٨٠ هكتوباسكال فوق الأرض إلى سطحها)، الثالثة عصرًا. الأحمر الداكن حدث دافئ معه طاقة عالية، أي هواء مهيأ للحمل العميق، والأزرق حدث بارد يكبت الحمل مهما كانت الطاقة. في اختبارنا لم تُضف الطاقة إلى المؤشر وحده إلا قليلًا، فهي تبيّن أين تتركز الطاقة داخل الحدث الدافئ. المس أي موضع لترى خط العرض وخط الطول.";
   // the index of a page day in the low-level event's own list of days
   const lwIdx = (st, k) => { const lw = st.lowwarm; const i = lw && lw.days ? lw.days.indexOf((st.days || [])[k]) : -1; return String(Math.max(0, i)).padStart(2, "0"); };
@@ -4790,11 +4790,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // at 2 m / 800 hPa over 45 N-45 S with the MJO sectors, its change, and the equatorial Indian Ocean wind at 800 hPa).
   // Maps fig/lwG_KK (index), lwGd_KK (24 h change), lwg_KK (7-day change); the tested reading st.lowwarm.pool.read
   const POOL_HINT = {
-    lwG: "مؤشر الحدث الدافئ والبارد: التقاء الهواء عند ٨٠٠ مضروبًا في دفء الهواء ورطوبته قرب الأرض. الأحمر حيث يلتقي الهواء الدافئ الرطب ويصعد فتتكون السحب العميقة، والأزرق حيث يهبط فيكبتها. حين يقوى الأحمر في القطاعين الغربيين (المحيط الهادئ والأمريكتين) يكون الأسبوع بعد ٣ إلى ٥ أيام أكثر مطرًا عندنا (٥١٪ مقابل ٢٦٪ في اختبار خمسة مواسم).",
-    wce: "الحدث حول قلب التذبذب: الدائرة البيضاء مركز القلب، والخط الأخضر طاقة الحمل المقترنة بالحدث، والأسهم رياح ٨٠٠. وعلى اليمين المؤشر على خط الاستواء لأيام التوقع، والخط الأسود مسار القلب: يبقى القلب في غلافه حتى يصير غلاف آخر أقوى منه بمرتين. القلب فوق المحيط الهندي والقارة البحرية والتذبذب كابح: الأسبوع بعد ٣ إلى ٧ أيام ممطر عندنا في ٢٣٪ إلى ٢٦٪ من المرات فقط، وحين يعبر شرق ١٤٠ شرقًا ترتفع إلى ٣١٪ إلى ٣٩٪، ومع تذبذب داعم إلى ٥٣٪ إلى ٥٨٪.",
-    lwGd: "تغير الحدث خلال ٢٤ ساعة: الأحمر اشتداد، والأزرق ضعف. العبرة بانتقاله بين القطاعات خلال أيام لا بتغير يوم واحد.",
+    lwG: "مؤشر الحدث الدافئ والبارد: التقاء الهواء عند ٨٠٠ مضروبًا في دفء الهواء ورطوبته قرب الأرض. المرجاني حيث يلتقي الهواء الدافئ الرطب ويصعد فتتكون السحب العميقة، والفيروزي حيث يهبط فيكبتها. حين يقوى المرجاني في القطاعين الغربيين (المحيط الهادئ والأمريكتين) يكون الأسبوع بعد ٣ إلى ٥ أيام أكثر مطرًا عندنا (٥١٪ مقابل ٢٦٪ في اختبار خمسة مواسم).",
+    wce: "الحدث حول قلب التذبذب: الدائرة البيضاء مركز القلب، والخط النبيذي المتقطع طاقة الحمل المقترنة بالحدث، والأسهم رياح ٨٠٠، والمرجاني حدث دافئ والفيروزي بارد. وعلى اليمين المؤشر على خط الاستواء لأيام التوقع، والخط الكحلي مسار القلب: يبقى القلب في غلافه حتى يصير غلاف آخر أقوى منه بمرتين. القلب فوق المحيط الهندي والقارة البحرية والتذبذب كابح: الأسبوع بعد ٣ إلى ٧ أيام ممطر عندنا في ٢٣٪ إلى ٢٦٪ من المرات فقط، وحين يعبر شرق ١٤٠ شرقًا ترتفع إلى ٣١٪ إلى ٣٩٪، ومع تذبذب داعم إلى ٥٣٪ إلى ٥٨٪.",
+    lwGd: "تغير الحدث خلال ٢٤ ساعة: المرجاني اشتداد، والفيروزي ضعف. العبرة بانتقاله بين القطاعات خلال أيام لا بتغير يوم واحد.",
     lwg: "تغير الحدث خلال أسبوع: يظهر انتقال الدفء شرقًا، وهو يسبق موجات المطر عندنا بنحو أسبوع.",
-    lwc: "طاقة الحمل تحت الحدث: الأحمر طاقة تتحول إلى سحب عميقة، والأزرق طاقة مكبوتة.",
+    lwc: "طاقة الحمل تحت الحدث: المرجاني طاقة تتحول إلى سحب عميقة، والفيروزي طاقة مكبوتة.",
   };
   const P = { layer: "lwG" };
   const lonLab = (i) => { const l = ((i % 360) + 360) % 360; return l === 0 || l === 180 ? `${num(l)}°` : l < 180 ? `${num(l)} شرقًا` : `${num(360 - l)} غربًا`; };
@@ -4819,25 +4819,25 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const vs = u.map((x) => x[1]), lo = Math.floor(Math.min(-o.lim, ...vs)), hi = Math.ceil(Math.max(o.lim, ...vs));
     const X = (i) => L + i / (u.length - 1) * (W - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B), y0 = Y(0);
     const it = iT - s0;
-    let g = `<svg viewBox="0 0 ${W} ${H}" direction="ltr" font-family="Inter, -apple-system, Segoe UI, sans-serif" style="background:#171717;border-radius:14px;touch-action:none" id="${p}Svg">`;
-    g += `<text x="${L}" y="14" font-size="10.5" fill="#e9edf1" font-weight="600">${o.title}</text>`;
-    for (const v of [lo, 0, hi]) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v === 0 ? .3 : .07}"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#8d96a0">${v < 0 ? "−" + -v : v}</text>`;
+    let g = `<svg viewBox="0 0 ${W} ${H}" direction="ltr" font-family="Inter, -apple-system, Segoe UI, sans-serif" style="background:#f6f4ef;border-radius:14px;touch-action:none" id="${p}Svg">`;
+    g += `<text x="${L}" y="14" font-size="10.5" fill="#13293d" font-weight="600">${o.title}</text>`;
+    for (const v of [lo, 0, hi]) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#13293d" stroke-opacity="${v === 0 ? .3 : .07}"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#8d96a0">${v < 0 ? "−" + -v : v}</text>`;
     // red above zero (westerly), blue below (easterly); the run's days lighter
     const area = (a, b2, pos, op) => {
       if (b2 <= a) return "";
       let pts = `${X(a).toFixed(1)},${y0} `;
       for (let i = a; i <= b2; i++) pts += `${X(i).toFixed(1)},${Y(pos ? Math.max(0, u[i][1]) : Math.min(0, u[i][1])).toFixed(1)} `;
-      return `<polygon points="${pts}${X(b2).toFixed(1)},${y0}" fill="${pos ? "#e0533d" : "#3d74e0"}" fill-opacity="${op}"/>`;
+      return `<polygon points="${pts}${X(b2).toFixed(1)},${y0}" fill="${pos ? "#e05a47" : "#1f7a80"}" fill-opacity="${op}"/>`;
     };
     g += area(0, Math.min(it, u.length - 1), true, .9) + area(0, Math.min(it, u.length - 1), false, .9);
     g += area(it, u.length - 1, true, .4) + area(it, u.length - 1, false, .4);
-    g += `<text x="${L + 3}" y="${T + 9}" font-size="8.5" fill="#e0533d">WESTERLY</text><text x="${L + 3}" y="${H - B - 4}" font-size="8.5" fill="#6f9cf0">EASTERLY</text>`;
+    g += `<text x="${L + 3}" y="${T + 9}" font-size="8.5" fill="#e05a47">WESTERLY</text><text x="${L + 3}" y="${H - B - 4}" font-size="8.5" fill="#1f7a80">EASTERLY</text>`;
     // month ticks
     let lastM = -1;
     u.forEach((x, i) => { const d = new Date(x[0] + "T12:00:00"); if (d.getDate() === 1 || (i === 0 && d.getDate() < 25)) { if (d.getMonth() !== lastM) { lastM = d.getMonth(); g += `<line x1="${X(i)}" x2="${X(i)}" y1="${H - B}" y2="${H - B + 3}" stroke="#8d96a0"/><text x="${X(i)}" y="${H - 9}" text-anchor="${i === 0 ? "start" : "middle"}" font-size="9" fill="#8d96a0">${MON_EN[d.getMonth()]}</text>`; } } });
-    g += `<line x1="${X(it)}" x2="${X(it)}" y1="${T}" y2="${H - B}" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/><text x="${X(it)}" y="${T - 2}" text-anchor="middle" font-size="8.5" fill="#cfd5dc">TODAY</text>`;
+    g += `<line x1="${X(it)}" x2="${X(it)}" y1="${T}" y2="${H - B}" stroke="#13293d" stroke-opacity=".35" stroke-dasharray="3 3"/><text x="${X(it)}" y="${T - 2}" text-anchor="middle" font-size="8.5" fill="#cfd5dc">TODAY</text>`;
     const is = UW.sel - s0;
-    g += `<line x1="${X(is)}" x2="${X(is)}" y1="${T}" y2="${H - B}" stroke="#f0b468" stroke-width="1.6"/><circle cx="${X(is)}" cy="${Y(u[is][1])}" r="3.5" fill="#f0b468"/>`;
+    g += `<line x1="${X(is)}" x2="${X(is)}" y1="${T}" y2="${H - B}" stroke="#13293d" stroke-width="1.6"/><circle cx="${X(is)}" cy="${Y(u[is][1])}" r="3.5" fill="#13293d"/>`;
     g += "</svg>";
     const chips = wins.map((w) => `<button type="button" data-w="${w}" class="${w === UW.win ? "on" : ""}">${w === 30 ? "شهر" : w === 90 ? "٣ أشهر" : "٤ أشهر"}</button>`).join("");
     const x = all[UW.sel], v = x[1];
@@ -4861,7 +4861,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const lev = pool.u_lev || 800;
     windStrip({ box: "poolWind", p: "uw", S: UW, all: pool.u, d0, lim: 3,
       title: `Equatorial Indian Ocean zonal wind, ${lev} hPa (m/s, 10S-10N, 50-100E)`,
-      note: `الرياح الاستوائية عند ${num(lev)} فوق المحيط الهندي بين خطي عرض ١٠ جنوبًا و١٠ شمالًا. الأحمر فوق الصفر رياح غربية، والأزرق تحته رياح شرقية، والجزء الفاتح بعد «اليوم» توقع النموذج. حين تنشط الرياح الغربية يكون الحمل الحراري متركزًا فوق المحيط الهندي وشرقه بعيدًا عنا، وحين تنهار وتتحول شرقية يعود النشاط نحو الجزيرة العربية وتزيد فرص المطر عندنا بعد نحو ٣ إلى ٧ أيام. هذا المخطط يقول متى ينتهي الكبح. حرّك المؤشر لترى اتجاه الرياح في أي يوم.` });
+      note: `الرياح الاستوائية عند ${num(lev)} فوق المحيط الهندي بين خطي عرض ١٠ جنوبًا و١٠ شمالًا. المرجاني فوق الصفر رياح غربية، والفيروزي تحته رياح شرقية، والجزء الفاتح بعد «اليوم» توقع النموذج. حين تنشط الرياح الغربية يكون الحمل الحراري متركزًا فوق المحيط الهندي وشرقه بعيدًا عنا، وحين تنهار وتتحول شرقية يعود النشاط نحو الجزيرة العربية وتزيد فرص المطر عندنا بعد نحو ٣ إلى ٧ أيام. هذا المخطط يقول متى ينتهي الكبح. حرّك المؤشر لترى اتجاه الرياح في أي يوم.` });
     const pac = pool.pac;
     $("pacWind").hidden = !(pac && pac.u && pac.u.length > 5);
     if ($("pacWind").hidden) return;
@@ -5418,11 +5418,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     g += `<line x1="${L}" x2="${W - Rm}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" opacity=".3"/>`;
     if (today >= 0) g += `<line x1="${x(today)}" x2="${x(today)}" y1="${T}" y2="${T + ih}" stroke="currentColor" stroke-dasharray="3 3" opacity=".5"/>`;
     const line = (A, c) => `<polyline fill="none" stroke="${c}" stroke-width="1.8" points="${A.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
-    g += line(K, "#e0795a") + line(R, "#1f5fa8");
+    g += line(K, "#e05a47") + line(R, "#1f7a80");
     [vr, 0, -vr].forEach((v) => { g += `<text x="${L - 4}" y="${y(v) + 3}" font-size="9" text-anchor="end" fill="currentColor" opacity=".7">${v < 0 ? "−" + num(Math.round(-v)) : num(Math.round(v))}</text>`; });
     D.forEach((d, i) => { if (+d.slice(8) === 1 || i === today) g += `<text x="${x(i)}" y="${H - 6}" font-size="9" text-anchor="middle" fill="currentColor" opacity=".7">${num(+d.slice(8))}/${num(+d.slice(5, 7))}</text>`; });
-    g += `<rect x="${W - 18}" y="5" width="12" height="3" fill="#1f5fa8"/><text x="${W - 22}" y="10" font-size="9" text-anchor="end" fill="currentColor">روسبي</text>`;
-    g += `<rect x="${W - 70}" y="5" width="12" height="3" fill="#e0795a"/><text x="${W - 74}" y="10" font-size="9" text-anchor="end" fill="currentColor">كلفن</text>`;
+    g += `<rect x="${W - 18}" y="5" width="12" height="3" fill="#1f7a80"/><text x="${W - 22}" y="10" font-size="9" text-anchor="end" fill="currentColor">روسبي</text>`;
+    g += `<rect x="${W - 70}" y="5" width="12" height="3" fill="#e05a47"/><text x="${W - 74}" y="10" font-size="9" text-anchor="end" fill="currentColor">كلفن</text>`;
     g += `<text x="${L}" y="10" font-size="9" text-anchor="start" fill="currentColor" opacity=".7">فوق المملكة، السالب داعم</text>`;
     $("twChart").innerHTML = g + "</svg>";
   }
@@ -5511,7 +5511,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   const KW_PTS = [["مكة والطائف", 21.45, 40.1], ["أبها", 18.22, 42.5], ["الرياض", 24.7, 46.7], ["تبوك", 28.4, 36.6]];
   const DV = {
     ocCard: { sl: "ocDay", wheel: false,
-      how: "حرّك الأيام وراقب موضع اللون الأحمر على خط الاستواء ونقطة العجلة في الأسفل: إذا انتقلا إلى غرب الهادئ ثم أفريقيا (الأطوار ٧ و٨ و١) اقترب دعم أمطارنا، وإذا بقيا فوق المحيط الهندي (٢ و٣ و٤) استمر الكبح.",
+      how: "حرّك الأيام وراقب موضع اللون المرجاني على خط الاستواء ونقطة العجلة في الأسفل: إذا انتقلا إلى غرب الهادئ ثم أفريقيا (الأطوار ٧ و٨ و١) اقترب دعم أمطارنا، وإذا بقيا فوق المحيط الهندي (٢ و٣ و٤) استمر الكبح.",
       read(d) {
         const p = whAt(d); if (!p) return null;
         const c = wheelCls(p), row = (((M.st.lowwarm || {}).pool || {}).rows || []).find((x) => x.d === d), S = row && row.sec;
@@ -5521,7 +5521,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         return { tone: DV_TONE[c], t: t + "." };
       } },
     phCard: { sl: "phDay", wheel: false,
-      how: "حرّك الشريط ليمشي التوقع يومًا بعد يوم، وانظر أين تقع النقطة الأخيرة: داخل القوس الأزرق (الأطوار ٧ و٨ و١) دعم لأمطارنا، وفي ٢ و٣ و٤ كبح، وداخل الدائرة المتقطعة ضعف لا يُعتمد عليه.",
+      how: "حرّك الشريط ليمشي التوقع يومًا بعد يوم، وانظر أين تقع النقطة الأخيرة: داخل القوس المرجاني (الأطوار ٧ و٨ و١) دعم لأمطارنا، وفي ٢ و٣ و٤ كبح، وداخل الدائرة المتقطعة ضعف لا يُعتمد عليه.",
       read(d) {
         const p = whAt(d); if (!p) return null;
         const c = wheelCls(p), k = dayDiff(d);
@@ -5530,7 +5530,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
           : `الطور ${num(p.phase)} فوق ${AR_AREA[p.phase]} بسعة ${num(p.amp, 2)}، ${WCLS_AR[c]}`) + conf + "." };
       } },
     hovCard: { sl: "phDay", wheel: false,
-      how: "اقرأه من الأعلى إلى الأسفل يومًا بعد يوم، وتابع اللون الأحمر: إذا عبر الخط المتقطع من جانب المحيط الهندي إلى جانب الهادئ والأطلسي فتلك علامة مبكرة لأسبوع أكثر مطرًا بعد ٧ إلى ١٠ أيام. الخط البرتقالي هو اليوم المختار في مخطط الأطوار فوقه.",
+      how: "اقرأه من الأعلى إلى الأسفل يومًا بعد يوم، وتابع اللون المرجاني: إذا عبر الخط المتقطع من جانب المحيط الهندي إلى جانب الهادئ والأطلسي فتلك علامة مبكرة لأسبوع أكثر مطرًا بعد ٧ إلى ١٠ أيام. الخط المرجاني هو اليوم المختار في مخطط الأطوار فوقه.",
       read(d) {
         const H = hovCard.H, r = H && (H.rows || []).find((x) => x.d === d); if (!r || !r.s) return null;
         const ks = ["E1", "E2", "W1", "W2"], i = r.s.indexOf(Math.max(...r.s));
@@ -5549,7 +5549,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         return { tone, t: t + "." };
       } },
     poolCard: { sl: "poolDay", wheel: false,
-      how: "اختر الطبقة من الأزرار ثم حرّك الأيام: الأحمر حدث دافئ يساعد على السحب، والأزرق بارد يكبتها. المهم موضع الأحمر على خط الاستواء: فوق الهادئ وأفريقيا يقرّب الدعم، وفوق المحيط الهندي يبعده. والمخططان تحت الخريطة يقولان متى ينتهي الكبح ومتى يقترب الدعم.",
+      how: "اختر الطبقة من الأزرار ثم حرّك الأيام: المرجاني حدث دافئ يساعد على السحب، والفيروزي بارد يكبتها. المهم موضع المرجاني على خط الاستواء: فوق الهادئ وأفريقيا يقرّب الدعم، وفوق المحيط الهندي يبعده. والمخططان تحت الخريطة يقولان متى ينتهي الكبح ومتى يقترب الدعم.",
       read(d) {
         const pool = (M.st.lowwarm || {}).pool, row = pool && (pool.rows || []).find((x) => x.d === d);
         if (!row || row.wcls == null) return null;
@@ -5566,7 +5566,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         return { tone, t: t + ".", x: row._sub ? row._sub + "." : "" };
       } },
     twCard: { sl: "twDay",
-      how: "انظر إلى لون المملكة في اللوحتين وحرّك الأيام: الأزرق تباعد في الأعلى يساعد الهواء على الصعود، والأحمر يكبته. روسبي تتحرك غربًا وكلفن شرقًا، فتابع متى يصل الأزرق إلينا. وهي عامل مساعد لا يكفي وحده للمطر.",
+      how: "انظر إلى لون المملكة في اللوحتين وحرّك الأيام: المرجاني تباعد في الأعلى يساعد الهواء على الصعود، والفيروزي يكبته. روسبي تتحرك غربًا وكلفن شرقًا، فتابع متى يصل المرجاني إلينا. وهي عامل مساعد لا يكفي وحده للمطر.",
       read(d) {
         const T = M.st.tw, i = T && T.days ? T.days.indexOf(d) : -1; if (i < 0) return null;
         const ro = T.ros_ksa[i], ke = T.kel_ksa[i], rr = T.ros_ref || 1, kr = T.kel_ref || 1;
@@ -5658,7 +5658,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         return { tone, t: t + ".", x: `عند ${lev === "7" ? "٧٠٠" : "٥٠٠"} في الثالثة عصرًا: ${out.join("، ")}.` };
       } },
     tcCard: { sl: "tcDay", move: ["tcNow"], wheel: false, fert: false, win: false,
-      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات: البرتقالي والأحمر حيث تتصادم الرياح السطحية فيصعد الهواء. التصادم فوق طاقة عدم استقرار جيدة يعني سحبًا رعدية، وعلى الحافة (الهدا والشفا) قد تنحدر السحب نحو مكة. الحكم أعلاه لليوم، وما بعده للساعة المعروضة وتفاصيلها.",
+      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات: الرملي فالمرجاني فالنبيذي حيث تتصادم الرياح السطحية فيصعد الهواء. التصادم فوق طاقة عدم استقرار جيدة يعني سحبًا رعدية، وعلى الحافة (الهدا والشفا) قد تنحدر السحب نحو مكة. الحكم أعلاه لليوم، وما بعده للساعة المعروضة وتفاصيلها.",
       read(d) {
         const T = M.st.taifc, r = T && (T.rows || []).find((x) => x.d === d); if (!r || !r.where) return null;
         const w = r.where === "east" && r.fuel === false ? "eastdry" : r.where;
@@ -5691,7 +5691,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         return { tone, t: `عصر هذا اليوم: ${t}.` };
       } },
     rsCard: { sl: "rsDay", move: ["rsNow"], wheel: false, fert: false, win: false,
-      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات: الأسهم الذهبية رياح جنوبية تحمل هواء البحر الدافئ الرطب نحو السواحل، والزرقاء شمالية تكبته، والخط الأبيض حيث تلتقيان؛ ما جنوبه أوفر حظًا بالسحب الساحلية. الحكم أعلاه لعصر اليوم، والسطر بعده للساعة المعروضة.",
+      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات: الأسهم المرجانية رياح جنوبية تحمل هواء البحر الدافئ الرطب نحو السواحل، والفيروزية شمالية تكبته، والخط النبيذي حيث تلتقيان؛ ما جنوبه أوفر حظًا بالسحب الساحلية. الحكم أعلاه لعصر اليوم، والسطر بعده للساعة المعروضة.",
       read(d) {
         const r = dayRow(M.st.rsflow, d); if (!r || !r.text) return null;
         const tone = (r.score || 0) > 0 ? "wet" : r.north === "blocked" && !r.south ? "dry" : "mid";
