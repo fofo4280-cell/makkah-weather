@@ -252,7 +252,12 @@ def explain(kind, f):
     return []
 
 
-def draw(path, kind, f, lws=(), trough=None, width_px=1000, when=None, model="الأوروبي"):
+def draw(path, kind, f, lws=(), trough=None, width_px=1000, when=None, model="الأوروبي", hour=15, run=None):
+    import mapid
+    if mapid.ON and when is not None:
+        # our identity (Fahad 17 Dec 2026, «عدل جميع الخرائط في الموقع بنفس الهوية»): mapid.kingdom
+        src = mapid.run_txt("GFS" if kind in GFS_KINDS or model == "الأمريكي" else "ECMWF", run)
+        return mapid.kingdom(path, kind, f, mapid.when_txt(when, hour), src)
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -516,6 +521,10 @@ def wind_pack(f, keys=("u7", "v7", "u5", "v5")):
 # 144 h, then 6-hourly: 3 AM, 9 AM, 3 PM, 9 PM Makkah), never interpolated in time. Files <kind>h_KK_HH.webp
 # (krh7h, krh5h, kt5h; KK = the index in ksa days). out["hrs"][k] = [{h, t: {kind: first explanation line}}].
 HKINDS = ("krh7", "krh5", "kt5")
+# the winds every 3 hours too (Fahad 17 Dec 2026: «اعد حركة 3 ساعات لخرائط الرطوبة والرياح»): kw7h/kw5h from GFS (the
+# winds stay GFS, 20 Nov 2026) at the same hours as the humidity frames, so one slider plays both
+WKINDS = ("kw7", "kw5")
+WIND_HOURLY = True
 HOURS8 = (0, 3, 6, 9, 12, 15, 18, 21)
 HFIELDS = [("rh7", r":RH:700 mb:"), ("rh5", r":RH:500 mb:"), ("t5", r":TMP:500 mb:")]
 _H = {}
@@ -537,9 +546,17 @@ def _hour_frame(job):
         f["t5"] = f["t5"] - 273.15
         f.update(g["static"])
         t = {}
-        for kind in HKINDS:
+        kinds = list(HKINDS)
+        if WIND_HOURLY and g.get("gfs"):
+            try:
+                gfs_winds(f, g["gfs"], g["cycle"], fh)
+                kinds += list(WKINDS)
+            except Exception as e:  # noqa: BLE001
+                print("kingdom hourly winds failed", d, h, repr(e)[:120], flush=True)
+        for kind in kinds:
             pth = os.path.join(out_fig, f"{kind}h_{k:02d}_{h:02d}.png")
-            draw(pth, kind, f, width_px=1400, when=_d.fromisoformat(d), model="الأوروبي")
+            draw(pth, kind, f, width_px=1400, when=_d.fromisoformat(d), model="الأمريكي" if kind in WKINDS else "الأوروبي",
+                 hour=h, run=g["cycle"])
             from PIL import Image
             Image.open(pth).convert("RGB").save(pth[:-4] + ".webp", "WEBP", quality=78, method=4)
             os.remove(pth)
@@ -565,7 +582,7 @@ def hourly(gfs_fields, cycle, out_fig, out, procs=2, log=print):
     s = gfs_fields(cycle, 0, res="0p25", fields=STATIC)
     la = np.linspace(90, -90, s["hgt"].shape[0])
     lo = np.linspace(0, 360, s["hgt"].shape[1], endpoint=False)
-    _H.update(src=ecmwf.fields_like_gfs(gfs_fields), cycle=cycle,
+    _H.update(src=ecmwf.fields_like_gfs(gfs_fields), cycle=cycle, gfs=gfs_fields,
               static={k: cut(a, la, lo)[0] for k, a in s.items()})
     jobs = []
     for k, d in enumerate(out["days"]):
