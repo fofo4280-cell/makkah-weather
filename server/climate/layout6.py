@@ -425,7 +425,7 @@ def s_window(X):
     if core:
         B.append({"p": "حركة القلب: " + core.removeprefix("و")})
     g = X.get("wglimpses") or []
-    if g:
+    if g and not X.get("glimpses"):     # the summary's «لمحات» already name them (no repetition)
         B.append({"p": "فرص يوم واحد لا ترقى إلى موجة: " + "؛ و".join(g[:3]) + "."})
     B.append({"note": "الجواب نفسه في أعلى تبويب المصدر المداري."})
     return sec(HEAD[4], KIND[4], B)
