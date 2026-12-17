@@ -713,3 +713,221 @@ def _midwave(path, zp, lat, lon, marks, extent, vmax, day, src):
     fig.savefig(path, facecolor=P["paper"])
     plt.close(fig)
     D._shrink(path, 256, True)
+
+
+# ------------------------------------------------------------------ the warm/cold event around the globe (lowwarm lw*)
+# (Fahad 17 Dec 2026: «عجلة التذبذب، الحدث الدافئ والبارد، القلب … جميع خرائط الموقع انقلها للهوية الجديدة … لا تترك
+# شيء»): coral = warm event (deep convection favoured), teal = cold event; the four sectors as bars under the map.
+GLOBE_HEAD = {"lwG": ("WARM / COLD EVENT", "index (2 m / 800 hPa), 24 h mean"),
+              "lwGd": ("WARM / COLD EVENT  ·  24-HOUR CHANGE", "index change since the day before"),
+              "lwg": ("WARM / COLD EVENT  ·  7-DAY CHANGE", "index change over the week"),
+              "lwc": ("CONVECTIVE ENERGY UNDER THE EVENT", "sqrt CAPE x warm/cold event index")}
+GLOBE_SECT = [("MJO-EAST 1", 0, 90), ("MJO-EAST 2", 90, 180), ("MJO-WEST 1", 180, 270), ("MJO-WEST 2", 270, 360)]
+
+
+def _ll(lo, la):
+    return f"{_lon_txt(lo)} {abs(la):.0f}°{'N' if la >= 0 else 'S'}"
+
+
+def globe(path, field, kind, u=None, v=None, day=None, src="GFS", vmax=30.0, pool=None):
+    with plt.rc_context({"font.family": FAM}):
+        return _globe(path, field, kind, u, v, day, src, vmax, pool)
+
+
+def _globe(path, field, kind, u, v, day, src, vmax, pool):
+    import cartopy.crs as ccrs
+    from matplotlib.axes import Axes
+    from scipy.ndimage import gaussian_filter
+    ny = field.shape[0]
+    la_all = np.linspace(90, -90, ny) if ny == 181 else np.linspace(45, -45, ny)
+    f_all = gaussian_filter(np.nan_to_num(field), 2.1, mode=("nearest", "wrap"))
+    top = 60 if ny == 181 else 45
+    j = (la_all <= top) & (la_all >= -top)
+    la, f = la_all[j], f_all[j]
+    lo = np.arange(f.shape[1]) * 360.0 / f.shape[1]
+    lvl = kind in ("lwG", "lwc")
+    # the cards: share of the band in a warm event (or strengthening), the warm and the cold peak (45 N .. 45 S)
+    b = (la <= 45) & (la >= -45)
+    fb_, lb = field[j][b], la[b]
+    w = np.cos(np.radians(lb))[:, None] * np.ones_like(fb_)
+    share = round(100 * float((w * (fb_ > 0)).sum() / w.sum()))
+    jx, ix = np.unravel_index(int(np.nanargmax(fb_)), fb_.shape)
+    jn, i_n = np.unravel_index(int(np.nanargmin(fb_)), fb_.shape)
+    fmt = (lambda q: f"{q:+.0f}") if vmax >= 100 else (lambda q: f"{q:+.1f}")
+    cards = [("Warm event over" if lvl else "Strengthening over", f"{share} %", "of the band 45°N-45°S", P["ink"]),
+             ("Warm peak" if lvl else "Largest rise", fmt(float(fb_[jx, ix])), _ll(lo[ix], lb[jx]), P["coral"]),
+             ("Cold peak" if lvl else "Largest fall", fmt(float(fb_[jn, i_n])), _ll(lo[i_n], lb[jn]), P["teal"])]
+    if pool is not None:
+        cards.append(("Warm pool", fmt(float(pool)), "110-150°E, 10°S-10°N",
+                      P["coral"] if pool > 0 else P["teal"]))
+    t_, s_ = GLOBE_HEAD.get(kind, (kind, ""))
+    sub = (f"{day}   ·   " if day else "") + f"{src}   ·   {s_}"
+    width_in, hdr_in, bot_in = 14.0, 1.3, 2.0
+    map_w = .96
+    map_h_in = width_in * map_w * (2 * top) / 360
+    H = hdr_in + map_h_in + bot_in + .15
+    fig = plt.figure(figsize=(width_in, H), dpi=140, facecolor=P["paper"])
+    D.header(fig, 18, t_, sub, cards, hdr_in / H)
+    pc, pc180 = ccrs.PlateCarree(), ccrs.PlateCarree(central_longitude=180)
+    ax = fig.add_axes([(1 - map_w) / 2, (bot_in + .05) / H, map_w, map_h_in / H], projection=pc180)
+    ax.set_extent([-180, 179.99, -top, top], crs=pc180)
+    _geo_ground(ax, pc, None, "110m")
+    cm = ramp(TROUGH_RIDGE)          # teal (cold, negative) -> paper -> coral (warm, positive)
+    fw = np.hstack([f, f[:, :1]])
+    fine = zoom(fw, 3, order=3)
+    rg = cm(np.clip((fine + vmax) / (2 * vmax), 0, 1))
+    rg[..., 3] = np.clip(np.abs(fine) / (vmax * .4), 0, 1) * .88
+    ax.imshow(rg, extent=[-180, 180, la[-1], la[0]], origin="upper", interpolation="bilinear", transform=pc180, zorder=1)
+    if u is not None and u.shape[0] == ny:
+        uu, vv = u[j][::-1], v[j][::-1]
+        spd = np.hypot(uu, vv)
+        lw = np.clip(.25 + 1.1 * spd / max(float(np.nanpercentile(spd, 98)), 1e-6), .25, 1.3)
+        xs = np.arange(uu.shape[1]) * 360.0 / uu.shape[1] - 180.0
+        Axes.streamplot(ax, xs, la[::-1], uu, vv, density=(3.6, 1.4), color=(*to_rgb(P["ink"]), .45), linewidth=lw * .6,
+                        arrowsize=.45, arrowstyle="-|>", minlength=.12, zorder=3)
+    ax.plot([0, 359.9], [0, 0], color=P["muted"], lw=.6, transform=pc, zorder=4)
+    for a_, b2, c_, n_ in ((-15, 15, None, None),):
+        for y_ in (a_, b2):
+            ax.plot([0, 359.9], [y_, y_], color=P["line"], lw=.5, ls=(0, (3, 3)), transform=pc, zorder=4)
+    for nm, a_, b2 in GLOBE_SECT:
+        ax.plot([a_, a_], [-top, top], color=P["muted"], lw=.5, ls=(0, (4, 3)), alpha=.7, transform=pc, zorder=4)
+        ax.text((a_ + b2) / 2 - 180, top - 3, nm, transform=pc180, ha="center", va="top", fontsize=8,
+                fontweight="bold", color=P["ink"], zorder=6,
+                path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])])
+    w_, e_, sb, nb = 110, 150, -10, 10
+    ax.plot([w_, e_, e_, w_, w_], [sb, sb, nb, nb, sb], color=P["ink"], lw=.8, ls=(0, (4, 2)), transform=pc, zorder=6)
+    ax.text(w_ + 1, nb + 1.5, "warm pool", color=P["ink"], fontsize=7, transform=pc, zorder=6,
+            path_effects=[pe.withStroke(linewidth=2.2, foreground=P["paper"])])
+    for x_ in range(0, 360, 60):
+        ax.text(x_ - 180, -top - 1, _lon_txt(x_), transform=pc180, ha="center", va="top", fontsize=7.5, color=P["muted"])
+    for y_ in range(-top + (top % 30), top, 30):
+        if abs(y_) < top:
+            ax.text(-.004, (y_ + top) / (2 * top), "EQ" if y_ == 0 else f"{abs(y_)}°{'N' if y_ > 0 else 'S'}",
+                    transform=ax.transAxes, ha="right", va="center", fontsize=7.5, color=P["muted"])
+    ticks = [q for q in np.linspace(-vmax, vmax, 7)]
+    labs = {"lwc": "SQRT CAPE x INDEX (m/s x index)"}.get(kind, "WARM / COLD EVENT INDEX (dimensionless)")
+    key(fig, [.06, 1.05 / H, .34, .13 / H], cm, -vmax, vmax, ticks, labs, fmt=lambda q: f"{q:g}")
+    note(fig, .06, .72, (["coral: warm event, deep convection favoured  ·  teal: cold event, shallow / suppressed"]
+                         if lvl else ["coral: the warm event gains  ·  teal: the cold event gains"])
+         + ["lines: 800 hPa flow  ·  dashed: 15°S-15°N band and the warm pool"], fs=7.2)
+    eq = (la >= -15) & (la <= 15)
+    vals = [float(np.nanmean(f[np.ix_(eq, (lo >= a_) & (lo < b2))])) for nm, a_, b2 in GLOBE_SECT]
+    sbars(fig, [.52, .32 / H, .44, .8 / H], [q[0] for q in GLOBE_SECT], vals,
+          [cm(np.clip((q + vmax) / (2 * vmax), 0, 1)) for q in vals], "THE FOUR SECTORS  (15°S-15°N mean)",
+          "up: warm event  ·  down: cold event" if lvl else "up: warming  ·  down: cooling",
+          fmt=fmt)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    fig.savefig(path, facecolor=P["paper"])
+    plt.close(fig)
+    D._shrink(path, 256, True)
+
+
+# ------------------------------------------------------------------ the environment of the core (wcevent wce_KK)
+def wce(path, Dd, day, rows, cycle):
+    with plt.rc_context({"font.family": FAM}):
+        return _wce(path, Dd, day, rows, cycle)
+
+
+def _wce(path, Dd, day, rows, cycle):
+    import cartopy.crs as ccrs
+    from datetime import datetime as _dt
+    import wcevent as WC
+    I, A, pr, cape, u, v = Dd[:6]
+    LA = WC.LA
+    vmax = 37.5
+    cm = ramp(TROUGH_RIDGE)
+    r0 = next((r for r in rows if r["d"] == day.isoformat()), {})
+    lonc = r0.get("core")
+    k0 = next((n for n, r in enumerate(rows) if r["d"] == day.isoformat()), 0)
+    last = next((r for r in reversed(rows) if r.get("core") is not None), {})
+    mv = None
+    if lonc is not None and last.get("core") is not None:
+        mv = ((last["core"] - lonc + 180) % 360) - 180
+    cards = [("Core", _lon_txt(lonc) if lonc is not None else "—", "centre of the warm event", P["ink"]),
+             ("Index over the core", f"{r0.get('mean', 0):+.1f}" if lonc is not None else "—", "mean of its envelope",
+              P["coral"]),
+             ("By the run's end", (f"{abs(mv):.0f}° {'east' if mv >= 0 else 'west'}" if mv is not None else "—"),
+              (f"core at {_lon_txt(last['core'])}, {_dt.strptime(last['d'], '%Y-%m-%d').day} "
+               f"{D.MON[int(last['d'][5:7]) - 1]}" if mv is not None else ""), P["teal"] if (mv or 0) < 0 else P["coral"])]
+    sub = f"{D.WK[day.weekday()]} {day.day} {D.MON[day.month - 1]} {day.year}   ·   {run_txt('GFS', cycle)}   ·   24 h mean"
+    width_in, hdr_in, bot_in = 14.0, 1.3, 1.9
+    map_w = .66
+    map_h_in = width_in * map_w * 80 / 180
+    H = hdr_in + map_h_in + bot_in + .25
+    fig = plt.figure(figsize=(width_in, H), dpi=140, facecolor=P["paper"])
+    D.header(fig, 18, "THE MJO CORE AND ITS ENVIRONMENT", sub, cards, hdr_in / H)
+    pc = ccrs.PlateCarree()
+    ax = fig.add_axes([.03, (bot_in + .05) / H, map_w, map_h_in / H], projection=pc)
+    ax.set_extent([0, 180, -40, 40], pc)
+    _geo_ground(ax, pc, None, "50m")
+    j = np.abs(LA) <= 41
+    sm = gaussian_filter(I, 1.0, mode=("nearest", "wrap"))[j][:, :181]
+    la = LA[j]
+    fine = zoom(sm, 3, order=3)
+    rg = cm(np.clip((fine + vmax) / (2 * vmax), 0, 1))
+    rg[..., 3] = np.clip(np.abs(fine) / (vmax * .4), 0, 1) * .88
+    ax.imshow(rg, extent=[0, 180, la[-1], la[0]], origin="upper", interpolation="bilinear", transform=pc, zorder=1)
+    cp = gaussian_filter(np.sqrt(np.maximum(cape, 0)) * I, 1.0, mode=("nearest", "wrap"))[j][:, :181]
+    try:
+        ax.contour(np.arange(0, 181), la, cp, [500, 1000, 1500], colors=[P["wine"]], linewidths=1.2,
+                   linestyles=[(0, (4, 2))], transform=pc, zorder=4)
+    except Exception:  # noqa: BLE001
+        pass
+    s = 5
+    jj = np.where(j)[0][::s]
+    ii = np.arange(0, 181, s)
+    ax.quiver(ii, LA[jj], u[jj][:, ii], v[jj][:, ii], transform=pc, zorder=5, color=P["ink"], alpha=.6, scale=420,
+              width=.0014, headwidth=3.8, headlength=4)
+    for y_ in (15, -15):
+        ax.plot([0, 180], [y_, y_], color=P["line"], lw=.6, ls=(0, (3, 3)), transform=pc, zorder=4)
+    ax.plot([0, 180], [0, 0], color=P["muted"], lw=.6, transform=pc, zorder=4)
+    if lonc is not None and lonc <= 180:
+        ax.scatter([lonc], [0], s=260, c="white", edgecolors=P["ink"], linewidths=2.2, transform=pc, zorder=7)
+        ax.text(lonc, 3.2, "core", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color=P["ink"],
+                transform=pc, zorder=7, path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])])
+    for x_ in range(0, 181, 30):
+        ax.text(x_, -41, _lon_txt(x_), transform=pc, ha="center", va="top", fontsize=7.5, color=P["muted"])
+    for y_ in range(-30, 31, 15):
+        ax.text(-.004, (y_ + 40) / 80, "EQ" if y_ == 0 else f"{abs(y_)}°{'N' if y_ > 0 else 'S'}",
+                transform=ax.transAxes, ha="right", va="center", fontsize=7.5, color=P["muted"])
+    for nm, y, x in (("المحيط الهندي", -28, 75), ("المحيط الهادي", -28, 165)):
+        ax.text(x, y, F.en(nm), transform=pc, ha="center", fontsize=9, color="#7a9aa0", style="italic",
+                path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])], zorder=5)
+    # (b) the index along the equator over the run's days, with the core's path
+    x0 = .03 + map_w + .07
+    bx = fig.add_axes([x0, (bot_in + .05) / H, .97 - x0, map_h_in / H])
+    bx.set_facecolor(P["paper"])
+    pr_ = np.array([r["prof"] for r in rows], float)
+    lon2 = np.arange(0, 360, 2.0)
+    sh = int(np.argmin(np.abs(lon2 - 20)))
+    pr_ = np.roll(pr_, -sh, axis=1)
+    lx = np.array(lon2[sh:].tolist() + (lon2[:sh] + 360).tolist())
+    rgb = cm(np.clip((pr_ + vmax) / (2 * vmax), 0, 1))
+    rgb[..., 3] = np.clip(np.abs(pr_) / (vmax * .4), 0, 1) * .9
+    bx.imshow(rgb, extent=[lx[0] - 1, lx[-1] + 1, len(rows) - .5, -.5], aspect="auto", interpolation="bilinear")
+    cl = [((r["core"] - 20) % 360 + 20) if r.get("core") is not None else np.nan for r in rows]
+    bx.plot(cl, np.arange(len(rows)), color=P["ink"], lw=1.8)
+    bx.axhline(k0, color=P["coral"], lw=1.4, ls=(0, (4, 3)))
+    bx.set_xlim(20, 380); bx.set_ylim(len(rows) - .5, -.5)
+    bx.set_xticks([60, 180, 300]); bx.set_xticklabels(["60°E", "180°", "60°W"], fontsize=7.5, color=P["muted"])
+    lab = list(range(0, len(rows), 2))
+    bx.set_yticks(lab)
+    bx.set_yticklabels([f"{int(rows[n]['d'][8:10])} {D.MON[int(rows[n]['d'][5:7]) - 1]}" for n in lab], fontsize=7.5,
+                       color=P["muted"])
+    bx.tick_params(length=0)
+    for s_ in bx.spines.values():
+        s_.set_visible(False)
+    fig.text(x0, (bot_in + .05 + map_h_in + .12) / H, "ALONG THE EQUATOR  (15°S-15°N)", fontsize=8.5, fontweight="bold",
+             color=P["ink"])
+    key(fig, [.06, 1.0 / H, .34, .13 / H], cm, -vmax, vmax, [-37.5, -25, -12.5, 0, 12.5, 25, 37.5],
+        "WARM / COLD EVENT INDEX (2 m / 800 hPa)", fmt=lambda q: f"{q:g}")
+    note(fig, .06, .68, ["coral: warm event  ·  teal: cold event  ·  arrows: 800 hPa flow",
+                         "wine dashes: CAPE coupled to the event (sqrt CAPE x index, every 500)  ·  white dot: the core"],
+         fs=7.2)
+    note(fig, .52, 1.25, ["Right: the index along the equator for the run's days; ink line = the core,",
+                          "coral dashes = this day. The core stays in its envelope until another one is",
+                          "twice as strong (mean index x sqrt of its peak latent heating)."], fs=7.2)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    fig.savefig(path, facecolor=P["paper"])
+    plt.close(fig)
+    D._shrink(path, 256, True)
