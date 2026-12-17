@@ -168,7 +168,10 @@ def tropical(st, d0, nw, C=None, th=None):
     if cold_before is None and th and th.get("kind") == "cold" and th.get("a"):
         if _d(th["a"]) >= d0 and (a is None or _d(th["a"]) < a):
             cold_before = _d(th["a"])
-    like = f"، مثل دفعة {AR_DAYS[cold_before.weekday()]} الباردة الجافة" if cold_before else ""
+    # one name for the same cold spell across the report (17 Dec 2026: «دفعة» here, «موجة» in the cold section)
+    wave_ = bool(th and th.get("wave") and th.get("a") and cold_before == _d(th["a"]))
+    like = ((f"، مثل الموجة الباردة الجافة التي تبدأ {AR_DAYS[cold_before.weekday()]}" if wave_ else
+             f"، مثل دفعة {AR_DAYS[cold_before.weekday()]} الباردة الجافة") if cold_before else "")
     if st_ == "now":
         S.append("ونحن الآن داخل نافذة خصب" + (f" تمتد حتى {dm(b)}" if b else "")
                  + "، فأي أخدود يلتقي بالرطوبة فيها يجد البيئة مهيأة.")
@@ -319,7 +322,8 @@ def _town(nm, rec, d0, rows):
     rain = None
     for r in rows or []:
         toks = [x.strip() for x in str(r[1]).replace(" و", "،").split("،")]
-        if any(x in (nm, nm.replace("مكة المكرمة", "مكة")) for x in toks):
+        # «هضبة الطائف» counts for Taif (17 Dec 2026: the table gave the plateau showers, Taif's line had none)
+        if any(x in (nm, nm.replace("مكة المكرمة", "مكة")) or x.endswith(" " + nm) for x in toks):
             rain = f"و{r[3]} {r[2]}"
             break
     if rain is None:
