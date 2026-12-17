@@ -542,7 +542,8 @@ def hov_read(cur, c, nxt):
 # Pacific-Atlantic half (the doctor's reading: the warm event leaving the Indian Ocean opens the way to our rain).
 # Bounds in 10^6 m2/s from the GFS run window (|departure| median 0.66, 90th percentile 1.53, 15 Dec 18 UTC run).
 HOV_BOUNDS = (-1.5, -0.8, -0.3, 0.3, 0.8, 1.5)
-HOV_COLS = ("#2b5c9b", "#6f9fd0", "#c6dbef", "#f4f2ed", "#f7cdb2", "#e2805f", "#b3302a")
+HOV_COLS = ("#13495a", "#2f8f8f", "#a9d8d3", "#f6f4ef", "#f8c9a0", "#e05a47", "#8f1d3a")   # our identity, 17 Dec 2026
+HOV_COLS_OLD = ("#2b5c9b", "#6f9fd0", "#c6dbef", "#f4f2ed", "#f7cdb2", "#e2805f", "#b3302a")
 HOV_NAMES = ("strong cold", "cold", "weak cold", "neutral", "weak warm", "warm", "strong warm")
 HOV_SECN = ("MJO-EAST 1", "MJO-EAST 2", "MJO-WEST 1", "MJO-WEST 2")
 HOV_SECR = ("Africa / W Indian", "E Indian / Maritime", "Central Pacific", "Atlantic")
@@ -557,7 +558,7 @@ def hov_six(H):
     return [[r["d"] + "T12"] + list(r["s"]) for r in H.get("rows") or []]
 
 
-def hov_panel(fig, ax, six, d0, mark, cycle, fs=1.0, cbar=None):
+def hov_panel(fig, ax, six, d0, mark, cycle, fs=1.0, cbar=None, boxes=True):
     """draw the Hovmoller on ax; y = days from d0 12 UTC (so day k of the daily rows sits at y = k, the page's
     day marker reads that); mark = the datetime marked (the day shown); returns the colour bar"""
     from matplotlib.colors import BoundaryNorm, ListedColormap
@@ -595,10 +596,11 @@ def hov_panel(fig, ax, six, d0, mark, cycle, fs=1.0, cbar=None):
     ax.plot([3.5], [ym], marker="<", color="#111111", ms=7 * fs, clip_on=False, zorder=5)
     sv = M[int(np.argmin(np.abs(yy - ym)))]
     span = yy[-1] - yy[0]
-    ax.text(-.42, yy[-1] - span * .012, f"GFS {cycle[8:10]} UTC {cycle[:4]}-{cycle[4:6]}-{cycle[6:8]}  •  "
+    if boxes:
+      ax.text(-.42, yy[-1] - span * .012, f"GFS {cycle[8:10]} UTC {cycle[:4]}-{cycle[4:6]}-{cycle[6:8]}  •  "
             f"{mark:%Y-%m-%d %H} UTC", fontsize=7 * fs, color="#333", va="top", zorder=6,
             bbox=dict(boxstyle="round,pad=0.25", fc="#f3efe6", ec="#d9d2c3", lw=.6))
-    ax.text(-.42, yy[0] + span * .015, f"warm event: {HOV_SECN[int(np.argmax(sv))]}  •  "
+      ax.text(-.42, yy[0] + span * .015, f"warm event: {HOV_SECN[int(np.argmax(sv))]}  •  "
             f"cold event: {HOV_SECN[int(np.argmin(sv))]}", fontsize=7 * fs, color="#111", va="bottom", zorder=6,
             fontweight="bold", bbox=dict(boxstyle="round,pad=0.3", fc="#fbf9f4", ec="#111111", lw=.8))
     from matplotlib.cm import ScalarMappable
@@ -625,6 +627,13 @@ def draw_hov(H, path):
         k0 = next((k for k, r in enumerate(rows) if r["d"] == td), k0)
     d0 = date.fromisoformat(rows[0]["d"])
     dk = date.fromisoformat(rows[k0]["d"])
+    try:
+        import mapid
+        if mapid.ON:          # our identity (Fahad 17 Dec 2026: «جميع خرائط الموقع انقلها للهوية الجديدة»)
+            with plt.rc_context({"font.family": mapid.FAM}):
+                return _draw_hov_id(H, path, rows, k0, win, d0, dk, mapid)
+    except ImportError:
+        pass
     fig, ax = plt.subplots(figsize=(7.4, 6.2), dpi=170)
     fig.patch.set_facecolor("#faf8f3")
     hov_panel(fig, ax, hov_six(H), d0, datetime(dk.year, dk.month, dk.day, 12), H.get("cycle", ""), fs=1.1,
@@ -643,4 +652,43 @@ def draw_hov(H, path):
                "y1": round(float(pos.y1), 4),
                "lo": round(float(yl[0]), 3), "hi": round(float(yl[1]), 3)}
     fig.savefig(path, facecolor="#faf8f3")
+    plt.close(fig)
+
+
+def _draw_hov_id(H, path, rows, k0, win, d0, dk, M):
+    """the Hovmoller in our identity: the dark header with the day's numbers, the chart on paper"""
+    import matplotlib.pyplot as plt
+    P = M.P
+    six = hov_six(H)
+    T = [datetime.strptime(r[0], "%Y-%m-%dT%H") for r in six]
+    A = np.array([r[1:] for r in six], dtype=float)
+    mk = datetime(dk.year, dk.month, dk.day, 12)
+    sv = A[int(np.argmin([abs((t - mk).total_seconds()) for t in T]))]
+    ws, cs = int(np.argmax(sv)), int(np.argmin(sv))
+    # where the warm event sits at the end of the run
+    se = A[-1]
+    we = int(np.argmax(se))
+    sh = lambda i: HOV_SECN[i].replace("MJO-", "").title()
+    cards = [("Warm event", sh(ws), HOV_SECR[ws], P["coral"]),
+             ("Cold event", sh(cs), HOV_SECR[cs], P["teal"]),
+             ("At the run's end", sh(we), f"warm event, {T[-1].day} {HOV_MON[T[-1].month - 1]}", P["coral"])]
+    W_, Hh = 11.0, 9.4
+    hdr = 1.3
+    fig = plt.figure(figsize=(W_, Hh), dpi=130, facecolor=P["paper"])
+    cyc = H.get("cycle", "")
+    sub = (f"{M.D.WK[dk.weekday()]} {dk.day} {M.D.MON[dk.month - 1]} {dk.year}   ·   {M.run_txt('GFS', cyc)}   ·   "
+           + ("departure from the run's own mean" if win else f"departure from the previous {H['n']} days"))
+    M.D.header(fig, 18, "FOUR-STAGE HOVMOLLER", sub, cards, hdr / Hh)
+    ax = fig.add_axes([.12, .1, .66, 1 - hdr / Hh - .145])
+    ax.set_facecolor(P["paper"])
+    hov_panel(fig, ax, six, d0, mk, cyc, fs=1.25, cbar={"fraction": .06, "pad": .025}, boxes=False)
+    for s_ in ax.spines.values():
+        s_.set_edgecolor(P["line"])
+    fig.text(.12, .035, "800 hPa convergence potential 15°S-15°N, every 6 h (24 h mean)  ·  coral: warm event "
+             "(air meets and rises)  ·  teal: cold event", fontsize=8, color=P["muted"])
+    pos, yl = ax.get_position(), ax.get_ylim()
+    H["ax"] = {"x0": round(float(pos.x0), 4), "x1": round(float(pos.x1), 4), "y0": round(float(pos.y0), 4),
+               "y1": round(float(pos.y1), 4),
+               "lo": round(float(yl[0]), 3), "hi": round(float(yl[1]), 3)}
+    fig.savefig(path, facecolor=P["paper"])
     plt.close(fig)
