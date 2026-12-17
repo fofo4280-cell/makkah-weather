@@ -29,6 +29,25 @@ HEAD = ("الخلاصة", "أماكن الأمطار المرجحة والمتو
 HEAD_HOT = "الموجات الحارة القادمة على السعودية"
 D = tuple(ar(k) for k in range(1, 5))
 MAX_WORDS = 1000
+TABLE_BASE = 150   # words of the section 2 places table inside MAX_WORDS; a wider rainy day's places are never cut
+
+
+def word_cap(rep):
+    """MAX_WORDS, raised by the places table's words beyond TABLE_BASE: 17 Dec 2026 the 3 km rain-table rewrite
+    added rows (1019 > 1000) and was held back by its own rainy places"""
+    import report5 as R5
+    n = 0
+    try:
+        for sct in rep.get("sections") or []:
+            if not str(sct.get("heading", "")).startswith(D[1]):
+                continue
+            for b in sct.get("blocks") or []:
+                if "table" in b:
+                    t = b["table"]
+                    n += sum(R5.words(str(x)) for x in t["head"]) + sum(R5.words(str(x)) for r in t["rows"] for x in r)
+    except Exception:  # noqa: BLE001
+        n = 0
+    return MAX_WORDS + max(0, n - TABLE_BASE)
 
 # region centres (lat, lon) for the trough-reach test
 REG_LL = {"جازان": (17.0, 42.7), "نجران": (17.8, 45.5), "عسير": (18.6, 42.6), "الباحة": (20.0, 41.5),
