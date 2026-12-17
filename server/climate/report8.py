@@ -25,9 +25,10 @@ import report7 as R7
 from report2 import ar, jl, sec, ar_date
 
 LAYOUT = 8
-HEAD = ("الخلاصة", "أماكن الأمطار المرجحة والمتوقعة اليوم", "أقرب موجة خصب قادمة", "الموجات الباردة القادمة على السعودية")
-HEAD_HOT = "الموجات الحارة القادمة على السعودية"
-D = tuple(ar(k) for k in range(1, 5))
+HEAD = ("خلاصة اليوم", "أين تمطر اليوم", "مكة وما حولها", "الأخاديد القادمة", "نافذة الخصب القادمة", "الموجة الباردة")
+HEAD4 = ("الخلاصة", "أماكن الأمطار المرجحة والمتوقعة اليوم", "أقرب موجة خصب قادمة", "الموجات الباردة القادمة على السعودية")
+HEAD_HOT = "الموجة الحارة"
+D = tuple(ar(k) for k in range(1, 7))
 MAX_WORDS = 1000
 TABLE_BASE = 150   # words of the section 2 places table inside MAX_WORDS; a wider rainy day's places are never cut
 
@@ -936,6 +937,128 @@ def s_coldplain(C, base, out_dir):
     return sec(HEAD[3], "thermal", B)
 
 
+# ------------------------------------------------------------------ the six-section report (Fahad 17 Dec 2026)
+def cold_parts(C, out_dir):
+    """the pieces of section ٦ (layout6.s_cold): dates + cause, start by region, frost, the map, confidence + reason"""
+    import thermalreport as TR
+    st, d0 = C["st"], C["day0"]
+    r = TR.read(st, d0)
+    out = {"th": r}
+    if not r.get("kind") or not r.get("a"):
+        out["none"] = "لا موجة باردة ولا اندفاع بارد في الأيام الستة عشر القادمة."
+    else:
+        a = _d(r["a"])
+        wave = bool(r.get("wave"))
+        end = _d(r["b"]) if wave and r.get("b") else _d(r.get("end") or r["a"])
+        t = f"من {ar_date(a)} إلى {ar_date(end)}"
+        if r.get("peak"):
+            t += f"، وذروتها فجر {ar_date(_d(r['peak']))}"
+        t = ("" if wave else "اندفاع بارد عابر لا يرقى إلى موجة، ") + t + "."
+        s_ = r.get("src")
+        if s_:
+            name, _flow, _core, nat = s_
+            nat = nat.replace(" مصحوب بكتلة باردة", "")
+            t += f" سببها {nat} يجلب هواءً باردًا من {name}"
+            try:
+                sib = (st.get("thermal") or {}).get("sib") or []
+                k = r.get("kx")
+                if k is not None and sib and sib[k][0] >= 1040:
+                    t += "، ويقويه المرتفع السيبيري"
+            except Exception:  # noqa: BLE001
+                pass
+            t += "."
+        out["text"] = t
+        w = r.get("w") or {}
+        if w:
+            out["reach"] = dict(w.get("reach") or {})
+            out["frost"] = list(dict.fromkeys(w.get("frost") or []))
+            out["near"] = list(dict.fromkeys(w.get("near") or []))[:7]
+        R = ((st.get("tsurf") or {}).get("r")) or {}
+        lo = None
+        for reg, rs in R.items():
+            for x in rs:
+                if x[4] is not None and a.isoformat() <= x[0] <= end.isoformat() and (lo is None or x[4] < lo[1]):
+                    lo = (reg, x[4], x[3], x[0])
+        if lo:
+            deg = (R2.n1(lo[1]) if lo[1] >= 0 else "‎−" + R2.n1(-lo[1])) + "°"
+            out["lo"] = f"أدنى صغرى {deg} في {lo[2]} فجر {ar_date(_d(lo[3]))}"
+        try:
+            import coldmap as CM
+            cm = CM.build(st, r, out_dir)
+        except Exception as e:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+            print("report8: cold map failed:", repr(e), flush=True)
+            cm = None
+        if cm:
+            import coldmap as CM
+            out["most"], out["part"] = CM.words(cm["regions"])
+            if cm.get("img"):
+                out["img"], out["v"] = cm["img"], str(st.get("cycle") or "") + "c"
+                src = cm.get("src") or {}
+                out["src_note"] = ("، من النموذج الأمريكي (تعذر الأوروبي الليلة)" if src.get("n_gfs") and not src.get("n_ec")
+                                   else "، من النموذج الأوروبي")
+        out["conf"] = TR.CONF[r["conf"]]
+        e = r.get("ens")
+        why = ("يدعمها متوسط مجموعة النموذج الأمريكي" if e and e.get("ok") else
+               "ولا يدعمها متوسط مجموعة النموذج الأمريكي بعد" if e is not None else "ولم تُقرأ مجموعة النموذج الأمريكي الليلة")
+        out["why"] = why
+    try:
+        out["snow"] = snow(C)
+    except Exception as e:  # noqa: BLE001
+        print("report8: snow failed:", repr(e), flush=True)
+    return out
+
+
+def layout6_ctx(C, rows, S, out_dir):
+    """the context of layout6 from tonight's readings"""
+    import layout6 as L6
+    import nextwin as NW
+    st, d0 = C["st"], C["day0"]
+    rows = L6.tidy_rows(rows)
+    X = {"st": st, "d0": d0, "rows": rows, "src": C.get("rows_src"), "note": _note_short(C)}
+    X["trough"] = R7._trough_today(C)
+    X["reach"] = [k for k in REG_LL if trough_reach(C, k)] if X["trough"] else []
+    try:
+        import troughhigh as TH
+        r0 = next((x for x in st.get("troughhigh") or [] if x["d"] == d0.isoformat()), None)
+        X["high"] = TH.WNAMES.get(r0.get("k500")) if r0 else None
+    except Exception:  # noqa: BLE001
+        X["high"] = None
+    w = C.get("cw")
+    X["cw"] = w if w is not None and _d(w["start"]) <= d0 <= _d(w["end"]) else None
+    try:
+        X["glimpses"] = glimpses(C)
+    except Exception as e:  # noqa: BLE001
+        print("report8: glimpses failed:", repr(e), flush=True)
+    nw = NW.read(st, d0, C)
+    st["nextwin"] = {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in nw.items()}
+    X["nw"] = st["nextwin"]
+    cold = cold_parts(C, out_dir)
+    X["cold"], X["th"] = cold, cold.get("th") or {}
+    X["frost"] = cold.get("frost")
+    try:
+        import fluent as FL
+        X["trop"] = FL.tropical(st, d0, st["nextwin"], C, X["th"])
+        if X["trop"]:
+            st["nextwin"]["story"] = X["trop"]
+    except Exception as e:  # noqa: BLE001
+        print("report8: tropical paragraph failed:", repr(e), flush=True)
+    g = []
+    for x in C.get("wall") or []:
+        if x.get("glimpse") and _d(x["start"]) > d0:
+            regs = list(dict.fromkeys((x.get("regions") or []) + (x.get("land") or [])))[:3]
+            g.append(ar_date(_d(x["start"])) + (f" على {R7.regions_text(regs)}" if regs else ""))
+    X["wglimpses"] = g
+    X["coldtoday"] = _cold_today(C)
+    try:
+        import fluent as FL
+        X["towns"] = FL.cities(st, d0, rows)
+    except Exception as e:  # noqa: BLE001
+        print("report8: towns failed:", repr(e), flush=True)
+    return X
+
+
 # ------------------------------------------------------------------ the whole report
 def build(rep, st, out_dir=None):
     import report4 as R4
@@ -953,22 +1076,17 @@ def build(rep, st, out_dir=None):
         src, jr = None, None
     C["rows_src"] = src
     rows = jr if jr is not None else verified_rows(C)
-    # the plain report (Fahad 12 Dec 2026): today only in the summary, ONE answer to «when is the next fertile
-    # window», the cold wave = cause + regions + one map of the nights
-    plan = (lambda c: s_today(c, rows), lambda c: s_table(c, rows), lambda c: s_window(c),
-            lambda c: s_coldplain(c, S.get("thermal") or {}, out_dir))
-    out = []
-    for k, f in enumerate(plan):
+    # the six-section report (Fahad 17 Dec 2026: «عدل التقرير من الان وانشره»; layout6.py), from the same readings
+    import layout6 as L6
+    X = layout6_ctx(C, rows, S, out_dir)
+    out = L6.build(X)
+    if (C["st"].get("thermal") or {}).get("season") == "hot":     # heat season: report7's section as before
         try:
-            out.append(f(C))
+            out[5] = s_cold(C, S.get("thermal") or {})
+            out[5]["heading"] = f"{ar(6)}. {L6.HEAD_HOT}"
         except Exception as e:  # noqa: BLE001
-            import traceback
-            traceback.print_exc()
-            print("report8: section failed:", HEAD[k], repr(e), flush=True)
-            out.append(sec(HEAD[k], "error", [{"p": "تعذّر بناء هذا القسم الليلة، وسيُعاد بناؤه في التحديث القادم."}]))
-    for k, x in enumerate(out):
-        x["heading"] = re.sub(r"^[٠-٩]+\. ", "", x["heading"])
-        x["heading"] = f"{D[k]}. {x['heading']}"
+            print("report8: heat section failed:", repr(e), flush=True)
+    for x in out:
         R7.no_river(x)
     new = dict(r7)
     meth = list(r7.get("method") or [])
@@ -979,6 +1097,7 @@ def build(rep, st, out_dir=None):
     meth.append("لا يُنسب مطر منطقة إلى الأخدود إلا إذا بلغها محوره فعلًا (نقطة منه في حدود ٤ درجات طولًا عند عرضها أو "
                 "جنوبه بدرجتين، و٣٠ مترًا فأكثر دون المعدل عند ٥٠٠ هكتوباسكال) وكان الصعود عند ٥٠٠ فوقها متوسطًا "
                 "فأكثر؛ وجود أخدود فوق الشمال لا يكفي لنسبة مطر الجنوب الغربي ومكة إليه.")
-    new.update({"layout": LAYOUT, "sections": out, "method": meth, "charter": "Fahad 9 Dec 2026 (report8.py)"})
+    new.update({"layout": LAYOUT, "sections": out, "method": meth, "form": 6,
+                "charter": "Fahad 17 Dec 2026 (report8.py + layout6.py, six sections)"})
     new["words"] = R5.report_words(new)
     return new
