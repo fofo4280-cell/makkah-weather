@@ -466,9 +466,9 @@ a { color: var(--sea); }
 .fir-t { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .osc-key { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
 .osc-key i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-inline-end: 6px; }
-.osc-key i.dash { background: repeating-linear-gradient(90deg, #e3ad55 0 5px, transparent 5px 9px); }
-.osc-key i.sup { background: rgba(74, 134, 245, .55); height: 10px; }
-.osc-key i.sup2 { background: rgba(74, 134, 245, .25); height: 10px; }
+.osc-key i.dash { background: repeating-linear-gradient(90deg, #2f8f8f 0 5px, transparent 5px 9px); }
+.osc-key i.sup { background: rgba(224, 90, 71, .55); height: 10px; }
+.osc-key i.sup2 { background: rgba(224, 90, 71, .25); height: 10px; }
 .osc-key i.ring { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #52cf8c; }
 /* the sources line (Fahad 2 Dec 2026: «أصلح ترتيب المصادر تحت»): one small line on the left, just above the time bar,
    never over the buttons; the full text shows when tapped */
@@ -510,7 +510,7 @@ body.zoom-on { overflow: hidden; }
 /* the fertility index and the river timetable drawn by the page (2 Dec 2026) */
 .tx-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 2px 0; font-size: 12px; color: var(--muted); }
 .tx-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 5px; vertical-align: -1px; }
-.tx-key i.ln { height: 2px; width: 14px; background: #fff; border-radius: 1px; vertical-align: 3px; }
+.tx-key i.ln { height: 2px; width: 14px; background: #a9b8c6; border-radius: 1px; vertical-align: 3px; }
 .tx-box { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.02); font-size: 13.5px; }
 .tx-day { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .tx-score { font-size: 20px; font-weight: 700; }
@@ -583,11 +583,11 @@ body.zoom-on { overflow: hidden; }
 .wk-row h4 { margin: 0 0 4px; font-size: 15px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline; }
 .wk-row h4 span.d { color: var(--muted); font-weight: 400; font-size: 13px; }
 .wk-tag { font-size: 13px; font-weight: 600; padding: 1px 10px; border-radius: 99px; background: rgba(255,255,255,.06); color: #cfcfcf; }
-.wk-tag.wet { background: rgba(74, 134, 245, .16); color: #9cbcf9; }
-.wk-tag.dry { background: rgba(227, 173, 85, .14); color: #e9c27f; }
+.wk-tag.wet { background: rgba(224, 90, 71, .18); color: #f19a8c; }
+.wk-tag.dry { background: rgba(47, 143, 143, .2); color: #86c6c0; }
 .wk-m { display: grid; grid-template-columns: auto minmax(0, 1fr) 2.8em; gap: 4px 8px; font-size: 13px; align-items: center; margin-top: 6px; }
 .wk-m .bar { height: 7px; background: rgba(255,255,255,.07); border-radius: 4px; position: relative; overflow: hidden; }
-.wk-m .bar b { position: absolute; inset-block: 0; inset-inline-start: 0; background: #4a86f5; border-radius: 4px; }
+.wk-m .bar b { position: absolute; inset-block: 0; inset-inline-start: 0; background: #e05a47; border-radius: 4px; }
 .wk-m .bar i { position: absolute; inset-block: 0; width: 1px; background: rgba(255,255,255,.5); }
 .wk-log { color: var(--muted); font-size: 12px; margin-top: 6px; }
 
