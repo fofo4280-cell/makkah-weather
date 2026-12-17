@@ -169,6 +169,26 @@ def run_txt(model, cycle):
     return f"{model} run {int(c[6:8])} {D.MON[int(c[4:6]) - 1]} {c[8:10]} UTC"
 
 
+def sbars(fig, rect, labels, vals, cols, title, sub, fmt=lambda v: f"{v:+.1f}"):
+    """bars up and down from a zero line"""
+    a = fig.add_axes(rect); a.set_facecolor(P["paper"])
+    x = np.arange(len(vals))
+    a.bar(x, vals, width=.62, color=cols, zorder=2)
+    a.axhline(0, color=P["line"], lw=.8)
+    tp = max(max(abs(q) for q in vals) * 1.4, 1e-6)
+    for i_, q in enumerate(vals):
+        a.text(i_, q + (tp * .04 if q >= 0 else -tp * .04), fmt(q), ha="center", va="bottom" if q >= 0 else "top",
+               fontsize=7, color=P["ink"])
+    a.set_xticks(x); a.set_xticklabels(labels, fontsize=7.4, color=P["muted"])
+    a.set_ylim(-tp, tp); a.set_yticks([]); a.tick_params(length=0)
+    for s_ in a.spines.values():
+        s_.set_visible(False)
+    H_ = fig.get_figheight()
+    fig.text(rect[0], rect[1] + rect[3] + .33 / H_, title, fontsize=8.5, fontweight="bold", color=P["ink"])
+    fig.text(rect[0], rect[1] + rect[3] + .23 / H_, sub, fontsize=7, color=P["muted"], va="top")
+    return a
+
+
 def save(fig, ax, path, geo_key, extent, colors=256):
     """saves, records where the map panel sits (figures.GEO under the picture's family name, BOX under the family)"""
     import re
@@ -499,3 +519,197 @@ def _collision(path, f, hour, when, src, kind):
          [cm(np.clip((near[q] - 1) / 7, 0, 1)) if near[q] >= 1 else P["line"] for q in nm_], "THE PLACES",
          "strongest collision within ~35 km (×1e-5 /s)", fmt=lambda q: f"{q:.1f}", top=max(8, max(near.values()) * 1.2))
     return save(fig, ax, path, None, T.MAP)
+
+
+# ------------------------------------------------------------------ the tropical belt and the mid-level waves
+# (Fahad 17 Dec 2026: «الهوية كاملة بألوانها» for the tropical source maps, and «كلها بنفس الهوية الجديدة حتى موجات روسبي
+# في الطبقة المتوسطة»): coral = what favours convection (divergence aloft / a trough's lift is drawn teal as the cold
+# side), teal = what suppresses it. The diverging ramp runs coral (negative) -> paper -> teal (positive) for chi200,
+# and teal (trough, negative) -> paper -> coral (ridge, positive) for the 500 hPa waves.
+DIV_SUPPORT = [(0, "#8f1d3a"), (.18, "#e05a47"), (.34, "#f4a261"), (.46, "#fbe6cf"), (.5, "#f6f4ef"), (.54, "#d3ebe7"),
+               (.66, "#86c6c0"), (.82, "#2f8f8f"), (1, "#13495a")]
+TROUGH_RIDGE = [(0, "#13495a"), (.18, "#1f7a80"), (.34, "#86c6c0"), (.46, "#d3ebe7"), (.5, "#f6f4ef"), (.54, "#fbe6cf"),
+                (.66, "#f4a261"), (.82, "#e05a47"), (1, "#8f1d3a")]
+BELT_SECTORS = [("Africa", 0, 50), ("Indian Ocean", 50, 100), ("Maritime", 100, 150), ("W Pacific", 150, 210),
+                ("E Pacific", 210, 280), ("Americas", 280, 360)]
+
+
+def _geo_ground(ax, pc, extent, scale="50m"):
+    import cartopy.feature as cfeature
+    ax.set_facecolor(P["sea"])
+    ax.add_feature(cfeature.LAND.with_scale(scale), facecolor=P["land"], edgecolor="none", zorder=0)
+    ax.add_feature(cfeature.COASTLINE.with_scale(scale), edgecolor=P["coast"], linewidth=.6, zorder=4)
+    ax.add_feature(cfeature.BORDERS.with_scale(scale), edgecolor="#b3a88f", linewidth=.45, linestyle=(0, (3, 2)),
+                   zorder=4)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+
+
+def _lon_txt(x):
+    x = x % 360
+    return "180°" if x == 180 else "0°" if x == 0 else f"{x:.0f}°E" if x < 180 else f"{360 - x:.0f}°W"
+
+
+def belt(path, field, lat, lon, kind, vectors, vec_ref, day=None, src="GFS"):
+    with plt.rc_context({"font.family": FAM}):
+        return _belt(path, field, lat, lon, kind, vectors, vec_ref, day, src)
+
+
+def _belt(path, field, lat, lon, kind, vectors, vec_ref, day, src):
+    import cartopy.crs as ccrs
+    from matplotlib.axes import Axes
+    import figures as F_
+    sc = F_.SCALES[kind]
+    vmax = sc["vmax"]
+    o_ = np.argsort(lat)[::-1]
+    la, f = lat[o_], field[o_]
+    j = (la <= 40) & (la >= -40)
+    la, f = la[j], f[j]
+    u, v = vectors[0][o_][j], vectors[1][o_][j]
+    lo = np.asarray(lon) % 360
+    # the cards: Arabia, the strongest support and suppression on the equatorial band
+    A = f[np.ix_((la >= 12) & (la <= 32), (lo >= 35) & (lo <= 60))]
+    ar = float(np.nanmean(A))
+    eq = (la >= -15) & (la <= 15)
+    E = f[eq]
+    jm, im_ = np.unravel_index(int(np.nanargmin(E)), E.shape)
+    jx, ix = np.unravel_index(int(np.nanargmax(E)), E.shape)
+    fam = "KELVIN" if kind == "twk" else "ROSSBY"
+    cards = [("Over Arabia", "supports" if ar < -.15 * vmax else "suppresses" if ar > .15 * vmax else "neutral",
+              f"{ar:+.1f} million m2/s",
+              P["coral"] if ar < -.15 * vmax else P["teal"] if ar > .15 * vmax else P["muted"]),
+             ("Strongest support", _lon_txt(lo[im_]), f"{E[jm, im_]:+.1f} on the equator band", P["coral"]),
+             ("Strongest suppression", _lon_txt(lo[ix]), f"{E[jx, ix]:+.1f} on the equator band", P["teal"])]
+    sub = (f"{day}   ·   " if day else "") + f"{src}   ·   chi 200 hPa, " + ("Kelvin family 2-30 d, eastward" if kind == "twk"
+                                                                               else "Rossby family 5-90 d, westward")
+    width_in, hdr_in, bot_in = 14.0, 1.3, 2.0
+    map_w = .96
+    map_h_in = width_in * map_w * 80 / 360
+    H = hdr_in + map_h_in + bot_in + .15
+    fig = plt.figure(figsize=(width_in, H), dpi=140, facecolor=P["paper"])
+    D.header(fig, 18, f"{fam} FAMILY  ·  UPPER DIVERGENCE", sub, cards, hdr_in / H)
+    pc, pc180 = ccrs.PlateCarree(), ccrs.PlateCarree(central_longitude=180)
+    ax = fig.add_axes([(1 - map_w) / 2, (bot_in + .05) / H, map_w, map_h_in / H], projection=pc180)
+    ax.set_extent([-180, 179.99, -40, 40], crs=pc180)
+    _geo_ground(ax, pc, None, "110m")
+    cm = ramp(DIV_SUPPORT)
+    fw = np.hstack([f, f[:, :1]])
+    fine = zoom(fw, 3, order=3)
+    rg = cm(np.clip((fine + vmax) / (2 * vmax), 0, 1))
+    rg[..., 3] = np.clip(np.abs(fine) / (vmax * .45), 0, 1) * .85
+    ax.imshow(rg, extent=[-180, 180, la[-1], la[0]], origin="upper", interpolation="bilinear", transform=pc180, zorder=1)
+    st = sc["step"]
+    lv = [x for x in np.arange(-12 * st, 12 * st + st / 2, st) if abs(x) > st / 2]
+    ax.contour(np.arange(-180.0, 181.0), la, fw, levels=lv, colors=[P["ink"]], linewidths=.35, alpha=.3,
+               transform=pc180, zorder=2)
+    sl = slice(2, None, 5)
+    jj = np.arange(len(la))[sl]
+    ii = np.arange(0, 360, 5)
+    X, Y = np.meshgrid(ii - 180.0, la[jj])
+    ref = max(float(vec_ref), 1e-6)
+    Axes.quiver(ax, X, Y, u[np.ix_(jj, ii)] / ref, v[np.ix_(jj, ii)] / ref, color=P["ink"], alpha=.55, scale=60,
+                width=.0011, headwidth=3.8, headlength=3.8, headaxislength=3.4, zorder=3)
+    ax.plot([0, 359.9], [0, 0], color=P["muted"], lw=.6, transform=pc, zorder=4)
+    for x_ in range(0, 360, 60):
+        ax.text(x_ - 180, -41, _lon_txt(x_), transform=pc180, ha="center", va="top", fontsize=7.5, color=P["muted"])
+    for nm, y, x in (("المحيط الهندي", -25, 75), ("المحيط الهادي", -25, 200), ("المحيط الأطلسي", -25, 335)):
+        ax.text(x - 180, y, F.en(nm), transform=pc180, ha="center", fontsize=9, color="#7a9aa0", style="italic",
+                path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])], zorder=5)
+    key(fig, [.06, 1.05 / H, .34, .13 / H], cm, -vmax, vmax, sc["ticks"], "CHI 200 hPa, million m2/s",
+        fmt=lambda q: f"{q:g}")
+    note(fig, .06, .72, ["coral: divergence aloft, supports convection  ·  teal: convergence aloft, suppresses",
+                         "arrows: the divergent wind"], fs=7.2)
+    vals = [float(np.nanmean(f[np.ix_(eq, (lo >= a) & (lo < b))])) for nm, a, b in BELT_SECTORS]
+    sbars(fig, [.52, .32 / H, .44, .8 / H], [q[0] for q in BELT_SECTORS], [-q for q in vals],
+          [cm(np.clip((q + vmax) / (2 * vmax), 0, 1)) for q in vals], "THE EQUATORIAL BAND  (15°S-15°N)",
+          "up: supports convection  ·  down: suppresses", fmt=lambda q: f"{-q:+.1f}")
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    fig.savefig(path, facecolor=P["paper"])
+    plt.close(fig)
+    D._shrink(path, 256, True)
+
+
+def midwave(path, zp, lat, lon, marks, extent, vmax, day=None, src="GFS"):
+    with plt.rc_context({"font.family": FAM}):
+        return _midwave(path, zp, lat, lon, marks, extent, vmax, day, src)
+
+
+MID_AT = [("تبوك", 28.38, 36.57), ("حائل", 27.52, 41.69), ("المدينة", 24.47, 39.61), ("الرياض", 24.71, 46.68),
+          ("الدمام", 26.43, 50.10), ("مكة", 21.42, 39.83), ("أبها", 18.22, 42.50), ("جازان", 16.89, 42.55)]
+
+
+def _midwave(path, zp, lat, lon, marks, extent, vmax, day, src):
+    import cartopy.crs as ccrs
+    import figures as F_
+    w, e, s, n = extent
+    j = (lat >= s - 3) & (lat <= n + 3); i = (lon >= w - 3) & (lon <= e + 3)
+    la, lo = lat[j], lon[i]
+    z = zp[np.ix_(j, i)]
+    o = np.argsort(la); la, z = la[o], z[o]
+    labs = F_._wave_labels(marks, extent)
+    tr = [m for m in labs if m[0] == "L"]; rd = [m for m in labs if m[0] != "L"]
+    at = {nm: float(z[np.argmin(abs(la - y)), np.argmin(abs(lo - x))]) for nm, y, x in MID_AT}
+    ar = float(np.mean(list(at.values())))
+    cards = [("Deepest trough", f"{tr[0][3]:+.0f} m".replace("-", "−") if tr else "none",
+              f"{tr[0][1]:.0f}°N {tr[0][2]:.0f}°E" if tr else "", P["teal"] if tr else P["muted"]),
+             ("Strongest ridge", f"{rd[0][3]:+.0f} m" if rd else "none", f"{rd[0][1]:.0f}°N {rd[0][2]:.0f}°E" if rd else "",
+              P["coral"] if rd else P["muted"]),
+             ("Over the Kingdom", "trough" if ar < -15 else "ridge" if ar > 15 else "flat",
+              f"{ar:+.0f} m on the cities".replace("-", "−"), P["teal"] if ar < -15 else P["coral"] if ar > 15 else P["muted"])]
+    kx = math.cos(math.radians((s + n) / 2))
+    width_in, hdr_in, bot_in, map_w = 12.0, 1.25, 1.7, .96
+    map_h_in = width_in * map_w * (n - s) / (e - w)          # plate carree, as the old map
+    H = hdr_in + map_h_in + bot_in + .15
+    fig = plt.figure(figsize=(width_in, H), dpi=140, facecolor=P["paper"])
+    D.header(fig, 18, "MID-LEVEL WAVES  ·  500 hPa", (f"{day}   ·   " if day else "") + f"{src}   ·   height departure",
+             cards, hdr_in / H)
+    pc = ccrs.PlateCarree()
+    ax = fig.add_axes([(1 - map_w) / 2, (bot_in + .05) / H, map_w, map_h_in / H], projection=pc)
+    ax.set_extent([w, e, s, n], crs=pc)
+    _geo_ground(ax, pc, extent)
+    fz = zoom(z, 4, order=3)
+    flo = np.linspace(lo[0], lo[-1], fz.shape[1]); fla = np.linspace(la[0], la[-1], fz.shape[0])
+    cm = ramp(TROUGH_RIDGE)
+    rg = cm(np.clip((fz + vmax) / (2 * vmax), 0, 1))
+    rg[..., 3] = np.clip(np.abs(fz) / (vmax * .35), 0, 1) * .85
+    ax.imshow(rg, extent=[flo[0], flo[-1], fla[0], fla[-1]], origin="lower", interpolation="bilinear", transform=pc,
+              zorder=1)
+    ax.contour(flo, fla, fz, levels=[q for q in range(-150, 0, 30)], colors=[P["teal"]], linewidths=.8,
+               linestyles=[(0, (5, 3))], alpha=.8, transform=pc, zorder=2)
+    ax.contour(flo, fla, fz, levels=[q for q in range(30, 151, 30)], colors=[P["coral"]], linewidths=.8, alpha=.75,
+               transform=pc, zorder=2)
+    strong = [m for m in marks if abs(m[3]) >= 35]
+    for kd, pts in F_._flow_arcs(zp, lat, lon, strong, extent, rings_of=lambda v: [(6.0, 3)]):
+        if len(pts) < 8:
+            continue
+        xs, ys = zip(*pts)
+        col = "#13495a" if kd == "L" else P["wine"]
+        ax.plot(xs, ys, color=col, linewidth=1.5, alpha=.8, transform=pc, zorder=7, solid_capstyle="round")
+        k = max(1, len(pts) // 6)
+        ax.annotate("", xy=pts[-1], xytext=pts[-1 - k], xycoords=pc._as_mpl_transform(ax),
+                    arrowprops=dict(arrowstyle="-|>,head_length=0.7,head_width=0.38", color=col, lw=1.5, alpha=.85,
+                                    mutation_scale=14, shrinkA=0, shrinkB=0), zorder=7)
+    for kd, y, x, val in [m[:4] for m in labs]:
+        col = P["teal"] if kd == "L" else P["coral"]
+        ax.plot([x], [y], marker="o", markersize=6, color="white", markeredgecolor=col, markeredgewidth=1.6,
+                transform=pc, zorder=9)
+        ax.text(x, y + 1.0, f"{'L' if kd == 'L' else 'H'}  {val:+.0f}".replace("-", "−"), transform=pc, ha="center",
+                va="bottom", fontsize=12, fontweight="bold", color="white", zorder=9,
+                bbox=dict(boxstyle="round,pad=0.28,rounding_size=0.6", fc=col, ec="none", alpha=.95))
+    for name, y, x, kd in F_.WAVE_PLACES:
+        if kd != "sea" or not (w + 2 < x < e - 2 and s + 1 < y < n - 1):
+            continue
+        ax.text(x, y, F.en(name), transform=pc, ha="center", va="center", fontsize=9, color="#7a9aa0", style="italic",
+                path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])], zorder=5)
+    tk = [-vmax, -vmax / 2, 0, vmax / 2, vmax]
+    key(fig, [.06, 1.05 / H, .36, .13 / H], cm, -vmax, vmax, tk, "500 hPa HEIGHT DEPARTURE, m", fmt=lambda q: f"{q:+.0f}"
+        .replace("+0", "0"))
+    note(fig, .06, .72, ["teal dashed: troughs (L)  ·  coral: ridges (H)  ·  arrows: the flow around the centres"], fs=7.2)
+    nm_ = list(at)
+    sbars(fig, [.52, .32 / H, .44, .85 / H], [F.en(q) for q in nm_], [at[q] for q in nm_],
+          [cm(np.clip((at[q] + vmax) / (2 * vmax), 0, 1)) for q in nm_], "THE KINGDOM'S CITIES",
+          "500 hPa height departure (m): up = ridge, down = trough", fmt=lambda q: f"{q:+.0f}".replace("-", "−"))
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    fig.savefig(path, facecolor=P["paper"])
+    plt.close(fig)
+    D._shrink(path, 256, True)
