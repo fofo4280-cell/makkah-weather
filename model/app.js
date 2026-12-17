@@ -3310,6 +3310,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // the two oscillation charts in one minimal identity (Fahad, 2 Dec 2026: «تصميم أجمل يحملان نفس الهوية البصرية»):
   // drawn here as SVG; supportive phases 7, 8, 1 shaded blue and 2 lighter (weak support; Almazroui 2023 counts 1, 2, 7, 8
   // as the wet phases; our 25 seasons: phase 2 about 120 % of usual, 3-5 about 40 %), forecast amber
+  const ID_PICS = true;   // every map picture is drawn in our identity with its own key strip (17 Dec 2026)
   const OSC = (() => {
     // shared minimal identity for the two oscillation charts
     const C = { bg:"#f6f4ef", grid:"rgba(19,41,61,.07)", ring:"rgba(19,41,61,.16)", ink:"#13293d", muted:"#5f6b76",
@@ -4486,7 +4487,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if ($("jetCard").hidden) return;
     const ver = encodeURIComponent((st.maps_updated || st.updated) + (R.cycle || ""));
     for (const [id, k] of [["jetLegend", "jet"], ["jetdLegend", "jetd"]]) {
-      const lg = st.figs && st.figs[k];
+      const lg = st.figs && st.figs[k] && !ID_PICS;   // our identity: the picture carries its own key (17 Dec 2026)
       $(id).hidden = !lg;
       if (lg) $(id).innerHTML = legendHTML(lg);
     }
@@ -5035,8 +5036,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const st = M.st, rows = st.waves || [];
     const dk = darkMaps(st);
     $("waveWrap").classList.toggle("dk", dk);
-    $("waveLegend").hidden = !(dk && st.figs.wave);
-    if (dk && st.figs.wave) $("waveLegend").innerHTML = legendHTML(st.figs.wave);
+    $("waveLegend").hidden = !(dk && st.figs.wave) || ID_PICS;
+    if (dk && st.figs.wave && !ID_PICS) $("waveLegend").innerHTML = legendHTML(st.figs.wave);
     if (!rows.length) { $("waveList").innerHTML = `<p class="muted">غير متاح اليوم.</p>`; return; }
     const wurl = (k) => `${CL}fig/wave_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
     const show = (k) => {
