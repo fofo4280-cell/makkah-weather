@@ -3789,10 +3789,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // the Kingdom maps (Fahad, 17 Nov 2026): humidity at 700 and 500 hPa, where the surface winds meet with the surface
   // lows, and the 500 hPa temperature; GFS alone, 12 UTC (3 PM Makkah) of each day
   const KSA_HINT = {
-    krh7: "الرطوبة النسبية عند ٧٠٠ هكتوباسكال (نحو ٣ كم فوق سطح البحر) من توقع جي إف إس. الأخضر رطوبة تكفي لنمو السحب الركامية (٦٠٪ فأكثر)، والبني هواء جاف يُضعف السحب أثناء نموها. الخطوط عند ٥٠ و٧٠ و٩٠٪.",
+    krh7: "الرطوبة النسبية عند ٧٠٠ هكتوباسكال (نحو ٣ كم فوق سطح البحر) من توقع جي إف إس. الفيروزي رطوبة تكفي لنمو السحب الركامية (٦٠٪ فأكثر)، والرملي هواء جاف يُضعف السحب أثناء نموها، والأعمدة تحت الخريطة الرطوبة فوق المدن. الخطوط عند ٥٠ و٧٠ و٩٠٪.",
     krh5: "الرطوبة النسبية عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم). رطوبة هذه الطبقة تسمح للسحاب بالنمو إلى ارتفاع كبير، وتُظهر السحب المتوسطة والعالية التي تصحب الأخاديد والمنخفضات. الخطوط عند ٥٠ و٧٠ و٩٠٪.",
     kconv: "الألوان مواضع تصادم الرياح السطحية (تقارب الرياح عند ١٠ أمتار بعد تنعيم نحو ٤٠ كم)، وفيها يُدفع الهواء إلى الصعود. الخطوط البيضاء اتجاه الرياح، والخطوط الداكنة الضغط عند سطح البحر كل هكتوباسكالين. «منخفض» تحيط به خطوط ضغط مغلقة، و«منخفض ضعيف» أقل من ذلك. لا يُعلَّم منخفض فوق أرض أعلى من ١٠٠٠ متر، لأن الضغط هناك محسوب لا مقاس. الخط الأزرق المتقطع أخدود البحر الأحمر: لسان الضغط المنخفض الممتد من السودان وجنوب البحر شمالًا، يحمل الرطوبة الجنوبية نحو جدة ومكة، والمثلث آخر امتداده. يُحكم عليه بمتوسط ضغط الثالثة عصرًا والثالثة فجرًا، لأن حرارة العصر تخفض الضغط فوق اليابسة فتخفيه.",
-    kt5: "درجة الحرارة عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم). البرودة في الأعلى (الأزرق) مع دفء السطح تزيد عدم الاستقرار، والدفء (البرتقالي والأحمر) يكبح نمو السحب. الخطوط كل درجة، والأعرض كل درجتين.",
+    kt5: "درجة الحرارة عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم). البرودة في الأعلى (الفيروزي) مع دفء السطح تزيد عدم الاستقرار، والدفء (المرجاني) يكبح نمو السحب. الخطوط كل درجتين، والأعمدة تحت الخريطة الحرارة فوق المدن.",
   };
   // names over the Kingdom maps, written by the page at a constant small size (Fahad, 18 Nov 2026: the names drawn in the
   // pictures grew big and heavy when zoomed, and some sat away from their dots). [name, lat, lon, side, tier]; tier 2
@@ -3888,9 +3888,20 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const at = (jj, ii) => D[((k * nc + c) * G.ny + jj) * G.nx + ii] * G.scale;
     return (at(j, i) * (1 - tx) + at(j, i + 1) * tx) * (1 - ty) + (at(j + 1, i) * (1 - tx) + at(j + 1, i + 1) * tx) * ty;
   }
+  // our map identity (17 Dec 2026): the map panel sits inside the picture under the header strip; box = [x0, x1, y0, y1]
+  // of the panel (fractions, y from the bottom). A tap outside the panel (header, key, bars) reads nothing.
+  function picToMap(box, ext, fx, fy) {
+    const [w, e, s, n] = ext;
+    if (!box) return { lon: w + fx * (e - w), lat: n - fy * (n - s) };
+    const mx = (fx - box[0]) / (box[1] - box[0]), my = (1 - fy - box[2]) / (box[3] - box[2]);
+    if (mx < 0 || mx > 1 || my < 0 || my > 1) return null;
+    return { lon: w + mx * (e - w), lat: s + my * (n - s) };
+  }
   function ksaTapText() {
     const pt = ksaZoomSetup.pt; if (!pt) return;
-    const [w, e, s, n] = ksaZoomSetup.ext, lon = w + pt[0] * (e - w), lat = n - pt[1] * (n - s);
+    const g_ = picToMap(((M.st.ksa || {}).box || {})[M.ksaLayer || "krh7"], ksaZoomSetup.ext, pt[0], pt[1]);
+    if (!g_) { $("ksaCoord").hidden = true; return; }
+    const lon = g_.lon, lat = g_.lat;
     const K = M.st.ksa, kh = ksaCard.at ? ksaCard.at() : { k: +$("ksaDay").value || 0, h: 15 }, k = kh.k, G = K && K.vals;
     // the tap values are the day's 3 PM fields: shown only on 3 PM frames (hourly frames carry no values file)
     const v = (key) => G && kh.h === 15 ? kGridAt(G, KSAV.data, k, G.order.indexOf(key), lat, lon) : null;
@@ -4008,7 +4019,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(Wd * dpr); cv.height = Math.round(Hd * dpr); cv.style.height = Hd + "px";
     const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, Wd, Hd);
-    const [w, e, s, n] = K.extent || [33, 57.5, 14, 33.5], k = +$("kwDay").value || 0, top = KW.lay === "7" ? 20 : 35;
+    if (K.baked) return;   // the arrows are drawn in the pictures (our identity, 17 Dec 2026)
+    const [w, e, s, n] = K.extent || [33, 57.5, 14, 33.5], k = kwCard.at ? kwCard.at().k : +$("kwDay").value || 0, top = KW.lay === "7" ? 20 : 35;
     const S = 34;
     c.lineCap = "round"; c.lineJoin = "round";
     for (let y = S / 2; y < Hd; y += S) for (let x = S / 2; x < Wd; x += S) {
@@ -4026,12 +4038,15 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   }
   function kwTapText() {
     if (!KW.pt) return;
-    const K = M.st.ksa, [w, e, s, n] = K.extent || [33, 57.5, 14, 33.5], [fx, fy] = KW.pt;
-    const lon = w + fx * (e - w), lat = n - fy * (n - s), k = +$("kwDay").value || 0;
+    const K = M.st.ksa, [fx, fy] = KW.pt, at = kwCard.at ? kwCard.at() : { k: +$("kwDay").value || 0, h: 15 };
+    const g_ = picToMap((K.box || {})["kw" + KW.lay], K.extent || [33, 57.5, 14, 33.5], fx, fy);
+    if (!g_) { $("kwCoord").hidden = true; return; }
+    const lon = g_.lon, lat = g_.lat, k = at.k;
     const r = (a) => AR_DIG(Math.round(a));
-    SND_AT.kw = () => ({ d: K.days[k], h: 15 }); sndTap("kw", lat, lon);
+    SND_AT.kw = () => ({ d: K.days[k], h: at.h }); sndTap("kw", lat, lon);
     let wind = "";
-    for (const lev of ["7", "5"]) {
+    // the tap values are the day's 3 PM winds (ksa_wind.bin): read only on the 3 PM frame
+    for (const lev of (at.h === 15 ? ["7", "5"] : [])) {
       const uv = kwAt(k, lev, lat, lon); if (!uv) continue;
       const sp = Math.hypot(uv[0], uv[1]), from = KW_DIRS[Math.round((((Math.atan2(-uv[0], -uv[1]) * 180 / Math.PI) + 360) % 360) / 45) % 8];
       wind += `<div>الرياح عند ${lev === "7" ? "٧٠٠" : "٥٠٠"}: <b>${sp < 1 ? "هادئة" : `${from} ${r(sp)} م/ث`}</b></div>`;
@@ -4073,17 +4088,24 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     });
     $("kwDay").oninput = kwShow;
   }
+  // the winds every 3 hours (Fahad 17 Dec 2026: «اعد حركة 3 ساعات لخرائط الرطوبة والرياح»): frames kw7h/kw5h_KK_HH.webp
+  // at the hours of the humidity frames (K.hrs entries carrying t.kw7); the day's 3 PM picture when there are none
+  const kwFrames = (K) => { const F = []; (K.hrs || []).forEach((hs, k) => (hs || []).forEach((o) => { if (o.t && o.t.kw7 != null) F.push({ k, h: o.h, o }); })); return F; };
   function kwShow() {
-    const st = M.st, K = st.ksa, k = +$("kwDay").value || 0, kd = "kw" + KW.lay;
-    $("kwFig").src = `${CL}fig/${kd}_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
+    const st = M.st, K = st.ksa, KF = kwFrames(K), i = +$("kwDay").value || 0, fr = KF.length ? KF[i] || KF[0] : null;
+    const k = fr ? fr.k : i, kd = "kw" + KW.lay, hp = (n) => String(n).padStart(2, "0");
+    $("kwFig").src = fr ? `${CL}fig/${kd}h_${hp(k)}_${hp(fr.h)}.webp?v=${encodeURIComponent(st.updated)}`
+      : `${CL}fig/${kd}_${hp(k)}.png?v=${encodeURIComponent(st.updated)}`;
+    if (fr && KF[i + 1]) { const n = KF[i + 1], im = new Image(); im.src = `${CL}fig/${kd}h_${hp(n.k)}_${hp(n.h)}.webp?v=${encodeURIComponent(st.updated)}`; }
     const d = K.days[k];
-    $("kwDayLabel").textContent = d ? dayLab(d) + "، الساعة ٣ عصرًا" : "";
+    $("kwDayLabel").textContent = d ? dayLab(d) + (fr ? `، ${fr.h === 0 ? "" : "الساعة "}${HR_LAB[fr.h]}` : "، الساعة ٣ عصرًا") : "";
     $("kwLegend").innerHTML = st.figs && st.figs[kd] && !CARDED(K) ? legendHTML(st.figs[kd]) : "";
     $("kwLegend").hidden = CARDED(K);
     $("kwHint").textContent = fixModel(KW.lay === "7"
       ? "الرياح عند ٧٠٠ هكتوباسكال (نحو ٣ كم فوق سطح البحر) من توقع جي إف إس. هذه الطبقة توجّه السحب الركامية وتنقل الرطوبة إلى المرتفعات."
       : "الرياح عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم) من توقع جي إف إس. هذه الطبقة تُظهر مسار الأخاديد والمنخفضات العلوية وتوجّه السحب العميقة.", { model: K.wind_model || K.model })
-      + " الأسهم تشير إلى الجهة التي تهب نحوها الرياح، وطولها يزيد مع سرعتها، والألوان والخطوط سرعة الرياح كل ٥ م/ث. كبّر الخريطة فتظهر أسهم أكثر في المنطقة التي تنظر إليها، والمس أي موضع لترى إحداثياته واتجاه الرياح وسرعتها فيه.";
+      + (K.baked ? " الأسهم تشير إلى الجهة التي تهب نحوها الرياح، وطولها يزيد مع سرعتها، والألوان والخطوط سرعة الرياح كل ٥ م/ث، والأعمدة تحت الخريطة سرعتها فوق المدن." + (fr ? " الخريطة كل ٣ ساعات؛ اضغط ▶ لتتحرك." : "") + " كبّر الخريطة والمس أي موضع لترى إحداثياته، وفي الثالثة عصرًا اتجاه الرياح وسرعتها فيه."
+        : " الأسهم تشير إلى الجهة التي تهب نحوها الرياح، وطولها يزيد مع سرعتها، والألوان والخطوط سرعة الرياح كل ٥ م/ث. كبّر الخريطة فتظهر أسهم أكثر في المنطقة التي تنظر إليها، والمس أي موضع لترى إحداثياته واتجاه الرياح وسرعتها فيه.");
     kwDraw(); kwTapText(); dvShow("kwCard");
   }
   async function kwCard() {
@@ -4092,9 +4114,19 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if ($("kwCard").hidden) return;
     kwSetup();
     if (!CARDED(K)) kmapNames($("kwInner"), K.extent || [33, 57.5, 14, 33.5]);
-    $("kwDay").max = Math.max(0, K.days.length - 1);
-    $("kwDay")._tOf = (i) => K.days[i] && K.days[i] + "T15";
-    if (!kwCard.done) { $("kwDay").value = todayIdx(K.days); kwCard.done = true; }
+    const KF = kwFrames(K);
+    kwCard.at = () => { if (KF.length) { const f = KF[+$("kwDay").value] || KF[0]; return { k: f.k, h: f.h }; } return { k: +$("kwDay").value || 0, h: 15 }; };
+    $("kwDay").max = KF.length ? KF.length - 1 : Math.max(0, K.days.length - 1);
+    $("kwDay")._tOf = (i) => { if (KF.length) { const f = KF[i]; return f && K.days[f.k] + "T" + String(f.h).padStart(2, "0"); } return K.days[i] && K.days[i] + "T15"; };
+    if (!kwCard.done) {
+      const t0 = todayIdx(K.days);
+      if (KF.length) {   // today's frame nearest the hour now (Makkah)
+        let i = Math.max(0, KF.findIndex((f) => f.k >= t0));
+        if (K.days[t0] === todayISO()) { const H = new Date(Date.now() + 3 * 3600e3).getUTCHours(); while (KF[i + 1] && KF[i + 1].k === t0 && KF[i + 1].h <= H) i++; }
+        $("kwDay").value = i;
+      } else $("kwDay").value = t0;
+      kwCard.done = true;
+    }
     if (!KW.data || KW.v !== st.updated) {
       try {
         const r = await fetch(`${CL}${K.wind.file}?v=${encodeURIComponent(st.updated)}`);
@@ -4107,7 +4139,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // where the afternoon winds collide around Taif (Fahad, 17 Nov 2026): the Al-Hada / Ash-Shafa edge or east and
   // north-east of Taif; 7 days before today, today and 7 after (taifconv.py on the nightly run)
   const TC_WHERE = { edge: "التصادم على حافة الهدا والشفا", east: "التصادم شرق الطائف وشماله الشرقي (السيل والهضبة)", weak: "التصادم ضعيف حول الطائف", eastdry: "التصادم شمال الطائف وشرقه، والطاقة أعلى على الحواف فتقوى السحب عليها مع تقدم النهار" };
-  const TC_HINT_H = "البرتقالي والأحمر تصادم الرياح السطحية فوق المملكة في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا لتظهر تصادمات الليل والفجر فوق البحر والسهول، والخط المتقطع محور منطقة التصادم، والخطوط البيضاء اتجاه الرياح، من النموذج الأمريكي لليوم وما بعده. اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر، وكبّر الخريطة والمس أي موضع لترى إحداثياته. والسطر الأول تحت الخريطة لتلك الساعة، وما بعده قراءة اليوم حول الطائف بين ١١ صباحًا و١ ظهرًا.";
+  const TC_HINT_H = "البرتقالي والأحمر تصادم الرياح السطحية فوق المملكة في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا لتظهر تصادمات الليل والفجر فوق البحر والسهول، والخط المتقطع محور منطقة التصادم، والخطوط الرمادية اتجاه الرياح، والأعمدة تحت الخريطة قوة التصادم قرب المدن، من النموذج الأمريكي لليوم وما بعده. اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر، وكبّر الخريطة والمس أي موضع لترى إحداثياته. والسطر الأول تحت الخريطة لتلك الساعة، وما بعده قراءة اليوم حول الطائف بين ١١ صباحًا و١ ظهرًا.";
   const TC_HINT = {
     line: "مؤشر واحد للمنطقة الغربية (الطائف ومكة وجدة والجموم والحرات وجنوب مكة والبحر الأحمر المجاور): أين أقوى تصادم للرياح السطحية بين ١١ صباحًا و١ ظهرًا. الموجب البرتقالي: التصادم على الطائف نفسه وهضبته وشماله الشرقي والحرات، فالسحب تنشأ فوق الهضبة ولا تنزل على الحافة. السالب الأزرق: التصادم على الحافة والجبال (الهدا والشفا وجبال جنوب مكة) وما تحتها من السهول (مكة والجموم). الفيروزي المموّج: التصادم فوق البحر نفسه، فالسحب بحرية تنشأ فوق البحر وقد تدخل على الساحل. النقطة الرمادية: لا تصادم يُذكر. الرقم فوق العمود قوة التصادم، والخط المتقطع اليوم وما بعده توقع من النموذج الأمريكي.",
     cape: "طاقة عدم الاستقرار السطحية في الساعة المختارة من النموذج الأمريكي، والخط المتقطع محور تصادم الرياح، والخطوط الباهتة اتجاه الرياح. التصادم فوق طاقة جيدة (٢٥٠ فأكثر) يعني سحبًا رعدية أقوى. انتقل بين الأيام بالسهمين، وكبّر الخريطة والمس أي موضع لترى إحداثياته وأقرب مكان له.",
@@ -4154,7 +4186,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const r = img.getBoundingClientRect(), fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
       if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
       pt = [fx, fy];
-      const [w, e, s, n] = tcZoomSetup.ext, lon = w + fx * (e - w), lat = n - fy * (n - s);
+      const T_ = (M.st && M.st.taifc) || {}, g_ = picToMap((T_.box || {})[tcZoomSetup.kind || "tconv"], tcZoomSetup.ext, fx, fy);
+      if (!g_) { $("tcCoord").hidden = true; return; }
+      const lon = g_.lon, lat = g_.lat;
       const pin = $("tcPin"); pin.hidden = false; pin.style.left = fx * 100 + "%"; pin.style.top = fy * 100 + "%";
       const txt = `${lat.toFixed(4)}, ${lon.toFixed(4)}`, where = tcWhere(lat, lon);
       sndTap("tc", lat, lon);
@@ -5503,7 +5537,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
           x: (ridgeNear ? `ومرتفع موجي فوق المملكة بارتفاع ${num(Math.abs(g.v))} م. ` : "") + (f ? `مؤشر الخصب لهذا اليوم ${num(f.total)} من ١٠٠ (الأخدود ${num(f.drv.trough, 1)} والرطوبة ${num(f.drv.pw, 1)} من ٢٠ لكل منهما).` : "") };
       } },
     jetCard: { sl: "jetDay", move: ["jetNow"],
-      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات: الأخضر التيار النفاث وسرعته، والمنقّط أماكن الرفع في الأعلى. حين يقع الرفع فوق منطقة فيها رطوبة تنشأ السحب. الحكم أعلاه لليوم كله، والسطر بعده للساعة المعروضة.",
+      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات: الألوان التيار النفاث وسرعته، والمنقّط أماكن الرفع في الأعلى. حين يقع الرفع فوق منطقة فيها رطوبة تنشأ السحب. الحكم أعلاه لليوم كله، والسطر بعده للساعة المعروضة.",
       read(d) {
         const r = dayRow(M.st.jet, d); if (!r || !(r.hours || []).length) return null;
         const up = {}, dn = {}; let v = 0;
