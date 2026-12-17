@@ -5774,6 +5774,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // map of the same tab to the nearest frame of the same moment, the same day first; each slider tells its frame times
   // through _tOf(i) -> "YYYY-MM-DDTHH" (Makkah time)
   const TBUS = { busy: false };
+  window.SWRF_TBUS = TBUS;   // the composite picture (compmaps.js) steps sliders without moving the rest of the tab
   function tbusNearest(o, t) {
     const n = +o.max + 1, tm = Date.parse(t + ":00:00Z"), day = t.slice(0, 10);
     let best = -1, bd = Infinity, bestSame = -1, bdSame = Infinity;
