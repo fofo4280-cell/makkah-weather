@@ -570,6 +570,20 @@ def draw_global(field, kind, path, u=None, v=None, day=None):
     Warm/Cold Event maps (Fahad, 11 Dec 2026: «ارسم الصورة بهذا الشكل والعرض والنظرة والألوان»): cream paper, navy-white-
     dark red shading, white 800 hPa streamlines over a grid of white dots, thin black coasts, the four MJO sectors along
     the top, the figures of the day in a box at the bottom left, the colour bar under the map. English on the picture."""
+    try:
+        import mapid
+        if mapid.ON:          # our identity (Fahad 17 Dec 2026: «جميع خرائط الموقع انقلها للهوية الجديدة»)
+            ny_ = field.shape[0]
+            la_ = np.linspace(90, -90, ny_) if ny_ == 181 else np.linspace(45, -45, ny_)
+            lo_ = np.arange(field.shape[1]) * 360.0 / field.shape[1]
+            w_, e_, s_, n_ = POOL_BOX
+            pool = None
+            if kind == "lwG":
+                pool = float(np.nanmean(field[np.ix_((la_ >= s_) & (la_ <= n_), (lo_ >= w_) & (lo_ <= e_))]))
+            dtxt = f"{mapid.D.WK[day.weekday()]} {day.day} {mapid.D.MON[day.month - 1]} {day.year}" if day else None
+            return mapid.globe(path, field, kind, u, v, day=dtxt, src="GFS", vmax=GLOBAL_VMAX[kind], pool=pool)
+    except ImportError:
+        pass
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt

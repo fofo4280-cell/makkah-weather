@@ -445,6 +445,12 @@ def run(gfs_fields, cycle, days, fig_dir, state=None, log=print):
 # ------------------------------------------------------------------ the picture
 def draw(path, D, day, rows, cycle):
     """(a) the event around the core (0-180 E, 40 S-40 N) and (b) the index along the equator for the run's days"""
+    try:
+        import mapid
+        if mapid.ON:          # our identity (Fahad 17 Dec 2026)
+            return mapid.wce(path, D, day, rows, cycle)
+    except ImportError:
+        pass
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
