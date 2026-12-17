@@ -966,18 +966,19 @@ def out_missing(imgs, st):
 
 
 def check8(report, st, img=None):
-    """the auditor of the short report (layout 8, report8.py, Fahad 9 Dec 2026): four sections in order, the run cycle,
-    Arabic only, the rain table «مرجحة»/«متوقعة» only, no trough credited to a region it does not reach, a glimpse
-    never called a wave, no repeated run of 8 words across sections, the word cap"""
+    """the auditor of the nightly report (layout 8): since 17 Dec 2026 the six sections of layout6.py in order (Fahad:
+    «عدل التقرير من الان وانشره»), the run cycle, Arabic only, the rain table «مرجحة»/«متوقعة» only, no trough credited
+    to a region it does not reach, a town in one row only, no «محتمل» in the summary/table, ONE tropical phase across
+    the report, a glimpse never called a wave, no repeated run of 8 words across sections, the word cap"""
     import report8
     err = []
     secs = report.get("sections") or []
     heads = list(report8.HEAD)
-    if len(secs) != 4:
-        err.append(f"sections: {len(secs)} instead of 4")
+    if len(secs) != len(heads):
+        err.append(f"sections: {len(secs)} instead of {len(heads)}")
     for i, s_ in enumerate(secs):
         h = s_.get("heading") or ""
-        ok = h == f"{_ar(i + 1)}. {heads[i]}" or (i == 3 and h == f"{_ar(4)}. {report8.HEAD_HOT}")
+        ok = h == f"{_ar(i + 1)}. {heads[i] if i < len(heads) else ''}" or (i == 5 and h == f"{_ar(6)}. {report8.HEAD_HOT}")
         if not ok:
             err.append(f"section {i + 1}: heading {h!r}")
         if not s_.get("blocks"):
@@ -992,12 +993,30 @@ def check8(report, st, img=None):
     lat = sorted(set(x for x in re.findall(r"[A-Za-z]+", alltext) if x not in LATIN7))
     if lat:
         err.append(f"latin words: {lat[:5]}")
+    towns = {}
     for b in blk(1):
         for r in (b.get("table") or {}).get("rows") or []:
-            if not any(w in r[3] for w in ("مرجح", "متوقع")):
-                err.append(f"rain table: a row below «مرجحة»: {r[0]} {r[3]}")
-            if "أخدود" in r[4]:
-                err.append(f"rain table: trough credited without the reach test: {r[0]}")
+            if not any(w in r[-1] for w in ("مرجح", "متوقع")):
+                err.append(f"rain table: a row below «مرجحة»: {r[0]} {r[-1]}")
+            if "أخدود" in r[-1] and r[0] in report8.SOUTH:
+                err.append(f"rain table: trough credited to the south-west: {r[0]}")
+            for x in re.split(r"،|\sو(?=\S)", str(r[1])):
+                x = x.strip()
+                if x and x in towns and towns[x] != r[0]:
+                    err.append(f"rain table: {x} in two rows ({towns[x]}, {r[0]})")
+                towns.setdefault(x, r[0])
+    for i in (0, 1):
+        for b in blk(i):
+            t = " ".join([b.get("p") or ""] + list(b.get("ul") or []) +
+                         [str(c) for r in (b.get("table") or {}).get("rows") or [] for c in r])
+            if re.search(r"\bمحتمل(ة)?\b", t) and "لا ترقى" not in t:
+                err.append(f"section {i + 1}: «محتمل» used")
+    ph = set()
+    for _k, _j, t in _texts(report):
+        for m in re.finditer(r"(?:في|بين) (?:الطور|طوره|الطورين) (ال\S+)", t):
+            ph.add(m.group(1))
+    if len(ph) > 1:
+        err.append(f"tropical phase not one story: {sorted(ph)}")
     for b in blk(0):
         for x in b.get("ul") or []:
             if x.startswith("لمحة") and "موجة" in x and "لا ترقى إلى موجة" not in x:
