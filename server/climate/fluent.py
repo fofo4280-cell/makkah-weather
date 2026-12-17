@@ -9,7 +9,9 @@ with the window's dates. Nothing is hard-coded: every place, phase and date come
 cities_fetch(om, d0): the hourly ECMWF (IFS 0.25, corrected to each town's height by Open-Meteo; GFS only if ECMWF
 does not answer) of Al-Jumum, Makkah, Jeddah and Taif for the Makkah day and the next dawn -> st["cities"].
 cities(st, d0, rows): one sentence per town: the sky by part of the day, rain (our 3 km model's table first, then
-ECMWF), the wind and its turn between day and night, the maximum and minimum.
+ECMWF), the wind and its turn between day and night, the maximum and minimum. Taif's line ends with its peaks and
+heights (الشفا، الهدا، السيل الكبير) only on a day of rain, fog (RH >= 95 % under >= 80 % low cloud for 2 h) or a
+dawn of 5 °C or colder (peaks()).
 """
 from datetime import date, timedelta
 
@@ -198,8 +200,13 @@ def tropical(st, d0, nw, C=None, th=None):
 # ------------------------------------------------------------------ today in the four towns of Makkah's area
 TOWNS = (("الجموم", 21.617, 39.698), ("مكة المكرمة", 21.422, 39.826), ("جدة", 21.543, 39.173),
          ("الطائف", 21.270, 40.416))
-HOURLY = ("temperature_2m", "cloud_cover", "cloud_cover_low", "precipitation", "wind_speed_10m",
-          "wind_direction_10m", "wind_gusts_10m")
+# Taif's peaks and heights (Fahad 17 Dec 2026: «ضع بالاعتبار مع الطائف الشفا والهدا والسيل ... اذا كان عليها مطر او ضباب
+# او اجواء باردة جدا اذكرها»): named after Taif's line only on a day of rain, fog or a very cold dawn
+PEAKS = (("الشفا", 21.070, 40.345), ("الهدا", 21.360, 40.285), ("السيل الكبير", 21.630, 40.420))
+HOURLY = ("temperature_2m", "relative_humidity_2m", "cloud_cover", "cloud_cover_low", "precipitation",
+          "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m")
+FOG_RH, FOG_LOW, FOG_HOURS = 95, 80, 2      # cloud on the ground: near-saturated air under a low deck, >= 2 hours
+COLD, VCOLD = 5, 2                           # «باردة جدًا» / «شديدة البرودة» at the dawn minimum (°C)
 EC, GFS = "ecmwf_ifs025", "gfs_seamless"
 
 
@@ -209,9 +216,10 @@ def cities_fetch(om, d0, log=print):
     d0 = _d(d0)
     q = {"hourly": ",".join(HOURLY), "models": f"{EC},{GFS}", "timezone": "Asia/Riyadh",
          "start_date": d0.isoformat(), "end_date": (d0 + timedelta(days=1)).isoformat(), "wind_speed_unit": "kmh"}
-    js = om.get(G.FORECAST, q, [t[1] for t in TOWNS], [t[2] for t in TOWNS], weight=2)
+    pl = TOWNS + PEAKS
+    js = om.get(G.FORECAST, q, [t[1] for t in pl], [t[2] for t in pl], weight=2)
     out = {"day": d0.isoformat(), "c": {}, "src": {"ec": 0, "gfs": 0}}
-    for (nm, _la, _lo), j in zip(TOWNS, js):
+    for (nm, _la, _lo), j in zip(pl, js):
         h = j.get("hourly") or {}
         tm = h.get("time") or []
         rec = {"time": tm}
@@ -229,8 +237,9 @@ def cities_fetch(om, d0, log=print):
                     out["src"]["ec"] += 1
                 col.append(x)
             rec[v] = col
+        rec["elev"] = j.get("elevation")
         out["c"][nm] = rec
-    log(f"cities: {len(out['c'])} towns, hours ECMWF {out['src']['ec']}, GFS {out['src']['gfs']}")
+    log(f"cities: {len(out['c'])} towns and peaks, hours ECMWF {out['src']['ec']}, GFS {out['src']['gfs']}")
     return out
 
 
@@ -349,6 +358,80 @@ def _town(nm, rec, d0, rows):
     return s + f"؛ العظمى {_deg(hi)} والصغرى {_deg(lo)}."
 
 
+def _peak(nm, rec, d0, rows):
+    """what is worth saying on one of Taif's peaks today: rain, fog, a very cold dawn; None when nothing"""
+    tm = rec.get("time") or []
+    idx = {(t[:10], int(t[11:13])): k for k, t in enumerate(tm)}
+    day = d0.isoformat()
+
+    def col(v, h0, h1):
+        c = rec.get(v) or []
+        return [c[idx[(day, h)]] if idx.get((day, h), 10 ** 6) < len(c) else None for h in range(h0, h1)]
+
+    def part(h):
+        for lab, h0, h1 in PARTS:
+            if h0 <= h < h1:
+                return lab
+        return "ليلًا" if h >= 21 else "فجرًا"
+
+    said = []
+    # rain: our own table first, then ECMWF
+    rain = None
+    short = nm.replace("السيل الكبير", "السيل")
+    for r in rows or []:
+        if short in str(r[1]):
+            rain = f"{r[3]} {r[2]}"
+            break
+    if rain is None:
+        best = None
+        for lab, h0, h1 in PARTS:
+            p = sum(x for x in col("precipitation", h0, h1) if x is not None)
+            if best is None or p > best[0]:
+                best = (p, lab)
+        if best and best[0] >= 1:
+            rain = f"مطر خفيف محتمل {best[1]}"
+        elif best and best[0] >= 0.2:
+            rain = f"رذاذ محتمل {best[1]}"
+    if rain:
+        said.append(rain)
+    # fog: the cloud sits on the peak (near-saturated air under a low deck) for two hours or more
+    rh, lc = col("relative_humidity_2m", 0, 24), col("cloud_cover_low", 0, 24)
+    fog = [h for h in range(24) if rh[h] is not None and lc[h] is not None and rh[h] >= FOG_RH and lc[h] >= FOG_LOW]
+    if len(fog) >= FOG_HOURS:
+        ps = []
+        for h in fog:
+            if part(h) not in ps:
+                ps.append(part(h))
+        said.append("ضباب " + " و".join(ps[:2]))
+    # a very cold dawn
+    T = [x for x in col("temperature_2m", 0, 12) if x is not None]
+    if T and min(T) <= COLD:
+        said.append(("فجر شديد البرودة" if min(T) <= VCOLD else "فجر بارد جدًا") + f" بصغرى {_deg(min(T))}")
+    if not said:
+        return None
+    return f"في {nm} " + "، و".join(said)
+
+
+def peaks(st, d0, rows=None):
+    """one clause for Taif's peaks, or None when none of them has rain, fog or a very cold dawn today"""
+    cx = st.get("cities") or {}
+    if cx.get("day") != _d(d0).isoformat():
+        return None
+    out = []
+    for nm, _la, _lo in PEAKS:
+        rec = (cx.get("c") or {}).get(nm)
+        if rec and rec.get("relative_humidity_2m") is not None:
+            try:
+                t = _peak(nm, rec, _d(d0), rows)
+                if t:
+                    out.append(t)
+            except Exception as e:  # noqa: BLE001
+                print("cities: peak failed", nm, repr(e), flush=True)
+    if not out:
+        return None
+    return "و" + "؛ و".join(out) + "."
+
+
 def cities(st, d0, rows=None):
     """the four towns' lines, or None when not read for this day"""
     cx = st.get("cities") or {}
@@ -360,6 +443,10 @@ def cities(st, d0, rows=None):
         if rec:
             try:
                 t = _town(nm, rec, _d(d0), rows)
+                if t and nm == "الطائف":
+                    pk = peaks(st, d0, rows)
+                    if pk:
+                        t += " " + pk
                 if t:
                     out.append(t)
             except Exception as e:  # noqa: BLE001
