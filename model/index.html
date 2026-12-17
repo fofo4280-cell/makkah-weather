@@ -309,10 +309,10 @@
           <p class="hint">الماء القابل للهطول في كل منطقة نسبة إلى معدله فيها في هذا الوقت من السنة، <span class="pw-src">من توقع جي إف إس</span>. اسحب الجدول لترى الأيام الخمسة عشر. يُكتب تقرير المد الرطوبي حين يتجاوز ١٥٠٪ فوق إقليم واسع.</p>
         </div>
         <div data-sec="river" class="card" id="ksaCard" hidden>
-          <h3>خرائط الرطوبة والحرارة فوق المملكة</h3>
+          <h3>خرائط الرطوبة فوق المملكة</h3>
           <div class="seg" id="ksaMode" hidden><button data-m="h" class="on">بالساعات</button><button data-m="d">٣ عصرًا</button></div>
           <div class="seg" id="ksaLayer">
-            <button data-l="krh7" class="on">رطوبة ٧٠٠</button><button data-l="krh5">رطوبة ٥٠٠</button><button data-l="kt5">حرارة ٥٠٠</button>
+            <button data-l="krh7" class="on">رطوبة ٧٠٠</button><button data-l="krh5">رطوبة ٥٠٠</button>
           </div>
           <div class="ksa-map" dir="ltr">
             <div class="ksa-scroll" id="ksaScroll"><div class="ksa-inner" id="ksaInner"><img loading="lazy" id="ksaFig" alt="خريطة المملكة" draggable="false"><i id="ksaPin" class="ksa-pin" hidden></i></div></div>
@@ -390,6 +390,23 @@
           <h3>أمس بين التوقع والواقع</h3>
           <div class="figwrap" dir="ltr"><a id="tx_yesterday_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_yesterday_img" alt="أمس بين التوقع والواقع" style="width:100%;display:block;border-radius:12px"></a></div>
           <p class="hint">خريطة توقعنا في تقرير منتصف الليل لآخر يوم اكتمل رصده، بجانب المطر المرصود بالقمر الصناعي في المناطق الثلاثين (البحر والساحل والبر). تُعد المنطقة ممطرة إذا نال ٣٪ منها ملمًا فأكثر. الإطار الأخضر إصابة، والأحمر المتقطع مطر فاتنا، والأصفر المتقطع إنذار لم يتحقق. وتحتها توقيت كل منطقة: الصف البرتقالي ساعات توقعنا، والأزرق ساعات المطر المرصود.</p>
+        </div>
+        <div data-sec="report" class="card" id="ktCard" hidden>
+          <h3>الحرارة فوق المملكة</h3>
+          <div class="seg" id="ktLayer">
+            <button data-l="kt2" class="on">الحرارة السطحية</button><button data-l="kt5">حرارة ٥٠٠</button>
+          </div>
+          <div class="ksa-map" dir="ltr">
+            <div class="ksa-scroll" id="ktScroll"><div class="ksa-inner" id="ktInner"><img loading="lazy" id="ktFig" alt="الحرارة فوق المملكة" draggable="false"><i id="ktPin" class="ksa-pin" hidden></i></div></div>
+            <div class="ksa-zoom"><button id="ktIn" aria-label="تكبير">+</button><button id="ktOut" aria-label="تصغير" disabled>−</button></div>
+          </div>
+          <div id="ktCoord" class="ksa-coord" hidden></div>
+          <div id="ktNow" class="ksa-low" hidden></div>
+          <div class="mjo-time">
+            <input type="range" id="ktDay" min="0" max="15" value="0" dir="ltr" aria-label="اليوم">
+            <span id="ktDayLabel"></span>
+          </div>
+          <p class="hint" id="ktHint"></p>
         </div>
         <div data-sec="report" class="card" id="kwCard" hidden>
           <h3>الرياح</h3>
@@ -497,7 +514,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261217id1"></script>
+<script src="app.js?v=20261217id2"></script>
 <script src="mapvideo.js?v=20261202sv1"></script>
 </body>
 </html>

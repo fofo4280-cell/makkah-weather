@@ -3210,7 +3210,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); ocCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); ocCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
     setTimeout(dvAll, 0);
     // the daily report alone in the first tab, and the page opens on it (Fahad 16 Dec 2026: «اعزل التقرير في تبويب لوحده
     // وضعه في اول صفحة التذبذب»)
@@ -4107,6 +4107,88 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       + (K.baked ? " الأسهم تشير إلى الجهة التي تهب نحوها الرياح، وطولها يزيد مع سرعتها، والألوان والخطوط سرعة الرياح كل ٥ م/ث، والأعمدة تحت الخريطة سرعتها فوق المدن." + (fr ? " الخريطة كل ٣ ساعات؛ اضغط ▶ لتتحرك." : "") + " كبّر الخريطة والمس أي موضع لترى إحداثياته، وفي الثالثة عصرًا اتجاه الرياح وسرعتها فيه."
         : " الأسهم تشير إلى الجهة التي تهب نحوها الرياح، وطولها يزيد مع سرعتها، والألوان والخطوط سرعة الرياح كل ٥ م/ث. كبّر الخريطة فتظهر أسهم أكثر في المنطقة التي تنظر إليها، والمس أي موضع لترى إحداثياته واتجاه الرياح وسرعتها فيه.");
     kwDraw(); kwTapText(); dvShow("kwCard");
+  }
+  // the temperature over the Kingdom in its own card (Fahad 17 Dec 2026: «أضف بجانب خريطة الحرارة على 500 الحرارة
+  // السطحية وخذها من الأوروبي ايضا واعزلها في تبويب منفصل عن الرطوبة وكل 3 ساعات ايضا»): 2 m and 500 hPa, ECMWF,
+  // frames kt2h/kt5h_KK_HH.webp at the run's steps (ksa.hrs), the day's 3 PM picture when a day has no frames
+  const KT = { lay: "kt2", z: 0, pt: null };
+  const KT_HINT = {
+    kt2: "درجة الحرارة على ارتفاع مترين من سطح الأرض، من النموذج الأوروبي. الفيروزي بارد والمرجاني دافئ، والخطوط كل درجتين، والخط الأعرض الصفر. تابعها ليلًا لترى أبرد ساعات الفجر، والأعمدة تحت الخريطة حرارة المدن.",
+    kt5: "درجة الحرارة عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم)، من النموذج الأوروبي. البرودة في الأعلى (الفيروزي) مع دفء السطح تزيد عدم الاستقرار، والدفء (المرجاني) يكبح نمو السحب. الخطوط كل درجتين، والأعمدة تحت الخريطة الحرارة فوق المدن.",
+  };
+  const ktFrames = (K, lay) => { const F = []; (K.hrs || []).forEach((hs, k) => (hs || []).forEach((o) => { if (o.t && o.t[lay] != null) F.push({ k, h: o.h, o }); })); return F; };
+  function ktSetup() {
+    if (ktSetup.done) return; ktSetup.done = true;
+    const LV = [1, 1.5, 2, 3], sc = $("ktScroll"), inner = $("ktInner"), img = $("ktFig");
+    const zoom = (d) => {
+      const nz = Math.max(0, Math.min(LV.length - 1, KT.z + d)); if (nz === KT.z) return;
+      const cx = (sc.scrollLeft + sc.clientWidth / 2) / sc.scrollWidth, cy = (sc.scrollTop + sc.clientHeight / 2) / sc.scrollHeight;
+      if (KT.z === 0) sc.style.height = sc.clientHeight + "px";
+      KT.z = nz; inner.style.width = LV[KT.z] * 100 + "%"; inner.dataset.z = KT.z;
+      if (KT.z === 0) sc.style.height = "";
+      const fx = KT.pt ? KT.pt[0] : cx, fy = KT.pt ? KT.pt[1] : cy;
+      sc.scrollLeft = fx * sc.scrollWidth - sc.clientWidth / 2; sc.scrollTop = fy * sc.scrollHeight - sc.clientHeight / 2;
+      $("ktIn").disabled = KT.z === LV.length - 1; $("ktOut").disabled = KT.z === 0;
+    };
+    $("ktIn").onclick = () => zoom(1); $("ktOut").onclick = () => zoom(-1);
+    img.addEventListener("click", (ev) => {
+      const r = img.getBoundingClientRect(), fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
+      if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
+      const K = M.st.ksa, g_ = picToMap((K.box || {})[KT.lay], K.extent || [33, 57.5, 14, 33.5], fx, fy), box = $("ktCoord");
+      if (!g_) { box.hidden = true; $("ktPin").hidden = true; return; }
+      KT.pt = [fx, fy];
+      const pin = $("ktPin"); pin.hidden = false; pin.style.left = fx * 100 + "%"; pin.style.top = fy * 100 + "%";
+      const at = ktCard.at(); SND_AT.kt = () => ({ d: K.days[at.k], h: at.h }); sndTap("kt", g_.lat, g_.lon);
+      const txt = `${g_.lat.toFixed(4)}, ${g_.lon.toFixed(4)}`; box.hidden = false;
+      box.innerHTML = `<span>خط العرض <b>${AR_DIG(g_.lat.toFixed(2))}</b> شمالًا، خط الطول <b>${AR_DIG(g_.lon.toFixed(2))}</b> شرقًا</span><button type="button">نسخ</button>`;
+      box.querySelector("button").onclick = async (e2) => {
+        try { await navigator.clipboard.writeText(txt); e2.target.textContent = "نُسخت"; } catch (_) { e2.target.textContent = "تعذّر النسخ"; }
+        setTimeout(() => { e2.target.textContent = "نسخ"; }, 1500);
+      };
+    });
+  }
+  function ktCard() {
+    const st = M.st, K = st.ksa;
+    $("ktCard").hidden = !(K && K.days && K.days.length && K.baked);
+    if ($("ktCard").hidden) return;
+    ktSetup();
+    let KF = ktFrames(K, KT.lay);
+    ktCard.at = () => { if (KF.length) { const f = KF[+$("ktDay").value] || KF[0]; return { k: f.k, h: f.h }; } return { k: +$("ktDay").value || 0, h: 15 }; };
+    const place = (k, h) => {
+      if (KF.length) {
+        $("ktDay").max = KF.length - 1;
+        let i = KF.findIndex((f) => f.k === k && f.h === h);
+        if (i < 0) {
+          i = Math.max(0, KF.findIndex((f) => f.k >= k));
+          if (h == null && K.days[k] === todayISO()) { const H = new Date(Date.now() + 3 * 3600e3).getUTCHours(); while (KF[i + 1] && KF[i + 1].k === k && KF[i + 1].h <= H) i++; }
+        }
+        $("ktDay").value = i;
+      } else { $("ktDay").max = Math.max(0, K.days.length - 1); $("ktDay").value = k; }
+    };
+    const show = () => {
+      const at = ktCard.at(), fr = KF.length ? KF[+$("ktDay").value] || KF[0] : null, hp = (n) => String(n).padStart(2, "0");
+      $("ktFig").src = fr ? `${CL}fig/${KT.lay}h_${hp(at.k)}_${hp(fr.h)}.webp?v=${encodeURIComponent(st.updated)}`
+        : `${CL}fig/${KT.lay}_${hp(at.k)}.png?v=${encodeURIComponent(st.updated)}`;
+      if (fr && KF[+$("ktDay").value + 1]) { const n = KF[+$("ktDay").value + 1], im = new Image(); im.src = `${CL}fig/${KT.lay}h_${hp(n.k)}_${hp(n.h)}.webp?v=${encodeURIComponent(st.updated)}`; }
+      const d = K.days[at.k];
+      $("ktDayLabel").textContent = d ? dayLab(d) + (fr ? `، ${fr.h === 0 ? "" : "الساعة "}${HR_LAB[fr.h]}` : "، الساعة ٣ عصرًا") : "";
+      const t = fr && fr.o.t && fr.o.t[KT.lay];
+      $("ktNow").hidden = !t; $("ktNow").innerHTML = t ? `<div><b>في هذه الساعة${d && d > todayISO() ? " (توقع)" : ""}: ${t}.</b></div>` : "";
+      $("ktHint").textContent = KT_HINT[KT.lay] + (fr ? " كل ٣ ساعات، وبعد اليوم السادس كل ٦ ساعات كما يصدرها النموذج؛ اضغط ▶ لتتحرك الخريطة." : "") + " كبّر الخريطة والمس أي موضع لترى إحداثياته.";
+      dvShow("ktCard");
+    };
+    document.querySelectorAll("#ktLayer button").forEach((b) => b.onclick = () => {
+      if (b.dataset.l === KT.lay) return;
+      plStop();
+      const cur = ktCard.at();
+      document.querySelectorAll("#ktLayer button").forEach((x) => x.classList.toggle("on", x === b));
+      KT.lay = b.dataset.l; KF = ktFrames(K, KT.lay); place(cur.k, cur.h); show();
+    });
+    if (!ktCard.done) { place(todayIdx(K.days)); ktCard.done = true; }
+    else $("ktDay").max = KF.length ? KF.length - 1 : Math.max(0, K.days.length - 1);
+    $("ktDay").oninput = show;
+    $("ktDay")._tOf = (i) => { if (KF.length) { const f = KF[i]; return f && K.days[f.k] + "T" + String(f.h).padStart(2, "0"); } return K.days[i] && K.days[i] + "T15"; };
+    show();
   }
   async function kwCard() {
     const st = M.st, K = st.ksa;
@@ -5583,6 +5665,20 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const cape = Math.max(r.cape_edge || 0, r.cape_east || 0);
         const tone = w === "weak" ? "dry" : cape >= 250 ? "wet" : "mid";
         return { tone, t: `حول الطائف: ${TC_WHERE[w]}` + (w === "weak" || w === "eastdry" ? "" : cape >= 250 ? `، ومعه طاقة جيدة (${num(cape)} جول/كجم) فقد تنشأ سحب رعدية` : "، والطاقة معه محدودة فالسحب إن نشأت ضعيفة") + (dayDiff(d) > 0 ? " (توقع)." : ".") };
+      } },
+    ktCard: { sl: "ktDay", move: ["ktNow"], wheel: false, fert: false, win: false,
+      how: "اختر الطبقة ثم اضغط ▶: الحرارة السطحية تتبع برد الليل ودفء النهار في كل مدينة، والحرارة عند ٥٠٠ تقول هل الهواء العلوي بارد فيزيد عدم الاستقرار. والأعمدة تحت الخريطة حرارة المدن.",
+      read(d) {
+        const K = M.st.ksa, k = K ? K.days.indexOf(d) : -1; if (k < 0) return null;
+        const hs = (K.hrs || [])[k] || [], lay = KT.lay;
+        if (lay === "kt2") {
+          const all = hs.filter((x) => x.t && x.t.kt2);
+          const night = all.find((x) => x.h === 6) || all.find((x) => x.h === 3) || all[0], day = all.find((x) => x.h === 15) || all[all.length - 1];
+          if (!night) return null;
+          return { tone: "mid", t: `فجر هذا اليوم: ${night.t.kt2}.`, x: day && day !== night ? `وعصره: ${day.t.kt2}.` : "" };
+        }
+        const o = hs.find((x) => x.h === 15) || hs.find((x) => x.h === 12) || hs[0], t = o && o.t && o.t.kt5;
+        return t ? { tone: "mid", t: `عصر هذا اليوم: ${t}.` } : null;
       } },
     ksaCard: { sl: "ksaDay", move: ["ksaLow"], wheel: false, fert: false, win: false,
       how: "اختر الطبقة ثم اضغط ▶: الرطوبة عند ٧٠٠ و٥٠٠ تقول هل الجو رطب بما يكفي للسحب (٧٠٪ فأكثر)، والحرارة عند ٥٠٠ تقول هل الهواء العلوي بارد فيزيد عدم الاستقرار. المس أي موضع لترى قيمته.",
