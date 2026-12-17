@@ -52,7 +52,7 @@ WEEK = ["الإثنين", "الثلاثاء", "الأربعاء", "الخميس"
 BG, INK, MUTED, GRID = "#0c1118", "#e8ecf1", "#9aa4b1", "#1f2833"
 # the western collision chart on the light paper (Fahad, 11 Dec 2026 night); False brings the dark chart back
 LINE_LIGHT = True
-LBG, LMUTED, LGRID = "#faf8f3", "#5f6670", "#e4dfd3"
+LBG, LMUTED, LGRID = "#f6f4ef", "#5f6b76", "#e2ddd2"     # our identity paper (17 Dec 2026)
 EDGE_C, EAST_C = "#6f9fd8", "#e0895a"            # calmer than the study charts (Fahad 17 Nov 2026)
 
 
@@ -491,7 +491,7 @@ def _day_label(d):
     return f"{d.day}/{d.month}"
 
 
-WEST_C = {"taif": "#e0895a", "edge": "#6f9fd8", "sea": "#3fb8a6"}
+WEST_C = {"taif": "#e05a47", "edge": "#1f7a80", "sea": "#f4a261"}     # our identity: coral, teal, sand (17 Dec 2026)
 
 
 def draw_line(path, rows, today):
@@ -503,7 +503,7 @@ def draw_line(path, rows, today):
     from matplotlib.patches import Patch
     fam = _font()
     BG, MUTED, GRID = (LBG, LMUTED, LGRID) if LINE_LIGHT else (globals()["BG"], globals()["MUTED"], globals()["GRID"])
-    SOFT = "#33414f" if LINE_LIGHT else "#c9d1db"
+    SOFT = "#13293d" if LINE_LIGHT else "#c9d1db"
     AX0 = "#8a8f96" if LINE_LIGHT else "#56616e"
     plt.rcParams.update({"font.family": fam, "axes.unicode_minus": False})
     x = np.arange(len(rows))
