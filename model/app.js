@@ -3258,7 +3258,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       return t + "</tbody></table></div>";
     };
     // the report in Fahad's layout (17 Nov 2026, report2.py): sub-headings, paragraphs, lists and small tables
-    const blocksHTML = (bs) => bs.map((b) => b.h ? `<h4 class="rsub">${b.h}</h4>` : b.p ? `<p>${b.p}</p>`
+    // a short label before a colon in bold («الوضع الراهن:»، «الثقة:» ...; six-section report, Fahad 17 Dec 2026)
+    const rlab = (t) => String(t).replace(/^([^:،.<]{2,22}):\s/, "<b>$1:</b> ");
+    const blocksHTML = (bs) => bs.map((b) => b.h ? `<h4 class="rsub">${b.h}</h4>` : b.p ? `<p>${rlab(b.p)}</p>`
       : b.img ? `<figure class="rfig"><img src="${CL}fig/${b.img}?v=${encodeURIComponent(b.v || "")}" alt="${b.alt || ""}" loading="lazy" onerror="this.closest('figure').remove()"></figure>`
       : b.note ? `<p class="src">${b.note}</p>` : b.ul ? `<ul class="rlist">${b.ul.map((x) => `<li>${x}</li>`).join("")}</ul>`
       // three columns or more: each row becomes a small card on a phone (labels from the head, 2 Dec 2026)
