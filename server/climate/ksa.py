@@ -20,11 +20,12 @@ import numpy as np
 FIELDS = [("rh7", r":RH:700 mb:"), ("rh5", r":RH:500 mb:"), ("t5", r":TMP:500 mb:"),
           ("u10", r":UGRD:10 m above ground:"), ("v10", r":VGRD:10 m above ground:"),
           ("mslp", r":MSLET:mean sea level:"),
-          ("u7", r":UGRD:700 mb:"), ("v7", r":VGRD:700 mb:"), ("u5", r":UGRD:500 mb:"), ("v5", r":VGRD:500 mb:")]
+          ("u7", r":UGRD:700 mb:"), ("v7", r":VGRD:700 mb:"), ("u5", r":UGRD:500 mb:"), ("v5", r":VGRD:500 mb:"),
+          ("t2", r":TMP:2 m above ground:")]
 STATIC = [("hgt", r":HGT:surface:"), ("land", r":LAND:surface:")]
 BOX = (8.0, 38.0, 28.0, 62.0)            # south, north, west, east of the data (margin around the map)
 EXTENT = (33.0, 57.5, 14.0, 33.5)        # west, east, south, north of the map
-KINDS = ("krh7", "krh5", "kt5", "kw7", "kw5")   # kw7/kw5: wind speed under the page's own arrows (18 Nov 2026)            # kconv dropped 17 Nov 2026 (Fahad): convergence has its own card (taifconv)
+KINDS = ("krh7", "krh5", "kt5", "kw7", "kw5", "kt2")   # kt2: 2 m temperature, ECMWF (Fahad 17 Dec 2026)   # kw7/kw5: wind speed under the page's own arrows (18 Nov 2026)            # kconv dropped 17 Nov 2026 (Fahad): convergence has its own card (taifconv)
 GFS_KINDS = ("kw7", "kw5")              # winds always from GFS (Fahad, 20 Nov 2026, after Dr. Khalid)
 SMOOTH = 1.5                             # convergence smoothing, grid lengths (about 40 km, as collide.py)
 
@@ -46,6 +47,9 @@ SCALES = {
                                               (1, "#7a0f12")],
             "label": "Temperature 500 hPa (~5.5 km)", "unit": "°C",
             "ticks": [-26, -22, -18, -14, -10, -6, -2]},
+    "kt2": {"vmin": -5, "vmax": 35, "cols": [(0, "#13495a"), (.2, "#1f7a80"), (.35, "#86c6c0"), (.5, "#eef0e6"),
+                                              (.65, "#f7c99b"), (.8, "#e05a47"), (1, "#8f1d3a")],
+            "label": "Surface temperature (2 m)", "unit": "°C", "ticks": [-5, 0, 5, 10, 15, 20, 25, 30, 35]},
     "kw7": {"vmin": 0, "vmax": 30, "cols": [(0, "#2b3f5c"), (.15, "#2f6f9e"), (.3, "#35a3a8"), (.45, "#7cc87a"),
                                             (.6, "#e9d65a"), (.75, "#f29a3c"), (.88, "#d9472f"), (1, "#8e1f5a")],
             "label": "Wind speed 700 hPa (~3 km)", "unit": "m/s", "ticks": [0, 5, 10, 15, 20, 25, 30]},
@@ -97,6 +101,8 @@ def fields(gfs_fields, cycle, fh, static=None):
         out[k], lat, lon = cut(a, la, lo)
     out["lat"], out["lon"] = lat, lon
     out["t5"] = out["t5"] - 273.15
+    if "t2" in out:
+        out["t2"] = out["t2"] - 273.15
     out["mslp"] = out["mslp"] / 100.0
     # the sea-level pressure 12 hours later (3 AM Makkah): the Red Sea trough is judged on the mean of the two, since
     # the afternoon heat lowers the pressure over Arabia and hides it at 12 UTC alone (24 Nov 2022, Jeddah floods)
@@ -198,11 +204,11 @@ def legend(kind):
 
 CAPTION = {"krh7": "Relative humidity 700 hPa (%), lines at 50, 70, 90",
            "krh5": "Relative humidity 500 hPa (%), lines at 50, 70, 90",
-           "kt5": "Temperature 500 hPa (°C), a line every degree",
+           "kt5": "Temperature 500 hPa (°C), a line every degree", "kt2": "Surface temperature 2 m (°C)",
            "kw7": "Wind speed 700 hPa (m/s), a line every 5 m/s",
            "kw5": "Wind speed 500 hPa (m/s), a line every 5 m/s", "kconv": "10 m wind convergence"}
 TITLE = {"krh7": "الرطوبة النسبية عند ٧٠٠ هكتوباسكال (نحو ٣ كم)", "krh5": "الرطوبة النسبية عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم)",
-         "kt5": "درجة الحرارة عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم)", "kw7": "الرياح عند ٧٠٠ هكتوباسكال (نحو ٣ كم)",
+         "kt5": "درجة الحرارة عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم)", "kt2": "درجة الحرارة السطحية (٢ متر)", "kw7": "الرياح عند ٧٠٠ هكتوباسكال (نحو ٣ كم)",
          "kw5": "الرياح عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم)", "kconv": "تصادم الرياح السطحية"}
 DIR_FROM = ["شمالية", "شمالية شرقية", "شرقية", "جنوبية شرقية", "جنوبية", "جنوبية غربية", "غربية", "شمالية غربية"]
 
@@ -237,6 +243,15 @@ def explain(kind, f):
         c10 = [k for k, x in sorted(v.items(), key=lambda kv: kv[1]) if x <= -10]
         if c10:
             out.append(f"هواء بارد (١٠ تحت الصفر فأبرد) فوق {F.ar_list(c10, 5)}")
+        return out
+    if kind == "kt2":
+        v = F.nearest_vals(f["t2"], lat, lon, radius=0.25)
+        cold, warm = min(v, key=v.get), max(v, key=v.get)
+        deg = lambda x: f"{N(-x)} تحت الصفر" if x < -0.5 else f"{N(abs(x))} فوق الصفر" if x > 0.5 else "صفر"  # noqa: E731
+        out = [f"أبرد المدن عند السطح {cold} ({deg(v[cold])}) وأدفؤها {warm} ({deg(v[warm])})"]
+        c5 = [k for k, x in sorted(v.items(), key=lambda kv: kv[1]) if x <= 5]
+        if c5:
+            out.append(f"برد شديد (٥ فأقل) في {F.ar_list(c5, 5)}")
         return out
     if kind in ("kw7", "kw5"):
         lv = kind[2]
@@ -520,13 +535,13 @@ def wind_pack(f, keys=("u7", "v7", "u5", "v5")):
 # and T500 from ECMWF at Makkah hours 00, 03 … 21 of every page day, only at steps the IFS run really has (3-hourly to
 # 144 h, then 6-hourly: 3 AM, 9 AM, 3 PM, 9 PM Makkah), never interpolated in time. Files <kind>h_KK_HH.webp
 # (krh7h, krh5h, kt5h; KK = the index in ksa days). out["hrs"][k] = [{h, t: {kind: first explanation line}}].
-HKINDS = ("krh7", "krh5", "kt5")
+HKINDS = ("krh7", "krh5", "kt5", "kt2")
 # the winds every 3 hours too (Fahad 17 Dec 2026: «اعد حركة 3 ساعات لخرائط الرطوبة والرياح»): kw7h/kw5h from GFS (the
 # winds stay GFS, 20 Nov 2026) at the same hours as the humidity frames, so one slider plays both
 WKINDS = ("kw7", "kw5")
 WIND_HOURLY = True
 HOURS8 = (0, 3, 6, 9, 12, 15, 18, 21)
-HFIELDS = [("rh7", r":RH:700 mb:"), ("rh5", r":RH:500 mb:"), ("t5", r":TMP:500 mb:")]
+HFIELDS = [("rh7", r":RH:700 mb:"), ("rh5", r":RH:500 mb:"), ("t5", r":TMP:500 mb:"), ("t2", r":TMP:2 m above ground:")]
 _H = {}
 
 
@@ -544,6 +559,7 @@ def _hour_frame(job):
             f[key], lat, lon = cut(arr, la, lo)
         f["lat"], f["lon"] = lat, lon
         f["t5"] = f["t5"] - 273.15
+        f["t2"] = f["t2"] - 273.15
         f.update(g["static"])
         t = {}
         kinds = list(HKINDS)

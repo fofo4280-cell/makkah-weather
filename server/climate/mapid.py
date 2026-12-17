@@ -205,6 +205,10 @@ KSPEC = {
     "kt5": dict(title="TEMPERATURE  ·  500 hPa", fld="t5", cols=T5_COLS, vmin=-26, vmax=-2, thr=-10, unit="°C",
                 ticks=[-26, -22, -18, -14, -10, -6, -2], label="TEMPERATURE 500 hPa (~5.5 km), °C",
                 lines=None, note="teal: cold air aloft (more unstable over a warm ground)  ·  coral: mild air that caps clouds  ·  lines every 2 °C"),
+    "kt2": dict(title="SURFACE TEMPERATURE", fld="t2", cols=[(0, "#13495a"), (.2, "#1f7a80"), (.35, "#86c6c0"),
+                (.5, "#eef0e6"), (.65, "#f7c99b"), (.8, "#e05a47"), (1, "#8f1d3a")], vmin=-5, vmax=35, thr=5, unit="°C",
+                ticks=[-5, 0, 5, 10, 15, 20, 25, 30, 35], label="TEMPERATURE AT 2 m, °C", lines=None,
+                note="teal: cold  ·  coral: warm  ·  lines every 2 °C, the 0 °C line bold"),
     "kw7": dict(title="WIND  ·  700 hPa", fld="w7", cols=WS_COLS, vmin=0, vmax=30, thr=15, unit="m/s",
                 ticks=[0, 5, 10, 15, 20, 25, 30], label="WIND SPEED 700 hPa (~3 km), m/s", lines=None,
                 note="arrows: the wind's direction, longer when stronger  ·  lines every 5 m/s"),
@@ -269,6 +273,13 @@ def _kingdom(path, kind, f, when, src, width_in, geo_key):
                  ("Most humid", F.en(top), f"{vals[top]:.0f}%", P["teal"]),
                  ("Driest", F.en(dry), f"{vals[dry]:.0f}%", P["sand"]),
                  ("Makkah", f"{vals['مكة']:.0f}%", "relative humidity", P["teal"] if vals["مكة"] >= sp["thr"] else P["ink"])]
+    elif kind == "kt2":
+        cold = min(cities, key=vals.get); warm = max(cities, key=vals.get)
+        c5 = [c for c in cities if vals[c] <= 5]
+        cards = [("Coldest city", F.en(cold), f"{vals[cold]:.0f} °C", P["teal"]),
+                 ("Warmest city", F.en(warm), f"{vals[warm]:.0f} °C", P["coral"]),
+                 ("Cold cities", f"{len(c5)} of {len(cities)}", "5 °C or colder", P["teal"] if c5 else P["muted"]),
+                 ("Makkah", f"{vals['مكة']:.0f} °C", "at 2 m", P["ink"])]
     elif kind == "kt5":
         cold = min(cities, key=vals.get); warm = max(cities, key=vals.get)
         c10 = [c for c in cities if vals[c] <= -10]
@@ -291,7 +302,7 @@ def _kingdom(path, kind, f, when, src, width_in, geo_key):
     cm = ramp(sp["cols"])
     if kind in ("krh7", "krh5"):
         fine = shade(ax, a, lat, lon, cm, 0, 100, lambda x: np.clip(.25 + abs(x - 45) / 60, .25, .86))
-    elif kind == "kt5":
+    elif kind in ("kt5", "kt2"):
         fine = shade(ax, a, lat, lon, cm, sp["vmin"], sp["vmax"], .72)
     else:
         fine = shade(ax, a, lat, lon, cm, sp["vmin"], sp["vmax"], lambda x: np.clip(.2 + x / (sp["vmax"] * .5), .2, .85))
@@ -300,9 +311,10 @@ def _kingdom(path, kind, f, when, src, width_in, geo_key):
     if kind in ("krh7", "krh5"):
         ax.contour(flo2, fla2, fl_, levels=sp["lines"], colors=[P["muted"], P["teal"], "#13495a"],
                    linewidths=[.55, .9, 1.2], zorder=3)
-    elif kind == "kt5":
-        lv = np.arange(-40, 6, 2)
-        cs = ax.contour(flo2, fla2, fl_, levels=lv, colors=[P["ink"]], linewidths=.5, alpha=.45, zorder=3)
+    elif kind in ("kt5", "kt2"):
+        lv = np.arange(-40, 6, 2) if kind == "kt5" else np.arange(-20, 50, 2)
+        cs = ax.contour(flo2, fla2, fl_, levels=lv, colors=[P["ink"]],
+                        linewidths=[1.3 if (kind == "kt2" and x == 0) else .5 for x in lv], alpha=.45, zorder=3)
         for t in ax.clabel(cs, fmt=lambda x: f"{x:.0f}", fontsize=6.5, inline=True, inline_spacing=2):
             t.set_color(P["ink"]); t.set_alpha(.7)
     else:
@@ -323,9 +335,9 @@ def _kingdom(path, kind, f, when, src, width_in, geo_key):
     key(fig, [.06, .95 / H, .36, .13 / H], cm, sp["vmin"], sp["vmax"], sp["ticks"], sp["label"])
     note(fig, .06, .62, [sp["note"]], fs=7)
     bc = [cm(np.clip((vals[c] - sp["vmin"]) / (sp["vmax"] - sp["vmin"]), 0, 1)) for c in cities]
-    if kind == "kt5":
+    if kind in ("kt5", "kt2"):
         bars(fig, [.52, .3 / H, .44, .78 / H], cities, [vals[c] - sp["vmin"] for c in cities], bc,
-             "THE CITIES", "temperature at 500 hPa (°C)", fmt=lambda x: f"{x + sp['vmin']:.0f}",
+             "THE CITIES", "temperature at 500 hPa (°C)" if kind == "kt5" else "temperature at 2 m (°C)", fmt=lambda x: f"{x + sp['vmin']:.0f}",
              top=(sp["vmax"] - sp["vmin"]) * 1.2)
     else:
         bars(fig, [.52, .3 / H, .44, .78 / H], cities, [vals[c] for c in cities], bc, "THE CITIES",
