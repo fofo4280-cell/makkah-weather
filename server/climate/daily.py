@@ -775,7 +775,7 @@ def main():
                     rs_ = None
                 for kd in ksa.KINDS:
                     ksa.draw(os.path.join(out, "fig", f"{kd}_{k:02d}.png"), kd, f_, lw_, rs_, width_px=1400,
-                             when=dt.date(), model="الأمريكي" if kd in ksa.GFS_KINDS else model_)
+                             when=dt.date(), model="الأمريكي" if kd in ksa.GFS_KINDS else model_, run=cycle)
                 try:
                     wp_, wmeta_ = ksa.wind_pack(f_)
                     wind_days[k] = wp_
@@ -803,6 +803,15 @@ def main():
                     fh_.write(vals_days.get(k, blank).tobytes())
             ksa_out["vals"] = {**vmeta_, "file": "ksa_vals.bin", "days": len(days),
                                "missing": [k for k in range(len(days)) if k not in vals_days]}
+        # our identity (mapid.py, 17 Dec 2026): names and wind arrows are in the pictures, and the map panel sits inside
+        # the picture under the header strip: the page's tap reads it from "box" (fractions x0, x1, y0, y1 from the bottom)
+        try:
+            import mapid
+            if mapid.ON:
+                ksa_out["baked"] = True
+                ksa_out["box"] = {kd: mapid.BOX[kd] for kd in ksa.KINDS if kd in mapid.BOX}
+        except Exception as e:  # noqa: BLE001
+            print("kingdom map boxes failed", repr(e)[:120], flush=True)
         # 8a2b. RH700/RH500/T500 every 3 hours, ECMWF (Fahad, 28 Nov 2026: «حتى هذه انقلها بالساعات»)
         if ec_ok:
             try:
