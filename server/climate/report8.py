@@ -950,7 +950,7 @@ def cold_parts(C, out_dir):
         a = _d(r["a"])
         wave = bool(r.get("wave"))
         end = _d(r["b"]) if wave and r.get("b") else _d(r.get("end") or r["a"])
-        t = f"من {ar_date(a)} إلى {ar_date(end)}"
+        t = f"من {ar_date(a)} إلى {ar_date(end, weekday=False)}"
         if r.get("peak"):
             t += f"، وذروتها فجر {ar_date(_d(r['peak']))}"
         t = ("" if wave else "اندفاع بارد عابر لا يرقى إلى موجة، ") + t + "."
