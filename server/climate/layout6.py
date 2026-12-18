@@ -424,6 +424,13 @@ def s_window(X):
     core = next((s for s in S if "قلب التذبذب" in s), None)
     if core:
         B.append({"p": "حركة القلب: " + core.removeprefix("و")})
+    try:   # the measured timing rule (wheel.timing; Fahad 18 Dec 2026 «نعم اضفها»): once, unless it already set the answer
+        import wheel as WH
+        tm = WH.timing(X.get("st"), X["d0"]) if X.get("st") else None
+        if tm and tm.get("short") and not (nw.get("src") == "timing" and tm["short"] in (nw.get("why") or [])):
+            B.append({"p": "التوقيت: " + tm["short"]})
+    except Exception as e:  # noqa: BLE001
+        print("layout6: timing line failed:", repr(e), flush=True)
     g = X.get("wglimpses") or []
     if g and not X.get("glimpses"):     # the summary's «لمحات» already name them (no repetition)
         B.append({"p": "فرص يوم واحد لا ترقى إلى موجة: " + "؛ و".join(g[:3]) + "."})
