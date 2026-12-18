@@ -428,7 +428,10 @@ def run(gfs_fields, cycle, days, fig_dir, state=None, log=print):
             json.dump(H, open(hp, "w"))
         except Exception as e:  # noqa: BLE001
             log("warm/cold event core history failed:", repr(e))
-    out = {"rows": rows, "countries": C, "cycle": cycle, "env_min": ENV_MIN, "switch": SWITCH,
+    # the analysed core of the last 30 days, for the timing rule (wheel.timing: a crossing of 140E/160E is read
+    # against the days before it, which this run's rows do not hold)
+    hist = [[k, round(float(v["cen"]), 1)] for k, v in sorted(H.items())[-30:] if v and v.get("cen") is not None]
+    out = {"rows": rows, "countries": C, "cycle": cycle, "env_min": ENV_MIN, "switch": SWITCH, "hist": hist,
            "core_read": core_read(rows, dd[0]), "countries_read": countries_read(C)}
     if fig_dir:
         for k, d in enumerate(days):
