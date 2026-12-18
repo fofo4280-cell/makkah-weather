@@ -284,8 +284,115 @@ def unified(st, day0=None):
                   else " لكن العجلة لا تبلغ الأطوار الداعمة خلال مدى توقعها، فالتقدم بطيء.")
         elif w == "held" and v.get("ret"):
             t += " وهذا يخالف مسار العجلة، فموعد عودة الدعم أقل ثقة مما تقوله العجلة وحدها."
+    tm = None
+    try:
+        tm = timing(st, d0)
+    except Exception:  # noqa: BLE001  the timing rule never blocks the verdict
+        tm = None
+    if tm:
+        t += " " + tm["p"]
     t += " والإشارة المدارية تجهّز الرطوبة ولا تصنع المطر وحدها دون أخدود أو تصادم."
-    return {"p": t, "a": wa, "b": wb}
+    return {"p": t, "a": wa, "b": wb, "timing": tm}
+
+
+# ------------------------------------------------------------------------------ timing rule of the warm event's core
+# Fahad 18 Dec 2026 (thread «بناء منهج مُقاس لتوقيت أثر التذبذب»: «نعم اضفها.. لان ما ذكرته مهم جدا جدا»). Measured on
+# ERA5 1998-2022 (doctor-formula core, 64x32 chi850) against PERSIANN-CDR Kingdom rain, events 25 days apart; checked on
+# GFS analyses 2023-26 (out of sample). A wide-rain day = Kingdom mean in the top 20 % of its month.
+#  - crossing 140E alone: no signal (days 7-18 after it: a wide-rain day 58 % vs 66 % usual; 87 events); the core sits
+#    120-160E on two days in three, 37 % of crossings never reach 160E within 30 days, median 140->160 = 12 days (8-20).
+#  - crossing 140E with the wheel strong (amp >= 1) east of the Indian Ocean (phases 5-8) within 2 days of it: days
+#    7-18 74 %, rain x1.3 (n 44); without it 42 %, rain x0.6. GFS 2023-26: 83 % vs 71 % (n 6).
+#  - crossing 160E = the trigger: rain from day +2, peak day +8 (x1.35); week starting 3 days later has a wide-rain
+#    day 73 % vs 51 % (n 74). GFS 2023-26: 77 % vs 63 % (n 13).
+#  - all tropical signals together lose their skill by day ~14: a date further out is a watch, not a forecast.
+TM_WATCH, TM_TRIG = 140, 160
+TM_SUP = (5, 6, 7, 8)
+
+
+def _tm_cross(ser, X):
+    """eastward crossings of X in the core series [(date, lon)]: the day on X..X+60 after three days on X-80..X,
+    no jump over 30 degrees"""
+    out = []
+    for k in range(3, len(ser)):
+        d, c = ser[k]
+        if not (X <= c % 360 < X + 60):
+            continue
+        if any((ser[k - j][0] - ser[k - j - 1][0]).days != 1 for j in range(0, 3)):
+            continue
+        if not all(X - 80 <= ser[k - j][1] % 360 < X for j in (1, 2, 3)):
+            continue
+        if abs((c - ser[k - 1][1] + 180) % 360 - 180) > 30:
+            continue
+        out.append(d)
+    return out
+
+
+def timing(st, d0):
+    """the measured timing rule on the core's analysed days + this run's forecast: {"p": sentence, "kind", "a", "b"}
+    or None when the core is unknown"""
+    from report2 import ar
+    wce = ((((st or {}).get("lowwarm") or {}).get("pool") or {}).get("wce")) or {}
+    S = {}
+    for d, c in wce.get("hist") or []:
+        S[date.fromisoformat(d)] = float(c)
+    for r in wce.get("rows") or []:
+        if r.get("core") is not None and not r.get("part"):
+            S[date.fromisoformat(r["d"])] = float(r["core"])
+    if not S:
+        return None
+    ser = sorted(S.items())
+    end = ser[-1][0]
+    when = lambda d: ("عبر" if d <= d0 else "يتوقع النموذج الأمريكي أن يعبر")
+    tail = " وأي موعد أبعد من أسبوعين ترقّب لا توقع."
+    trig = [d for d in _tm_cross(ser, TM_TRIG) if d + timedelta(days=11) >= d0]
+    if trig:
+        c = trig[-1]
+        a, b, pk = c + timedelta(days=2), c + timedelta(days=11), c + timedelta(days=8)
+        t = (f"وفي التوقيت: {when(c)} قلب الحدث الدافئ خط ١٦٠ شرقًا {'يوم' if c <= d0 else 'قرابة'} {_ard(c)}، وهذه "
+             f"إشارة الإطلاق: تاريخيًا يبدأ أثره علينا بعد يومين ويبلغ ذروته بعد ثمانية أيام، فالنافذة من {_ard(a)} إلى "
+             f"{_ard(b)} وذروتها قرابة {_ard(pk)} (يقع يوم ممطر واسع في الأسبوع الذي يبدأ بعد ثلاثة أيام من العبور في ٧٣٪ "
+             "من المرات مقابل ٥١٪ معتادًا).")
+        sh = (f"{when(c)} قلب الحدث الدافئ خط ١٦٠ شرقًا {'يوم' if c <= d0 else 'قرابة'} {_ard(c)}، وتاريخيًا يبدأ أثره "
+              f"علينا بعد يومين ويبلغ ذروته بعد ثمانية أيام، أي من {_ard(a)} إلى {_ard(b)}.")
+        return {"p": t + tail, "short": sh, "kind": "trigger", "a": a.isoformat(), "b": b.isoformat(), "c": c.isoformat()}
+    watch = [d for d in _tm_cross(ser, TM_WATCH) if d + timedelta(days=18) >= d0]
+    if watch:
+        c = watch[-1]
+        wh = of(st)
+        ok = []
+        for k in range(-2, 3):
+            r = day_row(wh, c + timedelta(days=k))
+            if r is not None and r.get("amp", 0) >= 1 and r.get("phase") in TM_SUP:
+                ok.append(r)
+        head = f"وفي التوقيت: {when(c)} قلب الحدث الدافئ خط ١٤٠ شرقًا {'يوم' if c <= d0 else 'قرابة'} {_ard(c)}"
+        if ok:
+            a, b = c + timedelta(days=7), c + timedelta(days=18)
+            g = c + timedelta(days=12)
+            t = (head + "، والعجلة توافقه في أطوار غرب الهادئ بسعة فوق الواحد، فهذه إشارة ترقّب: تاريخيًا "
+                 f"تكون نافذة الأثر من اليوم السابع إلى الثامن عشر بعد العبور، أي من {_ard(a)} إلى {_ard(b)} (يوم ممطر "
+                 "واسع فيها في ٧٤٪ من المرات مقابل ٦٦٪ معتادًا، والمطر ١٫٣ ضعف). ويتأكد الموعد حين يعبر القلب خط ١٦٠ "
+                 f"شرقًا، وهذا يحدث عادة بعد ١٢ يومًا من عبور ١٤٠ (بين ٨ و٢٠)، أي قرابة {_ard(g)}، فيبدأ الأثر بعده "
+                 "بيومين.")
+            sh = (f"{when(c)} قلب الحدث الدافئ خط ١٤٠ شرقًا {'يوم' if c <= d0 else 'قرابة'} {_ard(c)} والعجلة توافقه، "
+                  f"وتاريخيًا يبدأ الأثر علينا بعد أسبوع إلى ١٨ يومًا، أي من {_ard(a)} إلى {_ard(b)}، ويتأكد حين يعبر خط ١٦٠ "
+                  "(عادة بعد ١٢ يومًا).")
+            return {"p": t + tail, "short": sh, "kind": "watch", "a": a.isoformat(), "b": b.isoformat(),
+                    "c": c.isoformat(), "g": g.isoformat()}
+        t = (head + "، لكن العجلة لا توافقه بطور داعم قوي، وعبور ١٤٠ وحده لا يُعتد به: تاريخيًا لا يزيد المطر بعده "
+             "(يوم ممطر واسع في ٤٢٪ من المرات مقابل ٦٦٪ معتادًا)، ففي ثلث المرات لا يبلغ القلب خط ١٦٠ خلال شهر. "
+             "فالإشارة تنتظر موافقة العجلة أو عبور القلب خط ١٦٠ شرقًا.")
+        sh = (f"{when(c)} قلب الحدث الدافئ خط ١٤٠ شرقًا {'يوم' if c <= d0 else 'قرابة'} {_ard(c)} دون أن توافقه العجلة، "
+              "وعبوره وحده لا يزيد مطرنا تاريخيًا؛ فالإشارة تنتظر موافقة العجلة أو عبوره خط ١٦٠ شرقًا.")
+        return {"p": t + tail, "short": sh, "kind": "none", "a": None, "b": None, "c": c.isoformat()}
+    last = ser[-1][1] % 360
+    if last < TM_WATCH:
+        t = (f"وفي التوقيت: لا يبلغ قلب الحدث الدافئ خط ١٤٠ شرقًا حتى {_ard(end)} في توقع النموذج الأمريكي، "
+             "وأثره علينا يبدأ تاريخيًا بعد عبوره خط ١٦٠ شرقًا بيومين، فلا موعد لأثر مداري قبل ذلك.")
+        sh = (f"لا يبلغ قلب الحدث الدافئ خط ١٤٠ شرقًا حتى {_ard(end)}، وأثره علينا يبدأ تاريخيًا بعد عبوره خط ١٦٠ "
+              "شرقًا بيومين.")
+        return {"p": t, "short": sh, "kind": "far", "a": None, "b": None}
+    return None
 
 
 def _ard(d):
