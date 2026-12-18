@@ -135,6 +135,25 @@ def read(st, d0, C=None):
                             "ولم يظهر بعد أخدود ورطوبة يؤكدانها.")
             return out
 
+    # the measured timing rule of the warm event's core (wheel.timing; Fahad 18 Dec 2026 «نعم اضفها»): 160E crossed
+    # = trigger (+2..+11 d), 140E crossed with the wheel agreeing = watch (+7..+18 d); tested on 25 seasons, so it
+    # comes before the untested projection and the weekly ensemble line
+    tm = (u or {}).get("timing")
+    if tm and tm.get("kind") in ("trigger", "watch") and _d(tm["b"]) >= d0:
+        a, b = max(_d(tm["a"]), d0), _d(tm["b"])
+        if tm.get("short"):
+            why.append(tm["short"])
+        if tm["kind"] == "trigger":
+            cf = "متوسطة" if (a - d0).days <= 7 else "منخفضة"
+            out.update(state="coming", a=a.isoformat(), b=b.isoformat(), conf=cf, src="timing",
+                       line=f"نافذة الخصب القادمة: من {span(a, b)}، بعد عبور قلب الحدث الدافئ خط ١٦٠ شرقًا. الثقة {cf}، "
+                            "وتُحسم حين يظهر أخدود ورطوبة في مدى النماذج.")
+        else:
+            out.update(state="coming", a=a.isoformat(), b=b.isoformat(), conf="منخفضة", src="timing",
+                       line=f"نافذة الخصب المرشحة من {span(a, b)}: يعبر قلب الحدث الدافئ خط ١٤٠ شرقًا والعجلة توافقه، "
+                            "وتتأكد حين يعبر خط ١٦٠. الثقة منخفضة.")
+        return out
+
     W = (st.get("weekly") or {}).get("weeks") or []
     wet = next((w for w in W if w.get("cls") == "wet" and _d(w["a"]) > d0), None)
     if wet:
