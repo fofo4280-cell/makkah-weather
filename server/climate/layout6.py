@@ -438,6 +438,16 @@ def s_window(X):
             B.append({"p": "الطريق المبكر: " + ep})
     except Exception as e:  # noqa: BLE001
         print("layout6: early path line failed:", repr(e), flush=True)
+    try:   # Fahad's two-door rule, every night (19 Dec 2026 «احفظ القواعد هذه لكي تنشرها كل يوم في التقرير»)
+        import fertrules as FR
+        fr = FR.read(X.get("st"), X["d0"]) if X.get("st") else None
+        if fr:
+            B.append({"p": "شروط الخصب: الباب الأول انتقال الدفء شرقًا (ثلاثة شروط)، والباب الثاني ميلاد الدفء قربنا "
+                           "(شرطان)، ويكفي أحدهما مع أخدود."})
+            B.append({"table": fr["table"]})
+            B.append({"p": "الحكم: " + fr["p"]})
+    except Exception as e:  # noqa: BLE001
+        print("layout6: fertility rules failed:", repr(e), flush=True)
     g = X.get("wglimpses") or []
     if g and not X.get("glimpses"):     # the summary's «لمحات» already name them (no repetition)
         B.append({"p": "فرص يوم واحد لا ترقى إلى موجة: " + "؛ و".join(g[:3]) + "."})
