@@ -1,0 +1,1 @@
+{"d": "2026-12-07", "cycle": "2026120612", "ours": ["riyadh", "kharj", "ahsa", "gulf", "bisha", "eastern"], "models": {"ec": {"both": ["ahsa", "eastern", "gulf", "riyadh"], "ours_only": ["bisha", "kharj"], "model_only": ["duba", "jazan", "majmaah", "taif"]}, "gfs": {"both": ["eastern", "gulf"], "ours_only": ["ahsa", "bisha", "kharj", "riyadh"], "model_only": ["jouf"]}}}
