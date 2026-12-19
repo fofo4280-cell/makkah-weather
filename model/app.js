@@ -5566,7 +5566,12 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
           if (!agree) { t += `. ${whSay(p, true)}`; tone = DV_TONE[c]; }
           else t += `، ويتفق ذلك مع ${whSay(p)}`;
         }
-        return { tone, t: t + ".", x: row._sub ? row._sub + "." : "" };
+        // «الطريق المبكر» (lowwarm.early_path, Fahad 19 Dec 2026): the week's push east, with the event west-heavy = warning
+        const EPK = { warn: "الطريق المبكر: الحدث متركز في الغرب ويندفع شرقًا خلال الأسبوع، وهذا إنذار مبكر (تاريخيًا يكون الأسبوع الذي يبدأ بعد ٧ أيام ممطرًا في ٥٦٪ من المرات مقابل ٣٨٪ معتادًا)",
+          prep: "الطريق المبكر: الدفء يندفع شرقًا نحو غرب الهادي، لكن الحدث لم يتركز في الغرب بعد، فهذا تمهيد لا إنذار",
+          back: "الطريق المبكر: الدفء يرتد غربًا نحو المحيط الهندي هذا الأسبوع" };
+        const x = [row._sub, EPK[row.epk]].filter(Boolean).join(". ");
+        return { tone, t: t + ".", x: x ? x + "." : "" };
       } },
     twCard: { sl: "twDay",
       how: "انظر إلى لون المملكة في اللوحتين وحرّك الأيام: المرجاني تباعد في الأعلى يساعد الهواء على الصعود، والفيروزي يكبته. روسبي تتحرك غربًا وكلفن شرقًا، فتابع متى يصل المرجاني إلينا. وهي عامل مساعد لا يكفي وحده للمطر.",
