@@ -149,7 +149,25 @@ def ec_points(cycle, day0, log=print):
     log("tabx: ECMWF columns", len(v), "of", len(jobs), "fields in", int(time.time() - ts), "s", flush=True)
     if len(v) < 0.9 * len(jobs):
         raise RuntimeError(f"only {len(v)} of {len(jobs)} ECMWF fields")
-    return {"t0": t_c + timedelta(hours=3), "hum": hum, "ivt": ivt, "v": v, "ec": E.ALIAS.get(cycle, (cycle, 0))[0]}
+    src = "ecmwf"
+    try:   # the river timetable from ICON (Fahad, 19 Dec 2026: the rivers from the German model alone)
+        import icon
+        if icon.prepare(cycle, log) and all(icon.covers(cycle, f) for f in ivt):
+            name = {"q": "QV", "u": "U", "v": "V", "sp": "PS"}
+            icon.prefetch(cycle, ivt, [("PS", "")] + [(p_, str(l)) for p_ in ("T", "RELHUM", "U", "V") for l in IVT_L])
+            got = {}
+            for f in ivt:
+                for p_, l in [("sp", "")] + [(p_, l) for p_ in ("q", "u", "v") for l in IVT_L]:
+                    a = icon.field(cycle, f, name[p_], str(l) if l != "" else "")
+                    got["%d|%s|%s" % (f, p_, l)] = {k: float(a[int(round((90 - y) / 0.25)), int(round((x % 360) / 0.25)) % 1440])
+                                                   for k, (y, x) in PTS.items()}
+            v.update(got)
+            src = "icon"
+            log("tabx: river timetable from ICON", len(got), "fields", flush=True)
+    except Exception as e:  # noqa: BLE001
+        log("tabx: ICON timetable failed, ECMWF kept", repr(e)[:120], flush=True)
+    return {"t0": t_c + timedelta(hours=3), "hum": hum, "ivt": ivt, "v": v, "ec": E.ALIAS.get(cycle, (cycle, 0))[0],
+            "ivt_src": src}
 
 
 def draw_humcol(C, path):
