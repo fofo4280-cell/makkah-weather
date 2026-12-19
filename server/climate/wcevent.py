@@ -262,6 +262,9 @@ def core_read(rows, d0):
     r0 = next((r for r in rows if r.get("core") is not None and r["d"] >= d0.isoformat()), None)
     if not r0:
         return None
+    if r0.get("mean") is None:   # a part first day carried from an older history entry has no mean (19 Dec 2026)
+        m = next((r.get("mean") for r in rows if r["d"] >= r0["d"] and r.get("mean") is not None), None)
+        r0 = {**r0, "mean": m}
     lon = r0["core"]
     fut = [r for r in rows if r["d"] > r0["d"] and r.get("core") is not None]
 
@@ -269,7 +272,8 @@ def core_read(rows, d0):
         x = x % 360
         return f"{ar(int(round(x)))} شرقًا" if x <= 180 else f"{ar(int(round(360 - x)))} غربًا"
     mv = [(r["core"] - lon + 180) % 360 - 180 for r in fut]
-    t = f"وقلب التذبذب عند خط {lw(lon)}{_phase_words(lon)}، ومتوسط المؤشر فوقه {ar(int(round(r0['mean'])))}"
+    t = f"وقلب التذبذب عند خط {lw(lon)}{_phase_words(lon)}" + (
+        f"، ومتوسط المؤشر فوقه {ar(int(round(r0['mean'])))}" if r0.get("mean") is not None else "")
     first = next((k for k, x in enumerate(mv) if abs(x) >= 12), None)
     if first is None:
         t += "، ويبقى قريبًا من مكانه طوال أيام التوقع"
@@ -432,7 +436,12 @@ def run(gfs_fields, cycle, days, fig_dir, state=None, log=print):
     # against the days before it, which this run's rows do not hold)
     hist = [[k, round(float(v["cen"]), 1)] for k, v in sorted(H.items())[-30:] if v and v.get("cen") is not None]
     out = {"rows": rows, "countries": C, "cycle": cycle, "env_min": ENV_MIN, "switch": SWITCH, "hist": hist,
-           "core_read": core_read(rows, dd[0]), "countries_read": countries_read(C)}
+           "core_read": None, "countries_read": None}
+    for k, fn in (("core_read", lambda: core_read(rows, dd[0])), ("countries_read", lambda: countries_read(C))):
+        try:      # a sentence must never lose the whole event (19 Dec 2026: the core and timing lines vanished)
+            out[k] = fn()
+        except Exception as e:  # noqa: BLE001
+            log("warm/cold event", k, "failed:", repr(e))
     if fig_dir:
         for k, d in enumerate(days):
             if d in Dd:
