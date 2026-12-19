@@ -851,18 +851,19 @@ def _wce(path, Dd, day, rows, cycle):
               (f"core at {_lon_txt(last['core'])}, {_dt.strptime(last['d'], '%Y-%m-%d').day} "
                f"{D.MON[int(last['d'][5:7]) - 1]}" if mv is not None else ""), P["teal"] if (mv or 0) < 0 else P["coral"])]
     sub = f"{D.WK[day.weekday()]} {day.day} {D.MON[day.month - 1]} {day.year}   ·   {run_txt('GFS', cycle)}   ·   24 h mean"
-    width_in, hdr_in, bot_in = 14.0, 1.3, 1.9
-    map_l, map_w = .045, .935
-    map_h_in = width_in * map_w * 80 / 360
-    H = hdr_in + map_h_in + bot_in + .35
+    TOP = 60                                         # the warm/cold event globe's own frame (Fahad 19 Dec 19:33)
+    width_in, hdr_in, bot_in = 14.0, 1.3, 2.0
+    map_l, map_w = .02, .96
+    map_h_in = width_in * map_w * (2 * TOP) / 360
+    H = hdr_in + map_h_in + bot_in + .15
     fig = plt.figure(figsize=(width_in, H), dpi=140, facecolor=P["paper"])
     D.header(fig, 18, "THE MJO CORE AND ITS ENVIRONMENT", sub, cards, hdr_in / H)
     pc, pc180 = ccrs.PlateCarree(), ccrs.PlateCarree(central_longitude=180)
-    y_map = (bot_in + .15) / H
+    y_map = (bot_in + .05) / H
     ax = fig.add_axes([map_l, y_map, map_w, map_h_in / H], projection=pc180)
-    ax.set_extent([-180, 179.99, -40, 40], crs=pc180)
+    ax.set_extent([-180, 179.99, -TOP, TOP], crs=pc180)
     _geo_ground(ax, pc, None, "50m")
-    j = np.abs(LA) <= 41
+    j = np.abs(LA) <= TOP
     la = LA[j]
     xs = np.arange(361) - 180.0                       # data longitude 0..360 -> x -180..180 on the 180-centred map
     sm = gaussian_filter(I, 1.0, mode=("nearest", "wrap"))[j]
@@ -888,9 +889,9 @@ def _wce(path, Dd, day, rows, cycle):
         ax.plot([-180, 180], [y_, y_], color=P["line"], lw=.6, ls=(0, (3, 3)), transform=pc180, zorder=4)
     ax.plot([-180, 180], [0, 0], color=P["muted"], lw=.6, transform=pc180, zorder=4)
     for nm, a_, b2 in GLOBE_SECT:
-        ax.plot([a_ - 180, a_ - 180], [-40, 40], color=P["muted"], lw=.5, ls=(0, (4, 3)), alpha=.7, transform=pc180,
+        ax.plot([a_ - 180, a_ - 180], [-TOP, TOP], color=P["muted"], lw=.5, ls=(0, (4, 3)), alpha=.7, transform=pc180,
                 zorder=4)
-        ax.text((a_ + b2) / 2 - 180, 37, nm, transform=pc180, ha="center", va="top", fontsize=8,
+        ax.text((a_ + b2) / 2 - 180, TOP - 3, nm, transform=pc180, ha="center", va="top", fontsize=8,
                 fontweight="bold", color=P["ink"], zorder=6,
                 path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])])
     if lonc is not None:
@@ -899,16 +900,17 @@ def _wce(path, Dd, day, rows, cycle):
         ax.text(xc, 3.2, "core", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color=P["ink"],
                 transform=pc180, zorder=7, path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])])
     for x_ in range(0, 360, 30):
-        ax.text(x_ - 180, -41, _lon_txt(x_), transform=pc180, ha="center", va="top", fontsize=7.5, color=P["muted"])
-    for y_ in range(-30, 31, 15):
-        ax.text(-.004, (y_ + 40) / 80, "EQ" if y_ == 0 else f"{abs(y_)}°{'N' if y_ > 0 else 'S'}",
-                transform=ax.transAxes, ha="right", va="center", fontsize=7.5, color=P["muted"])
+        ax.text(x_ - 180, -TOP - 1, _lon_txt(x_), transform=pc180, ha="center", va="top", fontsize=7.5, color=P["muted"])
+    for y_ in range(-TOP + 15, TOP, 15):
+        ax.text(.003, (y_ + TOP) / (2 * TOP), "EQ" if y_ == 0 else f"{abs(y_)}°{'N' if y_ > 0 else 'S'}",
+                transform=ax.transAxes, ha="left", va="center", fontsize=7.5, color=P["muted"], zorder=8,
+                path_effects=[pe.withStroke(linewidth=2.4, foreground=P["paper"])])
     for nm, y, x in (("المحيط الهندي", -28, 75), ("المحيط الهادي", -28, 205), ("المحيط الأطلسي", -28, 340)):
         ax.text(x - 180, y, F.en(nm), transform=pc180, ha="center", fontsize=9, color="#7a9aa0", style="italic",
                 path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])], zorder=5)
-    key(fig, [.06, 1.0 / H, .34, .13 / H], cm, -vmax, vmax, [-37.5, -25, -12.5, 0, 12.5, 25, 37.5],
+    key(fig, [.06, 1.05 / H, .34, .13 / H], cm, -vmax, vmax, [-37.5, -25, -12.5, 0, 12.5, 25, 37.5],
         "WARM / COLD EVENT INDEX (2 m / 800 hPa)", fmt=lambda q: f"{q:g}")
-    note(fig, .06, .68, ["coral: warm event  ·  teal: cold event  ·  arrows: 800 hPa flow",
+    note(fig, .06, .72, ["coral: warm event  ·  teal: cold event  ·  arrows: 800 hPa flow",
                          "wine dashes: CAPE coupled to the event (sqrt CAPE x index, every 500)  ·  white dot: the core"],
          fs=7.2)
     note(fig, .52, 1.25, ["The core stays in its envelope until another one is twice as strong",
