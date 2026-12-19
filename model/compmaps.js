@@ -239,13 +239,27 @@
   function layout(job) {
     const n = job.srcs.length, gap = 22, headH = 132, barH = 58, footH = 86, inner = W - 2 * gap;
     const hOf = (it) => (inner - gap * (it.length - 1) - 2 * PAD * it.length) / it.reduce((a, s) => a + 1 / (s.asp || .75), 0);
-    const MIN = n <= 2 ? 300 : 330, MAX = 760, rows = [];
-    let cur = [];
-    for (const s of job.srcs) {
-      if (cur.length && (cur.length >= 3 || hOf([...cur, s]) < MIN)) { rows.push(cur); cur = []; }
-      cur.push(s);
-    }
-    if (cur.length) rows.push(cur);
+    // the arrangement the person picks (Fahad 19 Dec 2026: «أبغى يعطيني هذا الأسلوب وأنا أختار»): auto (justified
+    // rows), side by side (one row, three at most), the widest map full width on top with the others under it, or
+    // all under each other at full width
+    const mode = job.mode || "auto", MIN = n <= 2 ? 300 : 330, rows = [];
+    const MAX = mode === "stack" ? 1100 : mode === "hero" ? 900 : 760;
+    const fill = (items, min, per) => {
+      let cur = [];
+      for (const s of items) {
+        if (cur.length && (cur.length >= per || hOf([...cur, s]) < min)) { rows.push(cur); cur = []; }
+        cur.push(s);
+      }
+      if (cur.length) rows.push(cur);
+    };
+    if (mode === "stack") job.srcs.forEach((s) => rows.push([s]));
+    else if (mode === "row") fill(job.srcs, 0, 3);
+    else if (mode === "hero" && n > 1) {
+      const top = job.srcs.reduce((a, b) => ((b.asp || .75) < (a.asp || .75) ? b : a));
+      rows.push([top]);
+      const rest = job.srcs.filter((s) => s !== top);
+      for (let i = 0; i < rest.length; i += 3) rows.push(rest.slice(i, i + 3));
+    } else fill(job.srcs, MIN, 3);
     const cells = [];
     let y = headH + barH + gap;
     rows.forEach((it) => {
@@ -365,7 +379,7 @@
     // the foot: what each number is
     const fy = L.H - L.footH;
     ctx.fillStyle = "#ebe6db"; ctx.fillRect(0, fy, W, L.footH);
-    const key = job.srcs.map((s, j) => `${j + 1} ${capOf(s)}${s.model ? " (" + s.model + ")" : ""}`).join("   ·   ");
+    const key = L.cells.map(({ s }, j) => `${j + 1} ${capOf(s)}${s.model ? " (" + s.model + ")" : ""}`).join("   ·   ");
     fitText(ctx, key, W - 88, 17, 500); ctx.fillStyle = C.ink; ctx.fillText(key, 44, fy + 22);
     // the key of the reading boxes and day strips
     let kx = 44;
@@ -386,6 +400,7 @@
   card.innerHTML = `<h3>الصورة الجامعة</h3>
     <p class="hint">اختر ما تريد من خرائط الموقع ثم اضغط «اجمع الخرائط»، فتتحرك معًا خمسة عشر يومًا في صورة واحدة.</p>
     <div class="cmp-pick" id="cmpPick"></div>
+    <div class="cmp-row"><div class="seg" id="cmpMode"><button type="button" data-m="auto" class="on">ترتيب تلقائي</button><button type="button" data-m="row">جنبًا إلى جنب</button><button type="button" data-m="hero">الأعرض كبيرة في الأعلى</button><button type="button" data-m="stack">تحت بعضها</button></div></div>
     <div class="cmp-row"><div class="seg" id="cmpStep"><button type="button" data-s="d" class="on">يومًا بيوم (٣ عصرًا)</button><button type="button" data-s="h">كل ٣ ساعات</button></div></div>
     <div class="cmp-row"><button type="button" class="cmp-go" id="cmpGo" disabled>اجمع الخرائط</button><span class="cmp-msg" id="cmpMsg">اختر خريطة واحدة على الأقل.</span></div>
     <div id="cmpOut" hidden>
@@ -434,6 +449,16 @@
   }
   $("cmpStep").onclick = (e) => { const b = e.target.closest("button[data-s]"); if (!b) return; $("cmpStep").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); };
 
+  const MKEY = "cmpMode";
+  const modeOf = () => { const b = $("cmpMode").querySelector("button.on"); return b ? b.dataset.m : "auto"; };
+  (() => { let m = "auto"; try { m = localStorage.getItem(MKEY) || "auto"; } catch (e) {} $("cmpMode").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.m === m)); })();
+  $("cmpMode").onclick = (e) => {
+    const b = e.target.closest("button[data-m]"); if (!b) return;
+    $("cmpMode").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    try { localStorage.setItem(MKEY, b.dataset.m); } catch (er) {}
+    // a picture already made is redrawn at once in the new arrangement
+    if (job) { job.mode = b.dataset.m; job.L = layout(job); $("cmpShot").innerHTML = ""; $("cmpVidOut").innerHTML = ""; show(+$("cmpDay").value); }
+  };
   let busy = false, job = null, timer = 0;
   async function build() {
     if (busy) return;
@@ -455,7 +480,7 @@
         const ps = (await Promise.all(f.u.map(bitmap))).filter(Boolean);
         s.asp = ps.length ? ps.reduce((a, p) => a + p.height / p.width, 0) : 0.75;
       }));
-      job = { srcs: ok, times, step, days, nDays: days.length, dayIdx: times.map((t) => days.indexOf(t.slice(0, 10))) };
+      job = { srcs: ok, times, step, mode: modeOf(), days, nDays: days.length, dayIdx: times.map((t) => days.indexOf(t.slice(0, 10))) };
       job.L = layout(job);
       $("cmpOut").hidden = false; $("cmpShot").innerHTML = ""; $("cmpVidOut").innerHTML = ""; $("cmpMsg2").textContent = "";
       const r = $("cmpDay"); r.max = times.length - 1; r.value = 0;
