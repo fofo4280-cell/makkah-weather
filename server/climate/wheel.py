@@ -395,6 +395,30 @@ def timing(st, d0):
     return None
 
 
+def early(st, d0):
+    """«الطريق المبكر» (lowwarm.early_path, Fahad 19 Dec 2026): one short sentence from the pool rows, or None"""
+    rows = (((st or {}).get("lowwarm") or {}).get("pool") or {}).get("rows") or []
+    rr = [r for r in rows if r.get("ep") is not None and date.fromisoformat(r["d"]) >= d0]
+    if not rr:
+        return None
+    w = next((r for r in rr if r.get("epk") == "warn"), None)
+    if w:
+        d = date.fromisoformat(w["d"])
+        a, b = d + timedelta(days=7), d + timedelta(days=13)
+        return (f"{'اليوم' if d == d0 else 'قرابة ' + _ard(d)} يجتمع الشرطان: الحدث الدافئ متركز في الغرب ويندفع شرقًا خلال "
+                f"الأسبوع، وهذا إنذار مبكر؛ تاريخيًا يكون الأسبوع من {_ard(a)} إلى {_ard(b)} ممطرًا في ٥٦٪ من المرات مقابل "
+                "٣٨٪ معتادًا، ويتأكد حين يعبر القلب خط ١٦٠ شرقًا.")
+    p = next((r for r in rr if r.get("epk") == "prep"), None)
+    if p:
+        d = date.fromisoformat(p["d"])
+        return (f"{'اليوم' if d == d0 else 'قرابة ' + _ard(d)} يندفع الدفء شرقًا نحو غرب الهادي، لكن الحدث لم يتركز في الغرب "
+                "بعد؛ فهذا تمهيد لا إنذار، لأن الاندفاع وحده لا يرفع فرص مطرنا إلا قليلًا (٤٠٪ مقابل ٣٨٪). الإنذار حين "
+                "يجتمع معه تركز الحدث في الغرب.")
+    if rr[0].get("epk") == "back":
+        return "الدفء يرتد غربًا نحو المحيط الهندي هذا الأسبوع، فلا إنذار مبكر بعودة الدعم."
+    return "لا اندفاع واضحًا للدفء شرقًا في أيام التوقع، فلا إنذار مبكر بعودة الدعم."
+
+
 def _ard(d):
     from report2 import ar
     from lowwarm import AR_MONTHS
