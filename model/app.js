@@ -5742,6 +5742,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     b.querySelector(".dv-s").textContent = s; b.querySelector(".dv-s").hidden = !s;
   }
   function dvAll() { Object.keys(DV).forEach(dvShow); }
+  // the composite picture reads each day's verdict of a card (compmaps.js, Fahad 19 Dec 2026)
+  window.SWRF_DV = { read(id, d) { const o = DV[id]; if (!o || !o.read || !M.st) return null; try { return o.read(d); } catch (e) { return null; } } };
   // any slider, ▶ or layer button of a card redraws its verdict once the card has drawn the frame
   const dvLater = (e) => {
     const c = e.target && e.target.closest && e.target.closest("[data-sec]");

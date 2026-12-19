@@ -56,15 +56,65 @@
       if (segBtns.length) segBtns.forEach((b) => out.push({ id: `${card.id}:${b.dataset.l}`, card, btn: b, sec, title, layer: b.textContent.trim() }));
       else out.push({ id: card.id, card, btn: null, sec, title, layer: "" });
     });
-    return out;
+    // the phase chart (drawn on the page, no picture) and the Hovmoller (one picture, the day marked on it) follow the
+    // phase chart's own day slider (Fahad 19 Dec 2026: to study them with the core in one picture)
+    const ph = document.getElementById("phCard"), phR = document.getElementById("phDay");
+    if (ph && !ph.hidden && phR && phR._tOf && document.querySelector("#mjoPhase svg") && !document.getElementById("phTime").hidden)
+      out.push({ id: "phCard", card: ph, btn: null, sec: "src", title: "مخطط أطوار التذبذب", layer: "", special: "svg" });
+    const hv = document.getElementById("hovCard"), hf = document.getElementById("hovFig");
+    if (hv && !hv.hidden && phR && phR._tOf && hf && hf.getAttribute("src"))
+      out.push({ id: "hovCard", card: hv, btn: null, sec: "src", title: "مخطط هوفمولر الرباعي", layer: "", special: "hov" });
+    const ORD = ["src", "resp", "river", "report"];
+    return out.map((x, i) => [x, i]).sort((a, b) => (ORD.indexOf(a[0].sec) - ORD.indexOf(b[0].sec))
+      || (a[0].card === b[0].card ? a[1] - b[1] : a[0].card.compareDocumentPosition(b[0].card) & 4 ? -1 : 1)).map((x) => x[0]);
   }
 
   // ---------- reading the picture addresses of one map ----------
   // the slider is stepped with the picture setter switched off: the card's own code sets the addresses (recorded here),
   // nothing is fetched, then everything is put back as it was
-  const MODEL = { ocCard: "GFS", poolCard: "GFS", twCard: "GFS", tcCard: "GFS" };   // cards whose explanation names no model
+  const MODEL = { phCard: "GFS", hovCard: "GFS", ocCard: "GFS", poolCard: "GFS", twCard: "GFS", tcCard: "GFS" };   // cards whose explanation names no model
   const slotOf = (el) => el.closest(".tw-stage, .wv-stage") || el;
+  // the phase chart and the Hovmoller: step the phase chart's slider and keep, for each day, the chart as an SVG
+  // picture, or the Hovmoller picture with the place of its day line
+  function readSpecial(s) {
+    const r = document.getElementById("phDay"), v0 = +r.value, frames = [];
+    const hf = document.getElementById("hovFig"), m = document.getElementById("hovMark");
+    try {
+      for (let i = +r.min; i <= +r.max; i++) {
+        r.value = i; r.dispatchEvent(new Event("input"));
+        const t = r._tOf(i);
+        if (!t) continue;
+        if (s.special === "svg") {
+          const svg = document.querySelector("#mjoPhase svg");
+          if (!svg) continue;
+          const x = svg.cloneNode(true), vb = (x.getAttribute("viewBox") || "0 0 560 560").split(/\s+/).map(Number);
+          x.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+          x.setAttribute("width", String(vb[2] * 2)); x.setAttribute("height", String(vb[3] * 2));
+          frames.push({ t, u: ["data:image/svg+xml;charset=utf-8," + encodeURIComponent(x.outerHTML)] });
+        } else {
+          const mk = m && !m.hidden ? { top: parseFloat(m.style.top) / 100, left: parseFloat(m.style.left) / 100,
+            width: parseFloat(m.style.width) / 100, lab: t.slice(0, 10) } : null;
+          frames.push({ t, u: [hf.currentSrc || hf.src], mark: mk });
+        }
+      }
+    } finally { r.value = v0; r.dispatchEvent(new Event("input")); }
+    s.model = "GFS";
+    s.frames = frames;
+    return frames;
+  }
+  function readDays(s) {
+    const R = window.SWRF_DV, out = {};
+    if (!R) return out;
+    for (const f of s.frames) { const d = f.t.slice(0, 10); if (!(d in out)) out[d] = R.read(s.card.id, d); }
+    return out;
+  }
   async function readFrames(s) {
+    const fr = await readFrames0(s);
+    s.reads = readDays(s);
+    return fr;
+  }
+  async function readFrames0(s) {
+    if (s.special) return readSpecial(s);
     const { card } = s;
     const segOn = s.btn ? s.btn.parentElement.querySelector("button.on") : null;
     if (s.btn && !s.btn.classList.contains("on")) { s.btn.click(); await wait(80); }
@@ -136,7 +186,7 @@
   // ---------- English words for the picture (the site's pictures carry data in English) ----------
   const EN = {
     "الصورة الجامعة للتذبذب": "Combined oscillation picture",
-    "الحوض الدافئ والتذبذب: الحدث الدافئ والبارد حول الكرة": "Warm pool and oscillation: warm/cold event",
+    "الحوض الدافئ والتذبذب: الحدث الدافئ والبارد حول الكرة": "Warm / cold event",
     "الحدث": "Event", "القلب": "Core", "تغير ٢٤ ساعة": "24 h change", "تغير الأسبوع": "7-day change", "طاقة الحمل": "Convective energy",
     "موجات كلفن وعائلة روسبي عند ٢٠٠ هكتوباسكال": "Kelvin and Rossby waves 200 hPa",
     "النهر الجوي من بحر العرب": "Atmospheric river",
@@ -154,6 +204,7 @@
     "طاقة الحمل في الحدث": "Convective energy in the event",
     "مكوّن التذبذب المعزول": "Filtered oscillation component",
     "الحمل الحراري المداري ومركز التذبذب": "Tropical convection",
+    "مخطط أطوار التذبذب": "MJO phase wheel", "مخطط هوفمولر الرباعي": "Four-sector Hovmoller (departure)",
   };
   const vEN = (window.SWRF_VIDEO && window.SWRF_VIDEO.en) || (() => "");
   const en = (t) => { t = (t || "").trim(); if (!t) return ""; if (t in EN) return EN[t]; const v = vEN(t); return v || (/[\u0600-\u06ff]/.test(t) ? "" : t); };
@@ -165,6 +216,13 @@
   // ---------- pictures ----------
   const bm = new Map();
   function bitmap(u) {
+    if (!bm.has(u) && u.startsWith("data:image/svg")) bm.set(u, new Promise((ok) => {
+      const im = new Image();
+      im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth || 1120; c.height = im.naturalHeight || 1120;
+        const x = c.getContext("2d"); x.fillStyle = "#f6f4ef"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); ok(c); };
+      im.onerror = () => ok(null);
+      im.src = u;
+    }));
     if (!bm.has(u)) bm.set(u, fetch(u, { mode: "cors" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
       .then((b) => createImageBitmap(b)).catch(() => null));
     return bm.get(u);
@@ -174,19 +232,40 @@
 
   // ---------- drawing ----------
   const W = 1600;
+  // justified rows (Fahad 19 Dec 2026: «ترتيبها يكون جميل منظم»): the maps keep their order (the chain of the tabs);
+  // a row takes the next maps while they stay tall enough, and its maps share one height so the row fills the width
+  // with no empty band; a wide map ends up alone in its row, square ones in pairs
+  const CAP = 50, READ = 92, STRIP = 34, PAD = 10;
   function layout(job) {
-    const n = job.srcs.length, cols = n === 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols);
-    const gap = 22, capH = 46, headH = 132, barH = 58, footH = 64;
-    const cw = (W - gap * (cols + 1)) / cols;
-    // each row as tall as its tallest map, so a wide map beside a tall one leaves no big empty band elsewhere
-    const rowH = [], rowY = [];
-    let y = headH + barH + gap;
-    for (let r = 0; r < rows; r++) {
-      const asp = Math.max(...job.srcs.slice(r * cols, r * cols + cols).map((s) => s.asp || 0.75));
-      rowY.push(y); rowH.push(capH + cw * asp + 8); y += rowH[r] + gap;
+    const n = job.srcs.length, gap = 22, headH = 132, barH = 58, footH = 86, inner = W - 2 * gap;
+    const hOf = (it) => (inner - gap * (it.length - 1) - 2 * PAD * it.length) / it.reduce((a, s) => a + 1 / (s.asp || .75), 0);
+    const MIN = n <= 2 ? 300 : 330, MAX = 760, rows = [];
+    let cur = [];
+    for (const s of job.srcs) {
+      if (cur.length && (cur.length >= 3 || hOf([...cur, s]) < MIN)) { rows.push(cur); cur = []; }
+      cur.push(s);
     }
-    const H = Math.round(y + footH);
-    return { n, cols, rows, gap, capH, headH, barH, footH, cw, rowH, rowY, H };
+    if (cur.length) rows.push(cur);
+    const cells = [];
+    let y = headH + barH + gap;
+    rows.forEach((it) => {
+      const h = Math.min(MAX, hOf(it));
+      const ws = it.map((s) => h / (s.asp || .75) + 2 * PAD), tot = ws.reduce((a, b) => a + b, 0) + gap * (it.length - 1);
+      let x = (W - tot) / 2;
+      const ch = CAP + h + READ + STRIP + PAD;
+      it.forEach((s, j) => { cells.push({ s, x, y, w: ws[j], h: ch, ih: h }); x += ws[j] + gap; });
+      y += ch + gap;
+    });
+    return { n, gap, headH, barH, footH, cells, H: Math.round(y + footH) };
+  }
+  const TONE = { wet: "#4f9bf0", dry: "#ef7a2c", mid: "#9aa3ad" };
+  // Arabic lines, right to left, wrapped to the width
+  function wrapAr(ctx, txt, max) {
+    const ws = txt.split(/\s+/), lines = [];
+    let cur = "";
+    for (const w of ws) { const t = cur ? cur + " " + w : w; if (ctx.measureText(t).width > max && cur) { lines.push(cur); cur = w; } else cur = t; }
+    if (cur) lines.push(cur);
+    return lines;
   }
   const fam = () => getComputedStyle(document.body).fontFamily || "sans-serif";
   function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -225,45 +304,79 @@
       ctx.textAlign = "left";
     }
     // the maps
-    for (let j = 0; j < L.n; j++) {
-      const s = job.srcs[j], c = j % L.cols, r = Math.floor(j / L.cols);
-      // the last row centred
-      const inRow = r === L.rows - 1 ? L.n - r * L.cols : L.cols;
-      const off = (L.cols - inRow) * (L.cw + L.gap) / 2;
-      const x = L.gap + off + c * (L.cw + L.gap), y = L.rowY[r], chh = L.rowH[r];
-      ctx.fillStyle = C.card; rr(ctx, x, y, L.cw, chh, 14); ctx.fill();
+    const di = job.dayIdx[i];
+    for (let j = 0; j < L.cells.length; j++) {
+      const { s, x, y, w: cw, h: chh, ih } = L.cells[j];
+      ctx.fillStyle = C.card; rr(ctx, x, y, cw, chh, 14); ctx.fill();
       ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; ctx.stroke();
-      // caption: number, title, then model and hour on the right
-      ctx.fillStyle = C.coral; ctx.beginPath(); ctx.arc(x + 26, y + L.capH / 2, 14, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fff"; ctx.font = `700 16px ${fam()}`; ctx.textAlign = "center"; ctx.fillText(String(j + 1), x + 26, y + L.capH / 2 + 1); ctx.textAlign = "left";
+      // caption: number, name, then model and hour on the right
+      ctx.fillStyle = C.coral; ctx.beginPath(); ctx.arc(x + 26, y + CAP / 2, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = `700 16px ${fam()}`; ctx.textAlign = "center"; ctx.fillText(String(j + 1), x + 26, y + CAP / 2 + 1); ctx.textAlign = "left";
       const f = pick(s, t);
-      const right = [s.model, f ? hr(+f.t.slice(11, 13)) : ""].filter(Boolean).join(" · ");
-      ctx.font = `600 16px ${fam()}`; const rw = right ? ctx.measureText(right).width + 22 : 0;
-      if (right) { ctx.fillStyle = "#e3f1ef"; rr(ctx, x + L.cw - 12 - rw, y + 10, rw, L.capH - 20, 9); ctx.fill(); ctx.fillStyle = C.teal; ctx.fillText(right, x + L.cw - 12 - rw + 11, y + L.capH / 2 + 1); }
-      fitText(ctx, capOf(s), L.cw - 60 - rw - 20, 21, 700); ctx.fillStyle = C.ink; ctx.fillText(capOf(s), x + 50, y + L.capH / 2 + 1);
-      // the picture(s), stacked when a map has two panels, fitted into the cell
-      const ax = x + 8, ay = y + L.capH, aw = L.cw - 16, ah = chh - L.capH - 8;
+      const right = [s.model, f ? (s.special ? "daily" : hr(+f.t.slice(11, 13))) : ""].filter(Boolean).join(" · ");
+      ctx.font = `600 15px ${fam()}`; const rw = right ? ctx.measureText(right).width + 20 : 0;
+      if (right) { ctx.fillStyle = "#e3f1ef"; rr(ctx, x + cw - 12 - rw, y + 11, rw, CAP - 22, 9); ctx.fill(); ctx.fillStyle = C.teal; ctx.fillText(right, x + cw - 12 - rw + 10, y + CAP / 2 + 1); }
+      fitText(ctx, capOf(s), cw - 60 - rw - 20, 21, 700); ctx.fillStyle = C.ink; ctx.fillText(capOf(s), x + 50, y + CAP / 2 + 1);
+      // the picture(s), stacked when a map has two panels
+      const ax = x + PAD, ay = y + CAP, aw = cw - 2 * PAD, ah = ih;
       const pics = f ? (await Promise.all(f.u.map(bitmap))).filter(Boolean) : [];
       if (!pics.length) {
         ctx.fillStyle = "#efebe2"; rr(ctx, ax, ay, aw, ah, 10); ctx.fill();
         ctx.fillStyle = C.muted; ctx.font = `500 20px ${fam()}`; ctx.textAlign = "center";
         ctx.fillText(f ? "Picture not available" : "No forecast for this day", ax + aw / 2, ay + ah / 2); ctx.textAlign = "left";
-        continue;
+      } else {
+        const tot = pics.reduce((q, p) => q + p.height / p.width, 0);
+        const k = Math.min(aw, ah / tot);
+        let yy = ay + (ah - k * tot) / 2;
+        ctx.save(); rr(ctx, ax, ay, aw, ah, 10); ctx.clip();
+        for (const p of pics) { const w = k, h = p.height / p.width * k; ctx.drawImage(p, ax + (aw - w) / 2, yy, w, h); yy += h; }
+        if (f.mark && pics.length === 1) {   // the day on the Hovmoller, as on the page
+          const p = pics[0], w = k, h = p.height / p.width * k, px = ax + (aw - w) / 2, py = ay + (ah - h) / 2 + f.mark.top * h;
+          ctx.strokeStyle = C.coral; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px + f.mark.left * w, py); ctx.lineTo(px + (f.mark.left + f.mark.width) * w, py); ctx.stroke();
+          const d = new Date(tms(f.mark.lab + "T12")), lab = `${d.getUTCDate()} ${MO[d.getUTCMonth()]}`;
+          ctx.font = `700 15px ${fam()}`; const lw = ctx.measureText(lab).width + 14, lx = px + (f.mark.left + f.mark.width) * w - lw;
+          ctx.fillStyle = "#e8a33d"; rr(ctx, lx, py - 24, lw, 20, 5); ctx.fill(); ctx.fillStyle = "#111"; ctx.fillText(lab, lx + 7, py - 13);
+        }
+        ctx.restore();
       }
-      const tot = pics.reduce((a, p) => a + p.height / p.width, 0);
-      const k = Math.min(aw, ah / tot);
-      let yy = ay;   // top of the cell: a shorter map than its row neighbour leaves its space below
-      ctx.save(); rr(ctx, ax, ay, aw, ah, 10); ctx.clip();
-      for (const p of pics) { const w = k, h = p.height / p.width * k; ctx.drawImage(p, ax + (aw - w) / 2, yy, w, h); yy += h; }
+      // the reading of the day (the verdict under the map on the page), right to left
+      const R = s.reads || {}, rd = R[t.slice(0, 10)];
+      const ry = ay + ah + 8, rx = ax, rwid = aw;
+      ctx.fillStyle = "#f1ede4"; rr(ctx, rx, ry, rwid, READ - 14, 10); ctx.fill();
+      ctx.fillStyle = TONE[(rd && rd.tone) || "mid"]; ctx.beginPath(); ctx.arc(rx + rwid - 16, ry + 20, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.direction = "rtl"; ctx.textAlign = "right"; ctx.fillStyle = C.ink;
+      let fs = 17, lines;
+      const txt = rd && rd.t ? rd.t : "لا تتوفر قراءة لهذا اليوم.";
+      for (;;) { ctx.font = `500 ${fs}px ${fam()}`; lines = wrapAr(ctx, txt, rwid - 44); if (lines.length <= 3 || fs <= 12) break; fs--; }
+      if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] = lines[2].replace(/\s+\S*$/, "") + "…"; }
+      const lh = fs * 1.32, ly = ry + (READ - 14) / 2 - (lines.length - 1) * lh / 2;
+      lines.forEach((ln, q) => ctx.fillText(ln, rx + rwid - 32, ly + q * lh));
       ctx.restore();
+      // the day strip: the tone of every day of the reading, today's box outlined, so the change over the days shows
+      const sy = ry + READ - 6, sh = STRIP - 14, nd = job.nDays, sg = 3, sw = (aw - (nd - 1) * sg) / nd;
+      for (let q = 0; q < nd; q++) {
+        const r2 = R[job.days[q]], sx = ax + q * (sw + sg);
+        ctx.fillStyle = r2 ? TONE[r2.tone || "mid"] : "#e6e0d4";
+        ctx.globalAlpha = r2 ? (q === di ? 1 : .55) : 1;
+        rr(ctx, sx, sy, sw, sh, 4); ctx.fill(); ctx.globalAlpha = 1;
+        if (q === di) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(ctx, sx - 1.5, sy - 1.5, sw + 3, sh + 3, 5); ctx.stroke(); }
+      }
     }
     // the foot: what each number is
     const fy = L.H - L.footH;
     ctx.fillStyle = "#ebe6db"; ctx.fillRect(0, fy, W, L.footH);
     const key = job.srcs.map((s, j) => `${j + 1} ${capOf(s)}${s.model ? " (" + s.model + ")" : ""}`).join("   ·   ");
     fitText(ctx, key, W - 88, 17, 500); ctx.fillStyle = C.ink; ctx.fillText(key, 44, fy + 22);
+    // the key of the reading boxes and day strips
+    let kx = 44;
+    ctx.font = `500 15px ${fam()}`;
+    for (const [tn, lab] of [["wet", "favours rain for Saudi Arabia"], ["dry", "holds rain back"], ["mid", "neutral / weak"]]) {
+      ctx.fillStyle = TONE[tn]; rr(ctx, kx, fy + 42, 22, 12, 3); ctx.fill(); kx += 30;
+      ctx.fillStyle = C.ink; ctx.fillText(lab, kx, fy + 49); kx += ctx.measureText(lab).width + 26;
+    }
     ctx.font = `400 14px ${fam()}`; ctx.fillStyle = C.muted;
-    ctx.fillText("Each map keeps its own colour key  ·  times are Makkah time  ·  Fahad AlEissa", 44, fy + 46);
+    const k2 = "strip under each map = the 15 days, outlined = the day shown  ·  each map keeps its own colour key  ·  Makkah time";
+    fitText(ctx, k2, W - 88 - (kx - 44), 14, 400); ctx.fillText(k2, kx + 6, fy + 49);
     return cv;
   }
 
