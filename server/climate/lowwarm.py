@@ -154,7 +154,8 @@ def run(gfs_fields, cycle, days, fig_dir, log=print, state=None):
         import wcevent
         wce, NI = wcevent.run(gfs_fields, cycle, [_d(x) for x in out_days], fig_dir, state, log)
     except Exception as e:  # noqa: BLE001
-        log("warm/cold event (published formula) failed:", repr(e))
+        import traceback
+        log("warm/cold event (published formula) failed:", repr(e), traceback.format_exc()[-1500:])
     pool = None
     try:
         pool = pool_week(IF, UV, [_d(x) for x in out_days], fig_dir, log, UP=UPAST, G=G, state=state, today=t0.date(),

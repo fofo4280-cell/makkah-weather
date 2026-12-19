@@ -744,6 +744,54 @@ def hov_panel(fig, ax, six, d0, mark, cycle, fs=1.0, cbar=None, boxes=True):
     return cb
 
 
+HOV_NUMERIC = True    # Fahad 19 Dec 2026: the day-by-day table with its numbers «جميلة جدا وواضحة، أحسن من خريطتنا»
+
+
+def hov_numbers(fig, ax, rows, k0, P):
+    """the Hovmoller as a table: one row a day (top = first day), four sector cells coloured by the named classes and
+    carrying their value; y = row index k (the page's day marker reads H["ax"] with lo/hi inverted)"""
+    from matplotlib.colors import BoundaryNorm, ListedColormap
+    S = np.array([r["s"] for r in rows], dtype=float)
+    n = len(rows)
+    cm = ListedColormap(HOV_COLS)
+    lv = [-99] + list(HOV_BOUNDS) + [99]
+    ax.imshow(S, aspect="auto", cmap=cm, norm=BoundaryNorm(lv, cm.N), extent=(-.5, 3.5, n - .5, -.5),
+              interpolation="nearest")
+    for i in range(n):
+        for j in range(4):
+            v = S[i, j]
+            ax.text(j, i, f"{v:+.1f}".replace("-", "−"), ha="center", va="center", fontsize=10.5,
+                    color="white" if abs(v) > 1.5 else P["ink"], fontweight="bold" if i == k0 else None)
+    for i in range(1, n):
+        ax.axhline(i - .5, color=P["paper"], lw=1.2)
+    for j in range(1, 4):
+        ax.axvline(j - .5, color=P["paper"], lw=1.2)
+    ax.axvline(1.5, color=P["ink"], lw=1.3, ls=(0, (4, 3)))
+    ax.add_patch(plt_rect(-.5, k0 - .5, 4, 1, P["ink"]))
+    ax.set_xlim(-.5, 3.5)
+    ax.set_ylim(n - .5, -.5)
+    ax.set_xticks(range(4))
+    ax.set_xticklabels([f"{a}\n{b}" for a, b in zip(HOV_SECN, HOV_SECR)], fontsize=9, fontweight="bold")
+    ax.xaxis.tick_top()
+    ax.set_yticks(range(n))
+    ax.set_yticklabels([f"{date.fromisoformat(r['d']).day} {HOV_MON[date.fromisoformat(r['d']).month - 1]}"
+                        + ("  (fc)" if r.get("fc") and k < k0 else "") for k, r in enumerate(rows)], fontsize=9.5)
+    ax.tick_params(length=0)
+    for k, r in enumerate(rows):
+        if k == k0:
+            ax.get_yticklabels()[k].set_fontweight("bold")
+    # the key: seven named classes
+    from matplotlib.patches import Patch
+    hs = [Patch(fc=c, ec="none", label=nm) for c, nm in zip(HOV_COLS, HOV_NAMES)]
+    ax.legend(handles=hs, loc="upper left", bbox_to_anchor=(1.02, 1), frameon=False, fontsize=8.5, title="class",
+              title_fontsize=8.5)
+
+
+def plt_rect(x, y, w, h, c):
+    from matplotlib.patches import Rectangle
+    return Rectangle((x, y), w, h, fill=False, ec=c, lw=2.2, zorder=5)
+
+
 def draw_hov(H, path):
     import matplotlib
     matplotlib.use("Agg")
@@ -812,11 +860,15 @@ def _draw_hov_id(H, path, rows, k0, win, d0, dk, M):
     M.D.header(fig, 18, "FOUR-STAGE HOVMOLLER", sub, cards, hdr / Hh)
     ax = fig.add_axes([.12, .1, .66, 1 - hdr / Hh - .145])
     ax.set_facecolor(P["paper"])
-    hov_panel(fig, ax, six, d0, mk, cyc, fs=1.25, cbar={"fraction": .06, "pad": .025}, boxes=False)
+    if HOV_NUMERIC:
+        hov_numbers(fig, ax, rows, k0, P)
+    else:
+        hov_panel(fig, ax, six, d0, mk, cyc, fs=1.25, cbar={"fraction": .06, "pad": .025}, boxes=False)
     for s_ in ax.spines.values():
         s_.set_edgecolor(P["line"])
-    fig.text(.12, .035, "800 hPa convergence potential 15°S-15°N, every 6 h (24 h mean)  ·  coral: warm event "
-             "(air meets and rises)  ·  teal: cold event", fontsize=8, color=P["muted"])
+    fig.text(.12, .035, ("800 hPa convergence potential 15°S-15°N, daily mean, 10^6 m²/s  ·  " if HOV_NUMERIC else
+                         "800 hPa convergence potential 15°S-15°N, every 6 h (24 h mean)  ·  ")
+             + "coral: warm event (air meets and rises)  ·  teal: cold event", fontsize=8, color=P["muted"])
     pos, yl = ax.get_position(), ax.get_ylim()
     H["ax"] = {"x0": round(float(pos.x0), 4), "x1": round(float(pos.x1), 4), "y0": round(float(pos.y0), 4),
                "y1": round(float(pos.y1), 4),
