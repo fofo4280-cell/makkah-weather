@@ -384,8 +384,8 @@ def run(gfs_fields, cycle, days, fig_dir, state=None, log=print):
             H = {}
     core = None
     prev = (ds[0] - timedelta(days=1)).isoformat()
-    if prev in H:
-        core = {"cen": H[prev]["cen"]}
+    if prev in H:   # the history keeps the mean and number too, so a part first day (06/18 UTC runs) can name them
+        core = {"cen": H[prev]["cen"], "mean": H[prev].get("mean"), "N": H[prev].get("N")}
     rows, PR, NI = [], {}, {}
     for d in ds:
         I, A, pr, cape, u, v, full = Dd[d]
@@ -395,8 +395,8 @@ def run(gfs_fields, cycle, days, fig_dir, state=None, log=print):
         we, sec = sectors_we(I)
         p = profile(I)
         r = {"d": d.isoformat(), "env": [[e["a"], e["b"], e["mean"], e["N"]] for e in E],
-             "core": core["cen"] if core else None, "mean": core["mean"] if core else None,
-             "N": core["N"] if core else None, "we": round(we, 1), "sec": [round(x, 1) for x in sec],
+             "core": core["cen"] if core else None, "mean": core.get("mean") if core else None,
+             "N": core.get("N") if core else None, "we": round(we, 1), "sec": [round(x, 1) for x in sec],
              "prof": [round(float(x), 1) for x in p[::2]]}
         if not full:
             r["part"] = True
