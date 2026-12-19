@@ -856,6 +856,7 @@ def main():
         # humidity, T500, winds and the Red Sea flow stay on ECMWF
         # since 19 Dec 2026 the winds from ICON (Fahad: «أماكن تصادم الرياح ... إلى الألماني»), CAPE and rain GFS
         coll_src = icon.fields_like_gfs(gfs_fields, allow=icon.WINDS) if icon_ok else gfs_fields
+        taifconv.ICON_ONLY = icon_ok
         taifc_out = taifconv.run(coll_src, cycle, os.path.join(out, "fig"), model="الألماني" if icon_ok else "الأمريكي")
         taifc_out["model"] = "icon" if icon_ok else "gfs"
     except Exception as e:  # noqa: BLE001
@@ -878,6 +879,7 @@ def main():
         if (taifc_out or {}).get("model") == "gfs":
             taifc_gfs = taifc_out
         else:
+            taifconv.ICON_ONLY = False      # the report reads every day, from GFS
             taifc_gfs = taifconv.run(gfs_fields, cycle, os.path.join(out, "fig"), draw=False)
     except Exception as e:  # noqa: BLE001
         import traceback
@@ -890,6 +892,7 @@ def main():
     try:
         import redsea
         rs_src = icon.fields_like_gfs(gfs_fields, allow=icon.WINDS) if icon_ok else gfs_fields
+        redsea.ICON_ONLY = icon_ok
         rsflow_out = redsea.run(rs_src, cycle, os.path.join(out, "fig"))
     except Exception as e:  # noqa: BLE001
         import traceback
