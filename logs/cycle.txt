@@ -1,0 +1,14 @@
+[2026-12-19T15:56:09Z] cycle 2026121912 on 4 cores
+[2026-12-19T15:56:13Z] === step gfs: start
+[2026-12-19T15:56:52Z] NOMADS failed for f006, using AWS
+[2026-12-19T16:06:03Z] === step gfs: done
+[2026-12-19T16:06:03Z] === step wps: start
+[2026-12-19T16:06:58Z] === step wps: done
+[2026-12-19T16:06:58Z] === step real: start
+[2026-12-19T16:06:58Z] metgrid levels: 34, soil levels: 4
+[2026-12-19T16:07:16Z] === step real: done
+[2026-12-19T16:07:19Z] === step wrf: start
+[2026-12-19T18:34:44Z] === step wrf: done
+[2026-12-19T18:34:44Z] === step post: start
+[2026-12-19T18:34:45Z] === step post: done
+[2026-12-19T18:34:45Z] cycle 2026121912 finished in 158 min
