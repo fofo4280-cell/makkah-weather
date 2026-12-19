@@ -830,7 +830,7 @@ def wce(path, Dd, day, rows, cycle):
 
 def _wce(path, Dd, day, rows, cycle):
     # (Fahad 19 Dec 2026: «خريطة القلب … ليس فيها ١٣٨ غرب، ١٢٢ غرب، ١٠٤ غرب … لازم نوسعها» -> the whole globe, like the
-    # warm/cold event map; the equator strip sits under the map on the same longitudes)
+    # warm/cold event map; 16:36 Makkah: «احذف … الرسمة الثانية، اكتفي برسمة القلب … خلك على نفس التصميم القديم»)
     import cartopy.crs as ccrs
     from datetime import datetime as _dt
     import wcevent as WC
@@ -840,7 +840,6 @@ def _wce(path, Dd, day, rows, cycle):
     cm = ramp(TROUGH_RIDGE)
     r0 = next((r for r in rows if r["d"] == day.isoformat()), {})
     lonc = r0.get("core")
-    k0 = next((n for n, r in enumerate(rows) if r["d"] == day.isoformat()), 0)
     last = next((r for r in reversed(rows) if r.get("core") is not None), {})
     mv = None
     if lonc is not None and last.get("core") is not None:
@@ -855,12 +854,11 @@ def _wce(path, Dd, day, rows, cycle):
     width_in, hdr_in, bot_in = 14.0, 1.3, 1.9
     map_l, map_w = .045, .935
     map_h_in = width_in * map_w * 80 / 360
-    gap_in, hov_in = .55, max(1.9, .12 * len(rows))
-    H = hdr_in + map_h_in + gap_in + hov_in + bot_in + .25
+    H = hdr_in + map_h_in + bot_in + .35
     fig = plt.figure(figsize=(width_in, H), dpi=140, facecolor=P["paper"])
     D.header(fig, 18, "THE MJO CORE AND ITS ENVIRONMENT", sub, cards, hdr_in / H)
     pc, pc180 = ccrs.PlateCarree(), ccrs.PlateCarree(central_longitude=180)
-    y_map = (bot_in + .05 + hov_in + gap_in) / H
+    y_map = (bot_in + .15) / H
     ax = fig.add_axes([map_l, y_map, map_w, map_h_in / H], projection=pc180)
     ax.set_extent([-180, 179.99, -40, 40], crs=pc180)
     _geo_ground(ax, pc, None, "50m")
@@ -908,45 +906,13 @@ def _wce(path, Dd, day, rows, cycle):
     for nm, y, x in (("المحيط الهندي", -28, 75), ("المحيط الهادي", -28, 205), ("المحيط الأطلسي", -28, 340)):
         ax.text(x - 180, y, F.en(nm), transform=pc180, ha="center", fontsize=9, color="#7a9aa0", style="italic",
                 path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])], zorder=5)
-    # (b) the index along the equator over the run's days, with the core's path, on the map's own longitudes
-    bx = fig.add_axes([map_l, (bot_in + .05) / H, map_w, hov_in / H])
-    bx.set_facecolor(P["paper"])
-    pr_ = np.array([r["prof"] for r in rows], float)
-    pr_ = np.hstack([pr_, pr_[:, :1]])
-    rgb = cm(np.clip((pr_ + vmax) / (2 * vmax), 0, 1))
-    rgb[..., 3] = np.clip(np.abs(pr_) / (vmax * .4), 0, 1) * .9
-    stp = 360.0 / (pr_.shape[1] - 1)
-    bx.imshow(rgb, extent=[-stp / 2, 360 + stp / 2, len(rows) - .5, -.5], aspect="auto", interpolation="bilinear")
-    cl = np.array([(r["core"] % 360) if r.get("core") is not None else np.nan for r in rows], float)
-    yy = np.arange(len(rows), dtype=float)
-    for n in range(1, len(cl)):                      # break the line where the core crosses 0°/360°
-        if np.isfinite(cl[n]) and np.isfinite(cl[n - 1]) and abs(cl[n] - cl[n - 1]) > 180:
-            cl = np.insert(cl, n, np.nan); yy = np.insert(yy, n, np.nan)
-            break
-    bx.plot(cl, yy, color=P["ink"], lw=1.8)
-    bx.axhline(k0, color=P["coral"], lw=1.4, ls=(0, (4, 3)))
-    for nm, a_, b2 in GLOBE_SECT:
-        bx.axvline(a_, color=P["muted"], lw=.5, ls=(0, (4, 3)), alpha=.7)
-    bx.set_xlim(0, 360); bx.set_ylim(len(rows) - .5, -.5)
-    bx.set_xticks(list(range(0, 361, 30)))
-    bx.set_xticklabels([_lon_txt(x) for x in range(0, 361, 30)], fontsize=7.5, color=P["muted"])
-    lab = list(range(0, len(rows), 2))
-    bx.set_yticks(lab)
-    bx.set_yticklabels([f"{int(rows[n]['d'][8:10])} {D.MON[int(rows[n]['d'][5:7]) - 1]}" for n in lab], fontsize=7.5,
-                       color=P["muted"])
-    bx.tick_params(length=0)
-    for s_ in bx.spines.values():
-        s_.set_visible(False)
-    fig.text(map_l, (bot_in + .05 + hov_in + .12) / H, "ALONG THE EQUATOR  (15°S-15°N)  ·  the run's days",
-             fontsize=8.5, fontweight="bold", color=P["ink"])
     key(fig, [.06, 1.0 / H, .34, .13 / H], cm, -vmax, vmax, [-37.5, -25, -12.5, 0, 12.5, 25, 37.5],
         "WARM / COLD EVENT INDEX (2 m / 800 hPa)", fmt=lambda q: f"{q:g}")
     note(fig, .06, .68, ["coral: warm event  ·  teal: cold event  ·  arrows: 800 hPa flow",
                          "wine dashes: CAPE coupled to the event (sqrt CAPE x index, every 500)  ·  white dot: the core"],
          fs=7.2)
-    note(fig, .52, 1.25, ["Under the map: the index along the equator for the run's days; ink line = the core,",
-                          "coral dashes = this day. The core stays in its envelope until another one is",
-                          "twice as strong (mean index x sqrt of its peak latent heating)."], fs=7.2)
+    note(fig, .52, 1.25, ["The core stays in its envelope until another one is twice as strong",
+                          "(mean index x sqrt of its peak latent heating)."], fs=7.2)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     fig.savefig(path, facecolor=P["paper"])
     plt.close(fig)
