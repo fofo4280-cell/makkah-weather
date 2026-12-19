@@ -431,6 +431,13 @@ def s_window(X):
             B.append({"p": "التوقيت: " + tm["short"]})
     except Exception as e:  # noqa: BLE001
         print("layout6: timing line failed:", repr(e), flush=True)
+    try:   # the early path (wheel.early; Fahad 19 Dec 2026 «نعم»)
+        import wheel as WH
+        ep = WH.early(X.get("st"), X["d0"]) if X.get("st") else None
+        if ep:
+            B.append({"p": "الطريق المبكر: " + ep})
+    except Exception as e:  # noqa: BLE001
+        print("layout6: early path line failed:", repr(e), flush=True)
     g = X.get("wglimpses") or []
     if g and not X.get("glimpses"):     # the summary's «لمحات» already name them (no repetition)
         B.append({"p": "فرص يوم واحد لا ترقى إلى موجة: " + "؛ و".join(g[:3]) + "."})
