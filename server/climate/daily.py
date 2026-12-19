@@ -789,6 +789,8 @@ def main():
                     print("red sea trough failed", k, repr(e)[:120], flush=True)
                     rs_ = None
                 for kd in ksa.KINDS:
+                    if kd == "kt2" and icon_ok and not t2_icon:
+                        continue    # the 2 m temperature is ICON alone, to the end of its run (Fahad 19 Dec 2026)
                     ksa.draw(os.path.join(out, "fig", f"{kd}_{k:02d}.png"), kd, f_, lw_, rs_, width_px=1400,
                              when=dt.date(), model="الأمريكي" if kd in ksa.GFS_KINDS else
                              ("الألماني" if kd == "kt2" and t2_icon else model_), run=cycle)

@@ -621,7 +621,11 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
     path, and the thunderstorm outlook along it (riverstorm.py, rst_KK.png, when stormec_coef.json is present)."""
     import ecmwf
     import riverstorm as RS
-    if not ecmwf.available(cycle, 360):
+    if use_icon:
+        # ICON alone, to the end of its run (Fahad, 19 Dec 2026: «الألماني حدوده ٨ أيام، توقف عندها ... لا تضيف لها
+        # شيء من الأوروبي»): the river is followed in the last week, once the big picture has confirmed the case
+        pass
+    elif not ecmwf.available(cycle, 360):
         # the early pass (~17:45 UTC) starts before the IFS 12 UTC run is complete: read the newest complete IFS run
         # through the GFS cycle's step frame (ecmwf.ALIAS) instead of dropping the river and its storm maps from the
         # page until the night pass (12 Dec 2026: Fahad «الأنهار الجوية وين اختفت هي والعواصف الرعدية»)
@@ -640,6 +644,13 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
     gms, gland = {}, [None]          # the whole-globe picture of each day (k -> (mag, qu, qv, lat, lon)), its land
     days = [d0 + timedelta(days=k) for k in range(DAYS)]
     fhs = [int((datetime(d.year, d.month, d.day, 12) - t0).total_seconds() // 3600) for d in days]
+    if use_icon:
+        import icon
+        keep = [k for k, fh in enumerate(fhs) if icon.covers(cycle, fh)]
+        days, fhs = [days[k] for k in keep], [fhs[k] for k in keep]
+        if not days:
+            log("river: ICON run not there, skipped", flush=True)
+            return None
     srcs = []
     if use_icon:
         import icon
@@ -653,9 +664,11 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
                 m, qu, qv, lat, lon = fetch_step(cycle, fh, field=icon_field)
                 fld = icon_field
             except Exception as e:  # noqa: BLE001
-                log("river: ICON failed, ECMWF instead", d, repr(e)[:120], flush=True)
+                log("river: ICON failed for the day", d, repr(e)[:120], flush=True)
         srcs.append("icon" if fld is not None else "ecmwf")
         try:
+            if fld is None and use_icon:
+                raise RuntimeError("no ICON fields")
             if fld is None:
                 try:
                     m, qu, qv, lat, lon = fetch_step(cycle, fh)
@@ -676,7 +689,10 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
             r["peak"] = round(float(np.nanmax(np.where(~land, m, np.nan))), 0)
             try:
                 gw = whole_step(cycle, fh, field=fld)
-                if gland[0] is None:
+                if gland[0] is None and use_icon:
+                    import icon as _I
+                    gland[0] = _I.field(cycle, -_I.run_for(cycle)[1], "FR_LAND")[::2, ::2] > 0.5
+                elif gland[0] is None:
                     import ecmwf as _E
                     gland[0] = _E._field(cycle, 0, "lsm", "")[::2, ::2] > 0.5
                 gms[len(rows)] = gw
@@ -690,18 +706,19 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
         mags.append(m)
         flows.append(None if m is None else (qu, qv))
         zs.append(None if m is None else za)
-    cores = RS.track(mags, *grid) if grid is not None else [None] * DAYS
+    ND = len(days)
+    cores = RS.track(mags, *grid) if grid is not None else [None] * ND
     # the dated line on the maps: the branch over the Red Sea and Arabia (Fahad, 29 Nov 2026)
-    path = RS.track(mags, *grid, box=RS.ARABIA_BOX, cmin=RS.ARABIA_MIN) if grid is not None else [None] * DAYS
+    path = RS.track(mags, *grid, box=RS.ARABIA_BOX, cmin=RS.ARABIA_MIN) if grid is not None else [None] * ND
     for r, c in zip(rows, cores):
         r["core"] = None if c is None else [round(c[0], 2), round(c[1], 2), round(c[2])]
     # thunderstorm chance per UTC day (00-24 UTC = steps fh-12 .. fh+12), where the run reaches the day's end
-    C, probs = RS.coef(), [None] * DAYS
+    C, probs = RS.coef(), [None] * ND
     if C is not None and grid is not None:
         js, is_, _, _ = _cut_box()
         for k, (d, fh) in enumerate(zip(days, fhs)):
             try:
-                raw = RS.fetch_day(cycle, fh - 12, js, is_)
+                raw = (RS.icon_fetch_day if use_icon else RS.fetch_day)(cycle, fh - 12, js, is_)
                 if raw is not None:
                     probs[k] = RS.limit(RS.probability(raw, hgt, land, d.timetuple().tm_yday, C), *grid)
             except Exception as e:  # noqa: BLE001
@@ -722,7 +739,7 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
     for r, p in zip(rows, probs):
         r["hijaz"] = RS.sector_max(p, *grid) if p is not None and grid is not None else None
     cyc_txt = f"ECMWF run {int(cycle[6:8])} {RD_MON[int(cycle[4:6]) - 1]} {cycle[8:10]} UTC"
-    if cycle in ecmwf.ALIAS:
+    if cycle in ecmwf.ALIAS and not use_icon:
         ec_, _off = ecmwf.ALIAS[cycle]
         cyc_txt = f"ECMWF run {int(ec_[6:8])} {RD_MON[int(ec_[4:6]) - 1]} {ec_[8:10]} UTC"
     if "icon" in srcs:     # the run named on each day's picture
@@ -744,7 +761,7 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
     hrs = None
     if C is not None and grid is not None:
         try:   # the storm map every 3 hours too (Fahad, 28 Nov 2026), like the winds and the humidity
-            hrs = RS.hourly(cycle, out_fig, days, grid, land, hgt, mags, C, js, is_, gate=gate, log=log)
+            hrs = RS.hourly(cycle, out_fig, days, grid, land, hgt, mags, C, js, is_, gate=gate, log=log, use_icon=use_icon)
         except Exception as e:  # noqa: BLE001
             log("river storms hourly failed:", repr(e)[:160], flush=True)
     texts, first = lines(rows)
@@ -753,7 +770,7 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
     storm_days = sum(p is not None for p in probs)
     return {"days": [r["d"] for r in rows], "rows": rows, "first": first, "first_text": first_line(first, d0),
             "extent": list(GLOBE if gms and gland[0] is not None else DARK_EXTENT if DARK_RIV else EXTENT),
-            "extent_z": list(DARK_EXTENT), "sa": True, "extent_sa": list(SA_EXTENT), "gate": GATE_IVT, "model": "icon+ecmwf" if "icon" in srcs else "ecmwf", "storm_days": storm_days,
+            "extent_z": list(DARK_EXTENT), "sa": True, "extent_sa": list(SA_EXTENT), "gate": GATE_IVT, "model": "icon" if use_icon else "ecmwf", "storm_days": storm_days,
             "storm_box": list(RS.STORM_BOX), "storm_hrs": hrs, "anom": any(z is not None for z in zs)}
 
 
