@@ -829,6 +829,8 @@ def wce(path, Dd, day, rows, cycle):
 
 
 def _wce(path, Dd, day, rows, cycle):
+    # (Fahad 19 Dec 2026: «خريطة القلب … ليس فيها ١٣٨ غرب، ١٢٢ غرب، ١٠٤ غرب … لازم نوسعها» -> the whole globe, like the
+    # warm/cold event map; the equator strip sits under the map on the same longitudes)
     import cartopy.crs as ccrs
     from datetime import datetime as _dt
     import wcevent as WC
@@ -851,65 +853,83 @@ def _wce(path, Dd, day, rows, cycle):
                f"{D.MON[int(last['d'][5:7]) - 1]}" if mv is not None else ""), P["teal"] if (mv or 0) < 0 else P["coral"])]
     sub = f"{D.WK[day.weekday()]} {day.day} {D.MON[day.month - 1]} {day.year}   ·   {run_txt('GFS', cycle)}   ·   24 h mean"
     width_in, hdr_in, bot_in = 14.0, 1.3, 1.9
-    map_w = .66
-    map_h_in = width_in * map_w * 80 / 180
-    H = hdr_in + map_h_in + bot_in + .25
+    map_l, map_w = .045, .935
+    map_h_in = width_in * map_w * 80 / 360
+    gap_in, hov_in = .55, max(1.9, .12 * len(rows))
+    H = hdr_in + map_h_in + gap_in + hov_in + bot_in + .25
     fig = plt.figure(figsize=(width_in, H), dpi=140, facecolor=P["paper"])
     D.header(fig, 18, "THE MJO CORE AND ITS ENVIRONMENT", sub, cards, hdr_in / H)
-    pc = ccrs.PlateCarree()
-    ax = fig.add_axes([.03, (bot_in + .05) / H, map_w, map_h_in / H], projection=pc)
-    ax.set_extent([0, 180, -40, 40], pc)
+    pc, pc180 = ccrs.PlateCarree(), ccrs.PlateCarree(central_longitude=180)
+    y_map = (bot_in + .05 + hov_in + gap_in) / H
+    ax = fig.add_axes([map_l, y_map, map_w, map_h_in / H], projection=pc180)
+    ax.set_extent([-180, 179.99, -40, 40], crs=pc180)
     _geo_ground(ax, pc, None, "50m")
     j = np.abs(LA) <= 41
-    sm = gaussian_filter(I, 1.0, mode=("nearest", "wrap"))[j][:, :181]
     la = LA[j]
+    xs = np.arange(361) - 180.0                       # data longitude 0..360 -> x -180..180 on the 180-centred map
+    sm = gaussian_filter(I, 1.0, mode=("nearest", "wrap"))[j]
+    sm = np.hstack([sm, sm[:, :1]])
     fine = zoom(sm, 3, order=3)
     rg = cm(np.clip((fine + vmax) / (2 * vmax), 0, 1))
     rg[..., 3] = np.clip(np.abs(fine) / (vmax * .4), 0, 1) * .88
-    ax.imshow(rg, extent=[0, 180, la[-1], la[0]], origin="upper", interpolation="bilinear", transform=pc, zorder=1)
-    cp = gaussian_filter(np.sqrt(np.maximum(cape, 0)) * I, 1.0, mode=("nearest", "wrap"))[j][:, :181]
+    ax.imshow(rg, extent=[-180, 180, la[-1], la[0]], origin="upper", interpolation="bilinear", transform=pc180,
+              zorder=1)
+    cp = gaussian_filter(np.sqrt(np.maximum(cape, 0)) * I, 1.0, mode=("nearest", "wrap"))[j]
+    cp = np.hstack([cp, cp[:, :1]])
     try:
-        ax.contour(np.arange(0, 181), la, cp, [500, 1000, 1500], colors=[P["wine"]], linewidths=1.2,
-                   linestyles=[(0, (4, 2))], transform=pc, zorder=4)
+        ax.contour(xs, la, cp, [500, 1000, 1500], colors=[P["wine"]], linewidths=1.2,
+                   linestyles=[(0, (4, 2))], transform=pc180, zorder=4)
     except Exception:  # noqa: BLE001
         pass
     s = 5
     jj = np.where(j)[0][::s]
-    ii = np.arange(0, 181, s)
-    ax.quiver(ii, LA[jj], u[jj][:, ii], v[jj][:, ii], transform=pc, zorder=5, color=P["ink"], alpha=.6, scale=420,
-              width=.0014, headwidth=3.8, headlength=4)
+    ii = np.arange(0, 360, s)
+    ax.quiver(ii - 180.0, LA[jj], u[jj][:, ii], v[jj][:, ii], transform=pc180, zorder=5, color=P["ink"], alpha=.6,
+              scale=840, width=.0008, headwidth=3.8, headlength=4)
     for y_ in (15, -15):
-        ax.plot([0, 180], [y_, y_], color=P["line"], lw=.6, ls=(0, (3, 3)), transform=pc, zorder=4)
-    ax.plot([0, 180], [0, 0], color=P["muted"], lw=.6, transform=pc, zorder=4)
-    if lonc is not None and lonc <= 180:
-        ax.scatter([lonc], [0], s=260, c="white", edgecolors=P["ink"], linewidths=2.2, transform=pc, zorder=7)
-        ax.text(lonc, 3.2, "core", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color=P["ink"],
-                transform=pc, zorder=7, path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])])
-    for x_ in range(0, 181, 30):
-        ax.text(x_, -41, _lon_txt(x_), transform=pc, ha="center", va="top", fontsize=7.5, color=P["muted"])
+        ax.plot([-180, 180], [y_, y_], color=P["line"], lw=.6, ls=(0, (3, 3)), transform=pc180, zorder=4)
+    ax.plot([-180, 180], [0, 0], color=P["muted"], lw=.6, transform=pc180, zorder=4)
+    for nm, a_, b2 in GLOBE_SECT:
+        ax.plot([a_ - 180, a_ - 180], [-40, 40], color=P["muted"], lw=.5, ls=(0, (4, 3)), alpha=.7, transform=pc180,
+                zorder=4)
+        ax.text((a_ + b2) / 2 - 180, 37, nm, transform=pc180, ha="center", va="top", fontsize=8,
+                fontweight="bold", color=P["ink"], zorder=6,
+                path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])])
+    if lonc is not None:
+        xc = (lonc % 360) - 180
+        ax.scatter([xc], [0], s=200, c="white", edgecolors=P["ink"], linewidths=2.0, transform=pc180, zorder=7)
+        ax.text(xc, 3.2, "core", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color=P["ink"],
+                transform=pc180, zorder=7, path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])])
+    for x_ in range(0, 360, 30):
+        ax.text(x_ - 180, -41, _lon_txt(x_), transform=pc180, ha="center", va="top", fontsize=7.5, color=P["muted"])
     for y_ in range(-30, 31, 15):
         ax.text(-.004, (y_ + 40) / 80, "EQ" if y_ == 0 else f"{abs(y_)}°{'N' if y_ > 0 else 'S'}",
                 transform=ax.transAxes, ha="right", va="center", fontsize=7.5, color=P["muted"])
-    for nm, y, x in (("المحيط الهندي", -28, 75), ("المحيط الهادي", -28, 165)):
-        ax.text(x, y, F.en(nm), transform=pc, ha="center", fontsize=9, color="#7a9aa0", style="italic",
+    for nm, y, x in (("المحيط الهندي", -28, 75), ("المحيط الهادي", -28, 205), ("المحيط الأطلسي", -28, 340)):
+        ax.text(x - 180, y, F.en(nm), transform=pc180, ha="center", fontsize=9, color="#7a9aa0", style="italic",
                 path_effects=[pe.withStroke(linewidth=2.6, foreground=P["paper"])], zorder=5)
-    # (b) the index along the equator over the run's days, with the core's path
-    x0 = .03 + map_w + .07
-    bx = fig.add_axes([x0, (bot_in + .05) / H, .97 - x0, map_h_in / H])
+    # (b) the index along the equator over the run's days, with the core's path, on the map's own longitudes
+    bx = fig.add_axes([map_l, (bot_in + .05) / H, map_w, hov_in / H])
     bx.set_facecolor(P["paper"])
     pr_ = np.array([r["prof"] for r in rows], float)
-    lon2 = np.arange(0, 360, 2.0)
-    sh = int(np.argmin(np.abs(lon2 - 20)))
-    pr_ = np.roll(pr_, -sh, axis=1)
-    lx = np.array(lon2[sh:].tolist() + (lon2[:sh] + 360).tolist())
+    pr_ = np.hstack([pr_, pr_[:, :1]])
     rgb = cm(np.clip((pr_ + vmax) / (2 * vmax), 0, 1))
     rgb[..., 3] = np.clip(np.abs(pr_) / (vmax * .4), 0, 1) * .9
-    bx.imshow(rgb, extent=[lx[0] - 1, lx[-1] + 1, len(rows) - .5, -.5], aspect="auto", interpolation="bilinear")
-    cl = [((r["core"] - 20) % 360 + 20) if r.get("core") is not None else np.nan for r in rows]
-    bx.plot(cl, np.arange(len(rows)), color=P["ink"], lw=1.8)
+    stp = 360.0 / (pr_.shape[1] - 1)
+    bx.imshow(rgb, extent=[-stp / 2, 360 + stp / 2, len(rows) - .5, -.5], aspect="auto", interpolation="bilinear")
+    cl = np.array([(r["core"] % 360) if r.get("core") is not None else np.nan for r in rows], float)
+    yy = np.arange(len(rows), dtype=float)
+    for n in range(1, len(cl)):                      # break the line where the core crosses 0°/360°
+        if np.isfinite(cl[n]) and np.isfinite(cl[n - 1]) and abs(cl[n] - cl[n - 1]) > 180:
+            cl = np.insert(cl, n, np.nan); yy = np.insert(yy, n, np.nan)
+            break
+    bx.plot(cl, yy, color=P["ink"], lw=1.8)
     bx.axhline(k0, color=P["coral"], lw=1.4, ls=(0, (4, 3)))
-    bx.set_xlim(20, 380); bx.set_ylim(len(rows) - .5, -.5)
-    bx.set_xticks([60, 180, 300]); bx.set_xticklabels(["60°E", "180°", "60°W"], fontsize=7.5, color=P["muted"])
+    for nm, a_, b2 in GLOBE_SECT:
+        bx.axvline(a_, color=P["muted"], lw=.5, ls=(0, (4, 3)), alpha=.7)
+    bx.set_xlim(0, 360); bx.set_ylim(len(rows) - .5, -.5)
+    bx.set_xticks(list(range(0, 361, 30)))
+    bx.set_xticklabels([_lon_txt(x) for x in range(0, 361, 30)], fontsize=7.5, color=P["muted"])
     lab = list(range(0, len(rows), 2))
     bx.set_yticks(lab)
     bx.set_yticklabels([f"{int(rows[n]['d'][8:10])} {D.MON[int(rows[n]['d'][5:7]) - 1]}" for n in lab], fontsize=7.5,
@@ -917,14 +937,14 @@ def _wce(path, Dd, day, rows, cycle):
     bx.tick_params(length=0)
     for s_ in bx.spines.values():
         s_.set_visible(False)
-    fig.text(x0, (bot_in + .05 + map_h_in + .12) / H, "ALONG THE EQUATOR  (15°S-15°N)", fontsize=8.5, fontweight="bold",
-             color=P["ink"])
+    fig.text(map_l, (bot_in + .05 + hov_in + .12) / H, "ALONG THE EQUATOR  (15°S-15°N)  ·  the run's days",
+             fontsize=8.5, fontweight="bold", color=P["ink"])
     key(fig, [.06, 1.0 / H, .34, .13 / H], cm, -vmax, vmax, [-37.5, -25, -12.5, 0, 12.5, 25, 37.5],
         "WARM / COLD EVENT INDEX (2 m / 800 hPa)", fmt=lambda q: f"{q:g}")
     note(fig, .06, .68, ["coral: warm event  ·  teal: cold event  ·  arrows: 800 hPa flow",
                          "wine dashes: CAPE coupled to the event (sqrt CAPE x index, every 500)  ·  white dot: the core"],
          fs=7.2)
-    note(fig, .52, 1.25, ["Right: the index along the equator for the run's days; ink line = the core,",
+    note(fig, .52, 1.25, ["Under the map: the index along the equator for the run's days; ink line = the core,",
                           "coral dashes = this day. The core stays in its envelope until another one is",
                           "twice as strong (mean index x sqrt of its peak latent heating)."], fs=7.2)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
