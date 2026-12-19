@@ -578,6 +578,8 @@ def _hour_frame(job):
                 kinds += list(WKINDS)
             except Exception as e:  # noqa: BLE001
                 print("kingdom hourly winds failed", d, h, repr(e)[:120], flush=True)
+        if g.get("icon") and not t2_icon:
+            kinds = [x for x in kinds if x != "kt2"]   # ICON alone for the 2 m temperature (Fahad 19 Dec 2026)
         for kind in kinds:
             pth = os.path.join(out_fig, f"{kind}h_{k:02d}_{h:02d}.png")
             draw(pth, kind, f, width_px=1400, when=_d.fromisoformat(d), model="الأمريكي" if kind in WKINDS else
@@ -612,6 +614,7 @@ def hourly(gfs_fields, cycle, out_fig, out, procs=2, log=print):
         import icon
         if icon.covers(cycle, 24):
             src = icon.fields_like_gfs(src, allow=icon.TEMP2M)
+            _H["icon"] = True
     except Exception as e:  # noqa: BLE001
         log("kingdom hourly: ICON not used", repr(e)[:120], flush=True)
     _H.update(src=src, cycle=cycle, gfs=gfs_fields,

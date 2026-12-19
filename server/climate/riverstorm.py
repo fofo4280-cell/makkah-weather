@@ -511,7 +511,7 @@ def _prob(job):
     k, h, s, path = job
     g = _H
     try:
-        raw = fetch_hour(g["cycle"], s, g["js"], g["is_"])
+        raw = (icon_fetch_hour if g.get("icon") else fetch_hour)(g["cycle"], s, g["js"], g["is_"])
         if raw is None:
             return job, None
         p = limit(probability(raw, g["hgt"], g["land"], g["doy"][k], g["C"]), *g["grid"])
@@ -536,7 +536,7 @@ def _draw(job):
         return False
 
 
-def hourly(cycle, out_fig, days, grid, land, hgt, mags, C, js, is_, gate=None, procs=2, log=print):
+def hourly(cycle, out_fig, days, grid, land, hgt, mags, C, js, is_, gate=None, procs=2, log=print, use_icon=False):
     """rsth_KK_HH.webp at every IFS step (3-hourly to 144 h, 6-hourly after), HH = Makkah hour, KK = the river day
     of that Makkah date; two passes: the chance of every step, then the pictures with the whole Hijaz panel.
     Returns hrs[k] = [{h, z: [north, middle, south]}]"""
@@ -547,13 +547,13 @@ def hourly(cycle, out_fig, days, grid, land, hgt, mags, C, js, is_, gate=None, p
     t0 = datetime.strptime(cycle, "%Y%m%d%H")
     di = {d: k for k, d in enumerate(days)}
     jobs = []
-    for s in ecmwf.steps(cycle):
+    for s in (range(0, 241, 3) if use_icon else ecmwf.steps(cycle)):
         mk = t0 + timedelta(hours=s + 3)
         k = di.get(mk.date())
         if k is None or mk.hour % 3:
             continue
         jobs.append((k, mk.hour, s, os.path.join(out_fig, f"rsth_{k:02d}_{mk.hour:02d}")))
-    _H.update(cycle=cycle, js=js, is_=is_, grid=grid, land=land, hgt=hgt, mags=mags, C=C, gate=gate,
+    _H.update(icon=use_icon, cycle=cycle, js=js, is_=is_, grid=grid, land=land, hgt=hgt, mags=mags, C=C, gate=gate,
               doy=[d.timetuple().tm_yday for d in days])
     ts = time.time()
     with get_context("fork").Pool(procs) as pool:
@@ -568,3 +568,40 @@ def hourly(cycle, out_fig, days, grid, land, hgt, mags, C, js, is_, gate=None, p
             res.setdefault(j[0], []).append({"h": j[1], "z": v})
     log("river storms hourly:", sum(ok), "of", len(jobs), "frames in", int(time.time() - ts), "s", flush=True)
     return [sorted(res.get(k, []), key=lambda x: x["h"]) for k in range(len(days))]
+
+
+# ---------------------------------------------------------------- German ICON (Fahad, 19 Dec 2026)
+# «احتمال العواصف على مسار النهر ... حوله للألماني ودعه كما الأنهار الجوية ٨ أيام»: the same ingredients from ICON
+# (CAPE_ML for the most-unstable CAPE, TOT_PREC, U/V_10M, U/V/RELHUM/T at 500/700, TQV), up to the end of the ICON run;
+# the logistic fit stays the one trained on ECMWF (no ICON archive to refit on: DWD keeps one day of runs).
+ICON_PARS = {"mucape": ("CAPE_ML", ""), "tp": ("TOT_PREC", ""), "10u": ("U_10M", ""), "10v": ("V_10M", ""),
+             "u500": ("U", "500"), "v500": ("V", "500"), "r700": ("RELHUM", "700"), "r500": ("RELHUM", "500"),
+             "t500": ("T", "500"), "tcwv": ("TQV", "")}
+
+
+def _icon_fetch(cycle, inst, mid, a, b, js, is_):
+    import icon
+    pre = [("CAPE_ML", "")] + [ICON_PARS[k] for k in ("tp", "10u", "10v", "u500", "v500", "r700", "r500", "t500", "tcwv")]
+    icon.prefetch(cycle, sorted(set(inst) | {mid, a, b}), pre)
+    raw = {"mucape": [icon.field(cycle, s, "CAPE_ML")[js, is_].astype(np.float32) for s in inst],
+           "tp": [icon.field(cycle, s, "TOT_PREC")[js, is_].astype(np.float32) / 1000.0 for s in (a, b)]}  # mm -> m
+    for k in ("10u", "10v", "u500", "v500", "r700", "r500", "t500", "tcwv"):
+        var, lev = ICON_PARS[k]
+        raw[k] = [icon.field(cycle, mid, var, lev)[js, is_].astype(np.float32)]
+    return raw
+
+
+def icon_fetch_day(cycle, fh0, js, is_):
+    """the ingredients of one UTC day from ICON (3-hourly instants 09-21 UTC); None past the end of the ICON run"""
+    import icon
+    if not icon.covers(cycle, fh0) or not icon.covers(cycle, fh0 + 24):
+        return None
+    inst = [s for s in range(fh0 + 9, fh0 + 22, 3)]
+    return _icon_fetch(cycle, inst, fh0 + 15, fh0, fh0 + 24, js, is_)
+
+
+def icon_fetch_hour(cycle, s, js, is_):
+    import icon
+    if not icon.covers(cycle, s - 12) or not icon.covers(cycle, s + 12):
+        return None
+    return _icon_fetch(cycle, [s], s, s - 12, s + 12, js, is_)
