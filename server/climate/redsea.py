@@ -563,6 +563,7 @@ def run(gfs_fields, cycle, out_fig, log=print):
                 f, lat, lon = _cut(f)
                 static = {"hgt": f["hgt"], "land": f["land"]}
             fs, src = [], "ec"
+            _icon_reset()
             try:   # GFS since 19 Nov 2026 night (Fahad, after Dr. Khalid); ECMWF only if GFS fails
                 fs, src = [_cut(gfs_fields(cycle, fh, res="0p25", fields=FIELDS))[0]
                             for fh in sorted({min(h, 384) for h in (base - 3, base, base + 3)})], "gfs"
@@ -588,6 +589,8 @@ def run(gfs_fields, cycle, out_fig, log=print):
             mdl = "الأمريكي" if src == "gfs" else "الأوروبي"
             when = F.when_ar(d, 12).replace("الساعة ١٢ ظهرًا", "من ١٢ ظهرًا إلى ٦ مساءً")
             r["src"] = r.get("src") or src
+            if src == "gfs" and _icon_used():   # the winds from ICON (Fahad 19 Dec 2026), CAPE/PW stay GFS
+                r["wind"] = "icon"
             if NEW_DESIGN:   # drawn after the loop: the bottom strips need every day
                 thr, lv = INLAND_SRC[src]
                 r["inland_share"], conn = inland(cape, m, thr)
@@ -639,6 +642,9 @@ def draw_new(out_fig, tag, lat, lon, u, v, cape, m, hgt, conn, thr, r, src, cycl
     import rivdesign as D
     t0 = datetime.strptime(cycle, "%Y%m%d%H")
     src_txt = f"{'GFS' if src == 'gfs' else 'ECMWF'} run {t0.day} {t0.strftime('%b')} {t0.hour:02d} UTC"
+    if r.get("wind") == "icon":     # ICON winds, GFS CAPE (Fahad 19 Dec 2026)
+        import icon
+        src_txt = f"{icon.run_txt(cycle)}   ·   CAPE GFS"
     D.rs_flow(os.path.join(out_fig, f"rsf_{tag}.png"), lat, lon, u, v, cape, m, hgt, r, when, series[0], now,
               SRC[src]["cmax"], src_txt, width_in=width_in)
     D.rs_energy(os.path.join(out_fig, f"rsc_{tag}.png"), lat, lon, u, v, cape, m, hgt, conn, r, share or 0, level,
@@ -665,8 +671,11 @@ def _hour_frame(job):
     k, h, d, fh, out_fig = job
     g = _H
     try:
+        _icon_reset()
         f = _cut(g["gfs_fields"](g["cycle"], fh, res="0p25", fields=FIELDS))[0]
         r, u, v, cape, m = measure([f], g["lat"], g["lon"], g["static"], "gfs")
+        if _icon_used():
+            r["wind"] = "icon"
         import figures as F
         from datetime import date as _d
         dd = _d.fromisoformat(d)
@@ -731,3 +740,19 @@ def hourly(gfs_fields, cycle, out_fig, out, procs=3, log=print):
     log("red sea hourly:", sum(len(v) for v in res.values()), "of", len(jobs), "frames in", int(time.time() - ts), "s",
         flush=True)
     return out
+
+
+def _icon_reset():
+    try:
+        import icon
+        icon.LAST.icon = False
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _icon_used():
+    try:
+        import icon
+        return icon.last_icon()
+    except Exception:  # noqa: BLE001
+        return False

@@ -274,6 +274,7 @@ def run(gfs_fields, cycle, out_fig, model="الأمريكي", draw=True):
     for d in days:
         try:
             fh9 = int((datetime(d.year, d.month, d.day, 9, tzinfo=timezone.utc) - t0).total_seconds() // 3600)
+            _icon_reset()
             if fh9 - 1 >= 0:    # from the run's own cycle
                 f = day_fields(gfs_fields, cycle, fh9, static)
                 fc = d >= today
@@ -294,6 +295,7 @@ def run(gfs_fields, cycle, out_fig, model="الأمريكي", draw=True):
                     raise err or RuntimeError("no cycle")
                 fc = False
             static = static or {"hgt": f["hgt"], "land": f["land"]}
+            f["icon"] = _icon_used()
             flds[d] = f
             rows.append({"d": d.isoformat(), "fc": fc, **measure(f)})
         except Exception as e:  # noqa: BLE001
@@ -303,10 +305,11 @@ def run(gfs_fields, cycle, out_fig, model="الأمريكي", draw=True):
         if d in flds and draw:
             try:
                 for hh in HOURS:
-                    draw_map(os.path.join(out_fig, f"tconv_{k:02d}_{hh}.png"), flds[d], hour=hh, when=d, model=model,
+                    mdl = "الألماني" if flds[d].get("icon") else ("الأمريكي" if model == "الألماني" else model)
+                    draw_map(os.path.join(out_fig, f"tconv_{k:02d}_{hh}.png"), flds[d], hour=hh, when=d, model=mdl,
                              lines=explain(flds[d], rows[k], "conv", hh))
                     draw_map(os.path.join(out_fig, f"tcape_{k:02d}_{hh}.png"), flds[d], kind="cape", hour=hh, when=d,
-                             model=model, lines=explain(flds[d], rows[k], "cape", hh))
+                             model=mdl, lines=explain(flds[d], rows[k], "cape", hh))
             except Exception as e:  # noqa: BLE001
                 print("taif collision map failed", k, repr(e)[:160], flush=True)
     try:
@@ -337,12 +340,32 @@ def _font():
 _RUN = {}
 
 
+def _icon_reset():
+    try:
+        import icon
+        icon.LAST.icon = False
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _icon_used():
+    try:
+        import icon
+        return icon.last_icon()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def draw_map(path, f, width_px=1400, kind="conv", hour="11", when=None, model="الأمريكي", lines=()):
     import mapid
     if mapid.ON and when is not None:
         # our identity (Fahad 17 Dec 2026, «عدل جميع الخرائط في الموقع بنفس الهوية»): mapid.collision
-        return mapid.collision(path, f, str(hour), mapid.when_txt(when, int(hour)),
-                               mapid.run_txt("GFS", _RUN.get("cycle")), kind)
+        if model == "الألماني":   # the winds from ICON (Fahad 19 Dec 2026), CAPE stays GFS
+            import icon
+            src = icon.run_txt(_RUN.get("cycle")) + ("   ·   CAPE GFS" if kind == "cape" else "")
+        else:
+            src = mapid.run_txt("GFS", _RUN.get("cycle"))
+        return mapid.collision(path, f, str(hour), mapid.when_txt(when, int(hour)), src, kind)
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -577,11 +600,13 @@ def _hour_frame(job):
     g = _H
     try:
         from datetime import date as _d
+        _icon_reset()
         b, lat, lon = _get(g["gfs_fields"], g["cycle"], fh, WIND + [("cape", r":CAPE:surface:")])
+        mdl = "الألماني" if _icon_used() else "الأمريكي"
         f = {"lat": lat, "lon": lon, "H": {str(h): (b["u10"], b["v10"], b["cape"])}, **g["static"]}
         lines = explain(f, {}, "conv", str(h))
         pth = os.path.join(out_fig, f"tconvh_{k:02d}_{h:02d}.png")
-        draw_map(pth, f, hour=str(h), when=_d.fromisoformat(d), model="الأمريكي", lines=lines)
+        draw_map(pth, f, hour=str(h), when=_d.fromisoformat(d), model=mdl, lines=lines)
         from PIL import Image
         Image.open(pth).convert("RGB").save(pth[:-4] + ".webp", "WEBP", quality=78, method=4)
         os.remove(pth)
