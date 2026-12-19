@@ -29,6 +29,7 @@ from datetime import datetime, timedelta
 import numpy as np
 
 NEXT = 15         # same 16 days as the other maps of the page (Fahad, 20 Nov 2026)
+ICON_ONLY = False  # ICON days only (Fahad, 19 Dec 2026): set by daily.py when the winds come from ICON
 EXTENT = (32.5, 50.5, 12.0, 29.5)          # west, east, south, north of the map (25 Nov widened; 4 Dec 2026 cropped to
 #                                            the Red Sea and west Arabia, Fahad «أرني»: less empty desert)
 NEW_DESIGN = True   # 16 Dec 2026 (Fahad «انشر وانقل البطاقتين»): our coral/teal design (rivdesign.rs_flow/rs_energy),
@@ -557,6 +558,10 @@ def run(gfs_fields, cycle, out_fig, log=print):
     for k in range(NEXT + 1):
         d = today + timedelta(days=k)
         base = int((datetime(d.year, d.month, d.day, 12) - t0).total_seconds() // 3600)
+        if ICON_ONLY:
+            import icon
+            if not icon.covers(cycle, base + 3):
+                break
         try:
             if static is None:   # terrain and land-sea mask from GFS (same 0.25 grid)
                 f = gfs_fields(cycle, 24, res="0p25", fields=WIND1 + STATIC)
@@ -727,6 +732,10 @@ def hourly(gfs_fields, cycle, out_fig, out, procs=3, log=print):
             fh = int((d + timedelta(hours=h - 3) - t0).total_seconds() // 3600)   # Makkah = UTC + 3
             if fh < 0 or fh > 384 or (fh > 120 and fh % 3):
                 continue
+            if ICON_ONLY:
+                import icon
+                if not icon.covers(cycle, fh):
+                    continue
             jobs.append((k, h, r["d"], fh, out_fig))
     ts = time.time()
     res = {}

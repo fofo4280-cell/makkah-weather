@@ -36,6 +36,9 @@ HOURS = ("11", "13", "15")                # Makkah hours of the maps (08, 10, 12
 AXIS_MIN = 3.0                            # convergence (1e-5 /s) along a drawn zone axis
 U_EAST = -2.0                             # plateau 850 hPa u at or below this: the collision holds on the edge
 PAST, NEXT = 7, 15   # 15 days ahead like the other maps (Fahad, 20 Nov 2026)
+# ICON days only (Fahad, 19 Dec 2026: «توقف في كل شيء حولناه على الألماني بأيام الألماني»): daily.py sets it when the
+# winds come from ICON; forecast days and hours past the ICON run are dropped (past days stay)
+ICON_ONLY = False
 WIND = [("u10", r":UGRD:10 m above ground:"), ("v10", r":VGRD:10 m above ground:")]
 UP = [("u850", r":UGRD:850 mb:"), ("v850", r":VGRD:850 mb:"), ("cape", r":CAPE:surface:")]
 # afternoon surface CAPE (Fahad, 17 Nov 2026: third view of the card), J/kg; calm sequential scale on the dark map
@@ -270,6 +273,9 @@ def run(gfs_fields, cycle, out_fig, model="الأمريكي", draw=True):
     # run's today is the cycle's own date (20 Nov 2026: a 00Z run left today's map empty)
     today = d0 + timedelta(days=1) if t0.hour >= 12 else d0
     days = [today + timedelta(days=k) for k in range(-PAST, NEXT + 1)]
+    if ICON_ONLY:
+        import icon
+        days = [d for d in days if d < today or icon.covers(cycle, int((datetime(d.year, d.month, d.day, 12, tzinfo=timezone.utc) - t0).total_seconds() // 3600))]
     rows, flds, static = [], {}, None
     for d in days:
         try:
@@ -633,6 +639,10 @@ def hourly(gfs_fields, cycle, out_fig, out, procs=3, log=print):
             fh = int((d + timedelta(hours=h - 3) - t0).total_seconds() // 3600)
             if fh < 0 or fh > 384 or (fh > 120 and fh % 3):
                 continue
+            if ICON_ONLY:
+                import icon
+                if not icon.covers(cycle, fh):
+                    continue
             jobs.append((k, h, r["d"], fh, out_fig))
     ts, res = time.time(), {}
     with get_context("fork").Pool(procs) as pool:
