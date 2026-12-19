@@ -1,0 +1,13 @@
+[2026-12-19T15:45:35Z] cycle 2026121912 on 4 cores
+[2026-12-19T15:45:38Z] === step wrf: start
+[2026-12-19T15:45:38Z] going on from the restart files of hour 15
+[2026-12-19T16:13:42Z] the model is stuck (1610 s without output): starting it again
+ *************************************
+d01 2026-12-20_03:00:00  alloc_space_field: domain            2 ,              37310784  bytes allocated
+d01 2026-12-20_03:00:00  alloc_space_field: domain            2 ,             566316036  bytes allocated
+ RESTART: nest, opening wrfrst_d02_2026-12-20_03:00:00 for reading
+d01 2026-12-20_03:00:00  Input data is acceptable to use: wrfrst_d02_2026-12-20_03:00:00
+[2026-12-19T19:04:57Z] === step wrf: done
+[2026-12-19T19:04:57Z] === step post: start
+[2026-12-19T19:04:58Z] === step post: done
+[2026-12-19T19:04:58Z] cycle 2026121912 finished in 199 min
