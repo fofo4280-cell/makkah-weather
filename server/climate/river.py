@@ -168,12 +168,25 @@ def fetch_step(cycle, fh, field=None):
     return mag.astype(np.float32), qu.astype(np.float32), qv.astype(np.float32), lat, lon
 
 
-def whole_step(cycle, fh, every=2):
+def icon_field(cycle, fh, par, lev):
+    """the same fields from the German ICON (Fahad, 19 Dec 2026: «غير الأنهار الجوية إلى الألماني»): surface pressure,
+    specific humidity (from RELHUM and T), u, v; global 721 x 1440"""
+    import icon
+    return icon.field(cycle, fh, {"sp": "PS", "q": "QV", "u": "U", "v": "V"}[par], lev)
+
+
+def icon_prefetch(cycle, fh):
+    import icon
+    icon.prefetch(cycle, [fh], [("PS", "")] + [(p, str(lv)) for lv in LEVELS for p in ("T", "RELHUM", "U", "V")])
+
+
+def whole_step(cycle, fh, every=2, field=None):
     """IVT and its components over the whole globe (0.5 deg) for the picture, from the fields fetch_step just read
-    (ecmwf's cache), and the land mask; lat 90..-90, lon 0..359.5"""
+    (ecmwf's cache, or icon's), and the land mask; lat 90..-90, lon 0..359.5"""
     import ecmwf
+    field = field or ecmwf._field
     jobs = [("sp", "")] + [(par, str(lv)) for lv in LEVELS for par in ("q", "u", "v")]
-    got = {pl: ecmwf._field(cycle, fh, *pl)[::every, ::every].astype(np.float64) for pl in jobs}
+    got = {pl: field(cycle, fh, *pl)[::every, ::every].astype(np.float64) for pl in jobs}
     q = {lv: got[("q", str(lv))] for lv in LEVELS}
     u = {lv: got[("u", str(lv))] for lv in LEVELS}
     v = {lv: got[("v", str(lv))] for lv in LEVELS}
@@ -547,6 +560,11 @@ RD_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 _LATE = {}      # what the river pictures need, kept by run() so they can be drawn after the fertility index
 
 
+def _cyc(L, k):
+    c = L["cyc"]
+    return c[k] if isinstance(c, list) else c
+
+
 def draw_rivers(fert=None, log=print):
     """riv_KK.png (whole globe) and rsa_KK.png (the Kingdom) in our own design (rivdesign.py, Fahad 16 Dec 2026), with
     the strip of the days the river at the coast meets the warm event and the MJO signal when fert (tabx fertility
@@ -563,13 +581,13 @@ def draw_rivers(fert=None, log=print):
             if k in L["gms"] and L["gland"] is not None:
                 gm, gu, gv, gla, glo = L["gms"][k]
                 RDS.river_map(os.path.join(L["out_fig"], f"riv_{k:02d}.png"), gm, gla, glo, L["gland"], GLOBE, (gu, gv),
-                              L["path"], L["days"], k, L["rows"], L["cyc"], width_in=16, fert=fert)
+                              L["path"], L["days"], k, L["rows"], _cyc(L, k), width_in=16, fert=fert)
             else:
                 RDS.river_map(os.path.join(L["out_fig"], f"riv_{k:02d}.png"), m, *L["grid"], L["land"], SA_EXTENT,
-                              L["flows"][k], L["path"], L["days"], k, L["rows"], L["cyc"], width_in=11, fert=fert)
+                              L["flows"][k], L["path"], L["days"], k, L["rows"], _cyc(L, k), width_in=11, fert=fert)
             # the Kingdom view (rsa_KK.png)
             RDS.river_map(os.path.join(L["out_fig"], f"rsa_{k:02d}.png"), m, *L["grid"], L["land"], SA_EXTENT,
-                          L["flows"][k], L["path"], L["days"], k, L["rows"], L["cyc"], width_in=11, fert=fert)
+                          L["flows"][k], L["path"], L["days"], k, L["rows"], _cyc(L, k), width_in=11, fert=fert)
             n += 1
         except Exception as e:  # noqa: BLE001
             log("river picture failed", L["days"][k], repr(e)[:160], flush=True)
@@ -577,19 +595,27 @@ def draw_rivers(fert=None, log=print):
     return n
 
 
-def run(cycle, out_fig, log=print, gfs_fields=None, defer=False):
+def run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=None):
     """the nightly river; an ECMWF alias set here for an incomplete IFS run is dropped again when it ends, so the
-    other steps of the run read ECMWF as before"""
+    other steps of the run read ECMWF as before. use_icon None (the hand redraw, river-redraw.yml): ICON when its
+    run is there, as daily.py decides it"""
     import ecmwf
+    if use_icon is None:
+        try:
+            import icon
+            use_icon = icon.prepare(cycle, log)
+        except Exception as e:  # noqa: BLE001
+            log("river: ICON reader failed", repr(e)[:120], flush=True)
+            use_icon = False
     had = cycle in ecmwf.ALIAS
     try:
-        return _run(cycle, out_fig, log, gfs_fields, defer)
+        return _run(cycle, out_fig, log, gfs_fields, defer, use_icon)
     finally:
         if not had:
             ecmwf.ALIAS.pop(cycle, None)
 
 
-def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False):
+def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False):
     """called by daily.py with the 12 UTC cycle; returns the mjo.json "river" block (None if ECMWF is missing).
     Two passes: the transport of every day first (gates, core track), then the pictures: the river with the core
     path, and the thunderstorm outlook along it (riverstorm.py, rst_KK.png, when stormec_coef.json is present)."""
@@ -614,16 +640,31 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False):
     gms, gland = {}, [None]          # the whole-globe picture of each day (k -> (mag, qu, qv, lat, lon)), its land
     days = [d0 + timedelta(days=k) for k in range(DAYS)]
     fhs = [int((datetime(d.year, d.month, d.day, 12) - t0).total_seconds() // 3600) for d in days]
+    srcs = []
+    if use_icon:
+        import icon
     for d, fh in zip(days, fhs):
         r, m, za = {"d": d.isoformat()}, None, None
-        try:
+        fld = None
+        if use_icon and icon.covers(cycle, fh):
+            # ICON to 7.5 days, then ECMWF (Fahad 19 Dec 2026); ECMWF too when ICON fails for the day
             try:
-                m, qu, qv, lat, lon = fetch_step(cycle, fh)
-            except Exception as e:  # noqa: BLE001  (the open-data bucket answers 503 SlowDown at times: one more go)
-                log("river: retry", d, repr(e)[:100], flush=True)
-                import time
-                time.sleep(45)
-                m, qu, qv, lat, lon = fetch_step(cycle, fh)
+                icon_prefetch(cycle, fh)
+                m, qu, qv, lat, lon = fetch_step(cycle, fh, field=icon_field)
+                fld = icon_field
+            except Exception as e:  # noqa: BLE001
+                log("river: ICON failed, ECMWF instead", d, repr(e)[:120], flush=True)
+        srcs.append("icon" if fld is not None else "ecmwf")
+        try:
+            if fld is None:
+                try:
+                    m, qu, qv, lat, lon = fetch_step(cycle, fh)
+                except Exception as e:  # noqa: BLE001  (the open-data bucket answers 503 SlowDown at times: one more go)
+                    log("river: retry", d, repr(e)[:100], flush=True)
+                    import time
+                    time.sleep(45)
+                    m, qu, qv, lat, lon = fetch_step(cycle, fh)
+            r["src"] = srcs[-1]
             grid = (lat, lon)
             if masks is None:
                 land, hgt = static_from(cycle, lat, lon, gfs_fields)
@@ -634,7 +675,7 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False):
                 r["gz"] = {k: (round(float(np.nanmean(za[mk])), 1) if np.isfinite(za[mk]).any() else None) for k, mk in masks.items()}
             r["peak"] = round(float(np.nanmax(np.where(~land, m, np.nan))), 0)
             try:
-                gw = whole_step(cycle, fh)
+                gw = whole_step(cycle, fh, field=fld)
                 if gland[0] is None:
                     import ecmwf as _E
                     gland[0] = _E._field(cycle, 0, "lsm", "")[::2, ::2] > 0.5
@@ -684,6 +725,9 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False):
     if cycle in ecmwf.ALIAS:
         ec_, _off = ecmwf.ALIAS[cycle]
         cyc_txt = f"ECMWF run {int(ec_[6:8])} {RD_MON[int(ec_[4:6]) - 1]} {ec_[8:10]} UTC"
+    if "icon" in srcs:     # the run named on each day's picture
+        import icon
+        cyc_txt = [icon.run_txt(cycle) if s_ == "icon" else cyc_txt for s_ in srcs]
     _LATE.clear()
     _LATE.update(out_fig=out_fig, mags=mags, flows=flows, grid=grid, land=land, hgt=hgt, gms=gms, gland=gland[0],
                  path=path, days=days, rows=rows, cyc=cyc_txt)
@@ -709,7 +753,7 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False):
     storm_days = sum(p is not None for p in probs)
     return {"days": [r["d"] for r in rows], "rows": rows, "first": first, "first_text": first_line(first, d0),
             "extent": list(GLOBE if gms and gland[0] is not None else DARK_EXTENT if DARK_RIV else EXTENT),
-            "extent_z": list(DARK_EXTENT), "sa": True, "extent_sa": list(SA_EXTENT), "gate": GATE_IVT, "model": "ecmwf", "storm_days": storm_days,
+            "extent_z": list(DARK_EXTENT), "sa": True, "extent_sa": list(SA_EXTENT), "gate": GATE_IVT, "model": "icon+ecmwf" if "icon" in srcs else "ecmwf", "storm_days": storm_days,
             "storm_box": list(RS.STORM_BOX), "storm_hrs": hrs, "anom": any(z is not None for z in zs)}
 
 

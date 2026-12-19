@@ -743,6 +743,15 @@ def main():
 
     # 8a2. the Kingdom maps (Fahad, 17 Nov 2026): humidity at 700 and 500 hPa, where the surface winds meet with any
     #      surface low over the Red Sea or land, and the 500 hPa temperature; GFS 0.25, 12 UTC of every day of the page
+    # the German ICON (Fahad, 19 Dec 2026: «غير الأنهار الجوية إلى الألماني، وغير درجات الحرارة السطحية برضو إلى
+    # الألماني، وغير أماكن تصادم الرياح في الجزيرة العربية والبحر الأحمر إلى الألماني»): the 2 m temperature map, the
+    # winds of the collision and Red Sea flow maps, and the river (river.py) read ICON to 7.5 days, the old model after
+    icon_ok = False
+    try:
+        import icon
+        icon_ok = icon.prepare(cycle)
+    except Exception as e:  # noqa: BLE001
+        print("ICON reader failed:", repr(e)[:160], flush=True)
     ksa_out = {"days": [], "lows": [], "rst": [], "extent": [33.0, 57.5, 14.0, 33.5]}
     wind_days, wmeta_, vals_days, vmeta_ = {}, None, {}, None
     try:
@@ -751,6 +760,9 @@ def main():
         # ECMWF since 19 Nov 2026 (Fahad: «غيرها في الموقع كلها الى الاوروبي»); GFS answers any field IFS lacks
         ec_ok = ecmwf.available(cycle, 360)
         src = ecmwf.fields_like_gfs(gfs_fields) if ec_ok else gfs_fields
+        if icon_ok:      # the 2 m temperature (kt2) from ICON
+            src = icon.fields_like_gfs(src, allow=icon.TEMP2M)
+            ksa_out["t2_model"] = "icon"
         ksa_out["model"] = "ecmwf" if ec_ok else "gfs"
         ksa_out["wind_model"] = "gfs"
         print("kingdom maps source:", ksa_out["model"], flush=True)
@@ -759,11 +771,14 @@ def main():
             try:
                 n0 = ecmwf.FALLBACK["n"]
                 fh_k = int((dt - t0).total_seconds() // 3600)
+                if icon_ok:
+                    icon.LAST.icon = False
                 f_ = ksa.fields(src, cycle, fh_k, stat)
+                t2_icon = icon_ok and icon.last_icon()
                 model_ = "الأوروبي" if ec_ok and ecmwf.FALLBACK["n"] == n0 else "الأمريكي"
                 # winds at 700 and 500 hPa from GFS (Fahad, 20 Nov 2026: «الرياح الدكتور دائما يقول الأمريكي ادق
                 # فيها»): the kw7/kw5 maps and the page's arrows; humidity and T500 stay ECMWF
-                if src is not gfs_fields:
+                if ec_ok or icon_ok:
                     ksa.gfs_winds(f_, gfs_fields, cycle, fh_k)
                 if stat is None:
                     stat = {"hgt": f_["hgt"], "land": f_["land"]}
@@ -775,7 +790,8 @@ def main():
                     rs_ = None
                 for kd in ksa.KINDS:
                     ksa.draw(os.path.join(out, "fig", f"{kd}_{k:02d}.png"), kd, f_, lw_, rs_, width_px=1400,
-                             when=dt.date(), model="الأمريكي" if kd in ksa.GFS_KINDS else model_, run=cycle)
+                             when=dt.date(), model="الأمريكي" if kd in ksa.GFS_KINDS else
+                             ("الألماني" if kd == "kt2" and t2_icon else model_), run=cycle)
                 try:
                     wp_, wmeta_ = ksa.wind_pack(f_)
                     wind_days[k] = wp_
@@ -836,8 +852,10 @@ def main():
         # GFS (Fahad, 19 Nov 2026 evening, after Dr. Khalid: «معطيات GFS المخصصة لسحب الحمل الحراري "بيئات العواصف
         # الرعدية" أفضل من ECMWF لكن رقعة الأمطار لا»): the storm-environment maps (surface collision, CAPE) stay on GFS;
         # humidity, T500, winds and the Red Sea flow stay on ECMWF
-        taifc_out = taifconv.run(gfs_fields, cycle, os.path.join(out, "fig"), model="الأمريكي")
-        taifc_out["model"] = "gfs"
+        # since 19 Dec 2026 the winds from ICON (Fahad: «أماكن تصادم الرياح ... إلى الألماني»), CAPE and rain GFS
+        coll_src = icon.fields_like_gfs(gfs_fields, allow=icon.WINDS) if icon_ok else gfs_fields
+        taifc_out = taifconv.run(coll_src, cycle, os.path.join(out, "fig"), model="الألماني" if icon_ok else "الأمريكي")
+        taifc_out["model"] = "icon" if icon_ok else "gfs"
     except Exception as e:  # noqa: BLE001
         import traceback
         traceback.print_exc()
@@ -848,7 +866,7 @@ def main():
             import glob
             for f in glob.glob(os.path.join(out, "fig", "tconvh_??_??.webp")):
                 os.remove(f)   # frames of the previous night
-            taifconv.hourly(gfs_fields, cycle, os.path.join(out, "fig"), taifc_out)
+            taifconv.hourly(coll_src, cycle, os.path.join(out, "fig"), taifc_out)
         except Exception as e:  # noqa: BLE001
             print("collision hourly failed:", repr(e), flush=True)
     # the nightly report's Makkah reading keeps the GFS collision (report logic unchanged, 19 Nov 2026)
@@ -869,7 +887,8 @@ def main():
     rsflow_out = None
     try:
         import redsea
-        rsflow_out = redsea.run(gfs_fields, cycle, os.path.join(out, "fig"))
+        rs_src = icon.fields_like_gfs(gfs_fields, allow=icon.WINDS) if icon_ok else gfs_fields
+        rsflow_out = redsea.run(rs_src, cycle, os.path.join(out, "fig"))
     except Exception as e:  # noqa: BLE001
         import traceback
         traceback.print_exc()
@@ -881,7 +900,7 @@ def main():
             import glob
             for f in glob.glob(os.path.join(out, "fig", "rs[fc]_??_??.webp")):
                 os.remove(f)   # frames of the previous night
-            redsea.hourly(gfs_fields, cycle, os.path.join(out, "fig"), rsflow_out)
+            redsea.hourly(rs_src, cycle, os.path.join(out, "fig"), rsflow_out)
         except Exception as e:  # noqa: BLE001
             print("red sea hourly failed:", repr(e), flush=True)
 
@@ -904,11 +923,19 @@ def main():
         # the river pictures carry the days the river meets the warm event and the MJO signal (tabx fertility rows,
         # Fahad 16 Dec 2026): the night run draws them after tabx, the maps refresh now with the published rows
         river_out = river.run(cycle, os.path.join(out, "fig"), log=lambda *a, **k: print(*a, flush=True),
-                              gfs_fields=gfs_fields, defer=True)
+                              gfs_fields=gfs_fields, defer=True, use_icon=icon_ok)
         if maps_only:
             river.draw_rivers(river_fert_prev(out))
     except Exception as e:  # noqa: BLE001
         print("river failed:", repr(e), flush=True)
+    if icon_ok:      # the ICON files of this run (~3 GB) leave the runner's disk; the grid index stays
+        try:
+            import glob
+            for f_old in glob.glob(os.path.join(icon.CACHE, "*.grib2")):
+                os.remove(f_old)
+            print("ICON fallbacks to the old model:", icon.FALLBACK["n"], flush=True)
+        except Exception as e:  # noqa: BLE001
+            print("ICON cache cleanup failed:", repr(e)[:120], flush=True)
 
     # 8a6. chance of a severe storm, the next 8 Makkah days, GFS 0.25 ingredients (Fahad, 22 Nov 2026; svrprob.py):
     #      svr.json + fig/svr_KK.png, read by the model page's «احتمال العاصفة الشديدة» layer

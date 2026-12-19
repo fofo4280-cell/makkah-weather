@@ -272,6 +272,9 @@ def draw(path, kind, f, lws=(), trough=None, width_px=1000, when=None, model="ا
     if mapid.ON and when is not None:
         # our identity (Fahad 17 Dec 2026, «عدل جميع الخرائط في الموقع بنفس الهوية»): mapid.kingdom
         src = mapid.run_txt("GFS" if kind in GFS_KINDS or model == "الأمريكي" else "ECMWF", run)
+        if model == "الألماني":   # the 2 m temperature from ICON (Fahad 19 Dec 2026)
+            import icon
+            src = icon.run_txt(run)
         return mapid.kingdom(path, kind, f, mapid.when_txt(when, hour), src)
     import matplotlib
     matplotlib.use("Agg")
@@ -551,7 +554,13 @@ def _hour_frame(job):
     g = _H
     try:
         from datetime import date as _d
+        try:
+            import icon
+            icon.LAST.icon = False
+        except Exception:  # noqa: BLE001
+            icon = None
         a = g["src"](g["cycle"], fh, res="0p25", fields=HFIELDS)
+        t2_icon = bool(icon and icon.last_icon())
         la = np.linspace(90, -90, a["rh7"].shape[0])
         lo = np.linspace(0, 360, a["rh7"].shape[1], endpoint=False)
         f = {}
@@ -571,8 +580,8 @@ def _hour_frame(job):
                 print("kingdom hourly winds failed", d, h, repr(e)[:120], flush=True)
         for kind in kinds:
             pth = os.path.join(out_fig, f"{kind}h_{k:02d}_{h:02d}.png")
-            draw(pth, kind, f, width_px=1400, when=_d.fromisoformat(d), model="الأمريكي" if kind in WKINDS else "الأوروبي",
-                 hour=h, run=g["cycle"])
+            draw(pth, kind, f, width_px=1400, when=_d.fromisoformat(d), model="الأمريكي" if kind in WKINDS else
+                 ("الألماني" if kind == "kt2" and t2_icon else "الأوروبي"), hour=h, run=g["cycle"])
             from PIL import Image
             Image.open(pth).convert("RGB").save(pth[:-4] + ".webp", "WEBP", quality=78, method=4)
             os.remove(pth)
@@ -598,7 +607,14 @@ def hourly(gfs_fields, cycle, out_fig, out, procs=2, log=print):
     s = gfs_fields(cycle, 0, res="0p25", fields=STATIC)
     la = np.linspace(90, -90, s["hgt"].shape[0])
     lo = np.linspace(0, 360, s["hgt"].shape[1], endpoint=False)
-    _H.update(src=ecmwf.fields_like_gfs(gfs_fields), cycle=cycle, gfs=gfs_fields,
+    src = ecmwf.fields_like_gfs(gfs_fields)
+    try:   # the 2 m temperature from ICON (Fahad 19 Dec 2026: «درجات الحرارة السطحية ... إلى الألماني»)
+        import icon
+        if icon.covers(cycle, 24):
+            src = icon.fields_like_gfs(src, allow=icon.TEMP2M)
+    except Exception as e:  # noqa: BLE001
+        log("kingdom hourly: ICON not used", repr(e)[:120], flush=True)
+    _H.update(src=src, cycle=cycle, gfs=gfs_fields,
               static={k: cut(a, la, lo)[0] for k, a in s.items()})
     jobs = []
     for k, d in enumerate(out["days"]):
