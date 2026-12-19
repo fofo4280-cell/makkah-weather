@@ -436,6 +436,10 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
                 rows[-1]["st"]["up"] = round(100 * float((ww * (dd > 0)).sum() / ww.sum()))
         if d in UP:
             rows[-1]["u"] = UP[d]
+    try:              # the early path (Fahad 19 Dec 2026 «نعم»): the 7-day change pushing east + the event west-heavy
+        early_path(rows, NI)
+    except Exception as e:  # noqa: BLE001
+        log("early path failed:", repr(e))
     U = dict(UP)            # the 850 hPa Indian Ocean wind: U_PAST analyses + the run's days
     out = {"rows": rows, "box": list(POOL_BOX), "cool": POOL_COOL, "warm": POOL_WARM,
            "u": [[d.isoformat(), round(x, 2)] for d, x in sorted(U.items())], "u_east": U_EAST, "u_west": U_WEST, "u_lev": 850}
@@ -460,6 +464,34 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
 
 
 AR_MONTHS = MONTHS
+
+# «الطريق المبكر» (Fahad 19 Dec 2026: «أريد أن أرى الطريق مبكرًا… بطريقة علمية رصينة»): the push = the 7-day change of the
+# published index (15 S-15 N) over the west Pacific (140-200 E) minus the Indian Ocean (50-110 E), 3-day mean. Tested
+# Nov-Mar on Kingdom wet weeks (top third of the month, PERSIANN): ERA5 1998-2022 push top/bottom third -> week starting 10
+# days later wet 41 / 25 % (21 of 26 seasons), but on GFS 2021-26 only 42 / 37 %; with the event already west-heavy
+# (wcls "sup") as well: week starting 7 days later wet 56 % (ERA5 and GFS 2021-26, base 33-38 %), 10 days later 47-50 %.
+# The push alone ("prep") is a hint only; the two together ("warn") are the early warning. Cuts: GFS 2021-26 terciles.
+EP_TOP, EP_LOW = 4.87, -4.35
+
+
+def early_path(rows, NI):
+    import wcevent
+    P = {d: wcevent.profile(v) for d, v in (NI or {}).items()}
+
+    def push(d):
+        a, b = P.get(d), P.get(d - timedelta(days=7))
+        if a is None or b is None:
+            return None
+        x = a - b
+        return float(x[140:200].mean() - x[50:110].mean())
+    for r in rows:
+        d = _d(r["d"])
+        v = [push(d - timedelta(days=k)) for k in range(3)]
+        if None in v:
+            continue
+        ep = sum(v) / 3
+        r["ep"] = round(ep, 1)
+        r["epk"] = ("warn" if r.get("wcls") == "sup" else "prep") if ep >= EP_TOP else "back" if ep <= EP_LOW else None
 
 
 def _ard(d):
