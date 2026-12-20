@@ -5050,6 +5050,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const dk = darkMaps(st);
     $("waveWrap").classList.toggle("dk", dk);
     $("waveLegend").hidden = !(dk && st.figs.wave) || ID_PICS;
+    if ($("waveKey")) $("waveKey").hidden = ID_PICS;   // the picture carries its own key; the old blue/red lines no longer match its colours (20 Dec 2026)
     if (dk && st.figs.wave && !ID_PICS) $("waveLegend").innerHTML = legendHTML(st.figs.wave);
     if (!rows.length) { $("waveList").innerHTML = `<p class="muted">غير متاح اليوم.</p>`; return; }
     const wurl = (k) => `${CL}fig/wave_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
