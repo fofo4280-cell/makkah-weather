@@ -220,6 +220,11 @@ run_wrf() {
       tail -n 5 rsl.error.0000 2>/dev/null
       pkill -f wrf.exe; sleep 20; wait $WPID 2>/dev/null
       mkdir -p stuck && mv -f rsl.* stuck/ 2>/dev/null
+      # 19 Dec 2026: the ECMWF east grid hung three times at the same model time (15:00, right after the
+      # first restart write) with the adaptive time step; the second start uses a fixed step instead
+      sed -i -e 's/use_adaptive_time_step = .true./use_adaptive_time_step = .false./' \
+             -e 's/^ time_step = [0-9]*,/ time_step = 36,/' namelist.input
+      log "second start with a fixed time step of 36 s"
       timeout 20h mpirun --bind-to none -np "$NP_WRF" ./wrf.exe > wrf.out 2>&1 &
       WPID=$!; t0=$(date -u +%s)
       continue
