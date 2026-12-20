@@ -270,7 +270,13 @@
       it.forEach((s, j) => { cells.push({ s, x, y, w: ws[j], h: ch, ih: h }); x += ws[j] + gap; });
       y += ch + gap;
     });
-    return { n, gap, headH, barH, footH, cells, H: Math.round(y + footH) };
+    const H = Math.round(y + footH);
+    // the sharpness (Fahad 20 Dec 2026: with 3 or 4 maps the pictures and city names were blurred): the page is laid
+    // out on 1600 units but drawn at the scale that gives every map about its own pixels, so a small map is not
+    // squeezed to a third of its width; held under 16 million pixels so a phone can still draw and save it
+    const need = Math.max(1, ...cells.map((c) => (c.s.nw || 0) / Math.max(1, c.w - 2 * PAD)));
+    const S = Math.max(1, Math.min(need, 3, Math.sqrt(16e6 / (W * H)), 8000 / W, 8000 / H));
+    return { n, gap, headH, barH, footH, cells, H, S };
   }
   const TONE = { wet: "#4f9bf0", dry: "#ef7a2c", mid: "#9aa3ad" };
   // Arabic lines, right to left, wrapped to the width
@@ -285,10 +291,12 @@
   function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   function fitText(ctx, txt, max, px, weight) { let s = px; ctx.font = `${weight} ${s}px ${fam()}`; while (s > 10 && ctx.measureText(txt).width > max) { s--; ctx.font = `${weight} ${s}px ${fam()}`; } }
 
-  async function draw(job, i, cv) {
-    const L = job.L, t = job.times[i];
-    cv.width = W; cv.height = L.H;
+  async function draw(job, i, cv, scale) {
+    const L = job.L, t = job.times[i], S = scale || L.S || 1;
+    cv.width = Math.round(W * S); cv.height = Math.round(L.H * S);
     const ctx = cv.getContext("2d");
+    ctx.setTransform(S, 0, 0, S, 0, 0);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     ctx.direction = "ltr"; ctx.textBaseline = "middle"; ctx.textAlign = "left";
     ctx.fillStyle = C.paper; ctx.fillRect(0, 0, W, L.H);
     // the strip: title and moment on the left, logo and name on the right
@@ -479,6 +487,7 @@
         const f = pick(s, times[0]) || s.frames.find((x) => x.t >= times[0]) || s.frames[0];
         const ps = (await Promise.all(f.u.map(bitmap))).filter(Boolean);
         s.asp = ps.length ? ps.reduce((a, p) => a + p.height / p.width, 0) : 0.75;
+        s.nw = ps.length ? Math.max(...ps.map((p) => p.width)) : 0;
       }));
       job = { srcs: ok, times, step, mode: modeOf(), days, nDays: days.length, dayIdx: times.map((t) => days.indexOf(t.slice(0, 10))) };
       job.L = layout(job);
@@ -549,8 +558,8 @@
       const n = job.times.length;
       const blob = await V.encode(size, n, async (i) => {
         m2(`جارٍ تجهيز الإطار ${AR(i + 1)} من ${AR(n)}…`);
-        await draw(job, i, big);
-        const c = out.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(big, 0, 0, size.W, size.H);
+        await draw(job, i, big, Math.max(size.W / W, size.H / job.L.H));
+        const c = out.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(big, 0, 0, size.W, size.H, 0, 0, size.W, size.H);
         return out;
       }, m2);
       if (!blob) { m2("متصفحك لا يدعم صنع الفيديو، حدّث المتصفح ثم حاول مرة أخرى."); return; }
