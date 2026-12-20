@@ -583,7 +583,8 @@ def _hour_frame(job):
         for kind in kinds:
             pth = os.path.join(out_fig, f"{kind}h_{k:02d}_{h:02d}.png")
             draw(pth, kind, f, width_px=1400, when=_d.fromisoformat(d), model="الأمريكي" if kind in WKINDS else
-                 ("الألماني" if kind == "kt2" and t2_icon else "الأوروبي"), hour=h, run=g["cycle"])
+                 ("الألماني" if kind == "kt2" and t2_icon else g.get("base_model", "الأوروبي")), hour=h,
+                 run=g["cycle"])
             from PIL import Image
             Image.open(pth).convert("RGB").save(pth[:-4] + ".webp", "WEBP", quality=78, method=4)
             os.remove(pth)
@@ -601,15 +602,21 @@ def hourly(gfs_fields, cycle, out_fig, out, procs=2, log=print):
     from datetime import datetime, timedelta, timezone
     from multiprocessing import get_context
     import ecmwf
-    if not ecmwf.available(cycle, 0):
-        log("kingdom hourly: ECMWF not available", flush=True)
-        return out
     t0 = datetime.strptime(cycle, "%Y%m%d%H").replace(tzinfo=timezone.utc)
-    st = set(ecmwf.steps(cycle))
+    # no ECMWF run complete (the early pass, 20 Dec 2026): the frames still play every 3 hours, from GFS (3-hourly to
+    # 240 h), the 2 m temperature from ICON as always (Fahad 21 Dec 2026: «لم تعد ٣ ساعات ... إطارها كل ٢٤ ساعة»)
+    ec = ecmwf.available(cycle, 0)
+    if ec:
+        st = set(ecmwf.steps(cycle))
+        src = ecmwf.fields_like_gfs(gfs_fields)
+    else:
+        log("kingdom hourly: ECMWF not available, GFS frames", flush=True)
+        st = set(range(0, 241, 3))
+        src = gfs_fields
+    _H["base_model"] = "الأوروبي" if ec else "الأمريكي"
     s = gfs_fields(cycle, 0, res="0p25", fields=STATIC)
     la = np.linspace(90, -90, s["hgt"].shape[0])
     lo = np.linspace(0, 360, s["hgt"].shape[1], endpoint=False)
-    src = ecmwf.fields_like_gfs(gfs_fields)
     try:   # the 2 m temperature from ICON (Fahad 19 Dec 2026: «درجات الحرارة السطحية ... إلى الألماني»)
         import icon
         if icon.covers(cycle, 24):
