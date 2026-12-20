@@ -346,6 +346,15 @@ a { color: var(--sea); }
 .report .rbrand { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
 .report .rbrand b { font-size: 1.1em; color: #fff; }
 .report .rbrand span { opacity: .75; font-size: .85em; }
+/* the 160E alert above the report's sections (Fahad 20 Dec 2026) */
+.report .ralert { border-radius: 10px; padding: 10px 12px; margin: 6px 0 10px; }
+.report .ralert > b { display: block; font-size: 1.08em; margin-bottom: 4px; }
+.report .ralert p { margin: 0 0 6px; }
+.report .ralert ul { margin: 0; }
+.report .ralert.hot { border: 2px solid #e0553b; background: rgba(224, 85, 59, .14); }
+.report .ralert.hot > b { color: #ff8f75; }
+.report .ralert.watch { border: 1px dashed rgba(240, 180, 80, .7); background: rgba(240, 180, 80, .06); }
+.report .ralert.watch > b { color: var(--amber, #f0b450); }
 .report ul.rlist { margin: 4px 0 8px; padding-inline-start: 1.2em; }
 .report ul.rlist li { margin: 2px 0; }
 .report .rfig { margin: 10px 0 14px; }

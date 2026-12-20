@@ -3281,7 +3281,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     };
     if (r && r.sections) r.sections = r.sections.filter((s) => s.kind !== "rain_noon");  // no noon update any more
     if (r) $("mjoReport").innerHTML = (r.v === 2 ? `<div class="rbrand"><b>${r.brand}</b><span dir="ltr">${r.credit}</span><span>${r.date}</span></div>`
-      : `<h3>${r.title}</h3>`) + (r.sections && r.sections.length
+      : `<h3>${r.title}</h3>`) +
+      // the 160E alert above the sections (Fahad 20 Dec 2026: «تنبيه واضح وصريح»); a forecast crossing is a softer watch box
+      (r.alert && r.alert.title ? `<div class="ralert ${r.alert.kind === "alert" ? "hot" : "watch"}" role="${r.alert.kind === "alert" ? "alert" : "note"}"><b>${r.alert.title}</b><p>${r.alert.p || ""}</p>${
+        (r.alert.ul || []).length ? `<ul class="rlist">${r.alert.ul.map((x) => `<li>${rlab(x)}</li>`).join("")}</ul>` : ""}</div>` : "") +
+      (r.sections && r.sections.length
       ? r.sections.map((s, k) => `<details class="rsec${s.kind ? " " + s.kind : ""}" open><summary>${s.heading}</summary>${secHTML(s, k)}</details>`).join("")
       : (r.lines || []).map((l) => `<p>${l}</p>`).join("")) +
       // the fixed methodology appendix (daily report charter, Fahad 3 Dec 2026): folded, never inside a section
