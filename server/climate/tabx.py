@@ -109,8 +109,28 @@ def ec_points(cycle, day0, log=print):
     have = set(E.steps(cycle))
     hum = [f for f in range(f0, f0 + 72, 3) if f in have]
     ivt = [f for f in range(f0, f0 + 126, 6) if f in have]
-    jobs = sorted({(f, "r", l) for f in hum for l in HUM} | {(f, "sp", "") for f in set(hum) | set(ivt)}
-                  | {(f, p, l) for f in ivt for p in ("q", "u", "v") for l in IVT_L})
+    # the river timetable comes from ICON first (Fahad, 19 Dec 2026: the rivers from the German model alone), so the
+    # ECMWF reads skip the river fields when ICON has them; and a slow ECMWF night no longer takes the timetable with
+    # it (17-19 Dec 2026: «ECMWF columns failed» dropped both the humidity column and the timetable from the page)
+    got, src = {}, "ecmwf"
+    try:
+        import icon
+        if icon.prepare(cycle, log) and all(icon.covers(cycle, f) for f in ivt):
+            name = {"q": "QV", "u": "U", "v": "V", "sp": "PS"}
+            icon.prefetch(cycle, ivt, [("PS", "")] + [(p_, str(l)) for p_ in ("T", "RELHUM", "U", "V") for l in IVT_L])
+            for f in ivt:
+                for p_, l in [("sp", "")] + [(p_, l) for p_ in ("q", "u", "v") for l in IVT_L]:
+                    a = icon.field(cycle, f, name[p_], str(l) if l != "" else "")
+                    got["%d|%s|%s" % (f, p_, l)] = {k: float(a[int(round((90 - y) / 0.25)), int(round((x % 360) / 0.25)) % 1440])
+                                                   for k, (y, x) in PTS.items()}
+            src = "icon"
+            log("tabx: river timetable from ICON", len(got), "fields", flush=True)
+    except Exception as e:  # noqa: BLE001
+        got, src = {}, "ecmwf"
+        log("tabx: ICON timetable failed, ECMWF used", repr(e)[:120], flush=True)
+    riv = set() if src == "icon" else {(f, p, l) for f in ivt for p in ("q", "u", "v") for l in IVT_L} | {(f, "sp", "") for f in ivt}
+    hjobs = {(f, "r", l) for f in hum for l in HUM} | {(f, "sp", "") for f in hum}
+    jobs = sorted(hjobs | riv)
     idx = {}
 
     def index(f):
@@ -147,27 +167,14 @@ def ec_points(cycle, day0, log=print):
             if r:
                 v["%d|%s|%s" % j] = r
     log("tabx: ECMWF columns", len(v), "of", len(jobs), "fields in", int(time.time() - ts), "s", flush=True)
-    if len(v) < 0.9 * len(jobs):
+    hum_ok = sum(("%d|%s|%s" % j) in v for j in hjobs) >= 0.9 * len(hjobs)
+    riv_ok = src == "icon" or sum(("%d|%s|%s" % j) in v for j in riv) >= 0.9 * len(riv)
+    if not hum_ok and not riv_ok:
         raise RuntimeError(f"only {len(v)} of {len(jobs)} ECMWF fields")
-    src = "ecmwf"
-    try:   # the river timetable from ICON (Fahad, 19 Dec 2026: the rivers from the German model alone)
-        import icon
-        if icon.prepare(cycle, log) and all(icon.covers(cycle, f) for f in ivt):
-            name = {"q": "QV", "u": "U", "v": "V", "sp": "PS"}
-            icon.prefetch(cycle, ivt, [("PS", "")] + [(p_, str(l)) for p_ in ("T", "RELHUM", "U", "V") for l in IVT_L])
-            got = {}
-            for f in ivt:
-                for p_, l in [("sp", "")] + [(p_, l) for p_ in ("q", "u", "v") for l in IVT_L]:
-                    a = icon.field(cycle, f, name[p_], str(l) if l != "" else "")
-                    got["%d|%s|%s" % (f, p_, l)] = {k: float(a[int(round((90 - y) / 0.25)), int(round((x % 360) / 0.25)) % 1440])
-                                                   for k, (y, x) in PTS.items()}
-            v.update(got)
-            src = "icon"
-            log("tabx: river timetable from ICON", len(got), "fields", flush=True)
-    except Exception as e:  # noqa: BLE001
-        log("tabx: ICON timetable failed, ECMWF kept", repr(e)[:120], flush=True)
+    if src == "icon":
+        v.update(got)       # ICON's surface pressure for the river steps; the humidity steps keep ECMWF's
     return {"t0": t_c + timedelta(hours=3), "hum": hum, "ivt": ivt, "v": v, "ec": E.ALIAS.get(cycle, (cycle, 0))[0],
-            "ivt_src": src}
+            "ivt_src": src, "cycle": cycle, "hum_ok": hum_ok, "riv_ok": riv_ok}
 
 
 def draw_humcol(C, path):
@@ -322,14 +329,20 @@ def draw_rivtt(C, path):
     ec = C["ec"]
     fig.text(0.97, 0.965, "Atmospheric river timetable: arrival and stay over each city", ha="right", color="#c9d1db",
              fontsize=12.5, fontweight="semibold")
-    fig.text(0.97, 0.938, f"IVT kg/m/s, ECMWF {int(ec[6:8])} {datetime.strptime(ec[:8], '%Y%m%d'):%b} {ec[8:10]}Z, "
+    if C.get("ivt_src") == "icon":       # the timetable from the German model (19 Dec 2026)
+        import icon
+        rtxt = icon.run_txt(C.get("cycle") or ec).replace(" run ", " ").replace(" UTC", "Z")
+    else:
+        rtxt = f"ECMWF {int(ec[6:8])} {datetime.strptime(ec[:8], '%Y%m%d'):%b} {ec[8:10]}Z"
+    fig.text(0.97, 0.938, f"IVT kg/m/s, {rtxt}, "
              "every 6 hours, Makkah time · south at the bottom · label = arrival, number = peak, right = hours over "
              "the city", ha="right", color=MUTED, fontsize=7.2)
     fig.subplots_adjust(left=.03, right=.98, top=.86, bottom=.08)
     fig.savefig(path, facecolor=BG)
     plt.close(fig)
     # the numbers too, so the page draws the timetable itself (Fahad, 2 Dec 2026): Makkah times, IVT kg/m/s per city
-    return {"t": [t.strftime("%Y-%m-%dT%H:%M") for t in T], "ec": ec, "lv": [t for t, _, _ in RIV_LV],
+    return {"t": [t.strftime("%Y-%m-%dT%H:%M") for t in T], "ec": ec, "src": C.get("ivt_src", "ecmwf"),
+            "lv": [t for t, _, _ in RIV_LV],
             "c": [{"k": k, "n": name, "g": grp, "v": [None if not np.isfinite(x) else int(round(float(x))) for x in V[k]]}
                   for grp, cs in [("الغرب", RIV_CITY)] + RIV_MORE for k, name in cs]}
 
@@ -676,8 +689,10 @@ def run(st, out, cycle, day0, log=print, ec=True):
     if ec:
         try:
             C = ec_points(cycle, day0, log=log)
-            step("humcol", lambda p: draw_humcol(C, p))
-            step("rivtt", lambda p: draw_rivtt(C, p))
+            if C["hum_ok"]:
+                step("humcol", lambda p: draw_humcol(C, p))
+            if C["riv_ok"]:
+                step("rivtt", lambda p: draw_rivtt(C, p))
         except Exception as e:  # noqa: BLE001
             log("tabx: ECMWF columns failed", repr(e)[:200], flush=True)
     return res
