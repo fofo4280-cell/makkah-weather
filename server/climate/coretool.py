@@ -616,14 +616,39 @@ def _dec(b):
     return np.asarray(g.values, dtype=np.float32)[J0:J1]
 
 
-def fetch_day(d, cycles=(0, 6, 12, 18), pw_only=False):
-    """day-mean fields of day d from the cycles given (bytes fetched in threads, decoded on one thread: pygrib)"""
+def latest_run(today):
+    """(date, cycle) of the newest GFS run whose forecast reaches the end of the next day (f048 posted), else None"""
+    from datetime import timedelta
+    for back in range(0, 8):
+        k = 18 - 6 * back
+        dd, c = today + timedelta(days=k // 24 if k >= 0 else -((-k + 23) // 24)), k % 24
+        try:
+            _get(f"{AWS}/gfs.{dd:%Y%m%d}/{c:02d}/atmos/gfs.t{c:02d}z.pgrb2.0p50.f048.idx", tries=1)
+            return dd, c
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
+def fetch_day(d, cycles=(0, 6, 12, 18), pw_only=False, run=None):
+    """day-mean fields of day d from the cycles given (bytes fetched in threads, decoded on one thread: pygrib).
+    run=(date, cycle) of the newest GFS run: the hours of day d after it come from its forecast (n counts analyses
+    only, so a day filled from a forecast is never cached as complete)"""
     from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime, timedelta
     pats = [":PWAT:entire atmosphere"] if pw_only else (
         [f":{v}:{int(lv)} mb:" for v in VARS for lv in LEV] + [":PWAT:entire atmosphere"])
-    jobs = [(d, c, 0, pats) for c in cycles]
+    src = []                      # (run date, run cycle, forecast hour) for each hour of the day
+    r0 = datetime(run[0].year, run[0].month, run[0].day, run[1]) if run else None
+    for c in cycles:
+        t = datetime(d.year, d.month, d.day, c)
+        if r0 is None or t <= r0:
+            src.append((d, c, 0))
+        else:
+            src.append((r0.date(), r0.hour, int((t - r0) / timedelta(hours=1))))
+    jobs = [(a, c, fh, pats) for a, c, fh in src]
     if not pw_only:
-        jobs += [(d, c, 6, [":APCP:surface:0-6 hour acc"]) for c in cycles]
+        jobs += [(a, c, fh + 6, [f":APCP:surface:{fh}-{fh + 6} hour acc"]) for a, c, fh in src]
 
     def safe(j):
         try:
@@ -632,18 +657,19 @@ def fetch_day(d, cycles=(0, 6, 12, 18), pw_only=False):
             return None
     with ThreadPoolExecutor(8) as ex:
         R = list(ex.map(safe, jobs))
-    A = [r for r in R[:len(cycles)] if r]
+    A = [r for r in R[:len(src)] if r]
     if not A:
         return None
     F = {}
     for r in A:
         for p, b in r.items():
             F.setdefault(p, []).append(_dec(b))
-    out = {"PWAT": np.mean(F[":PWAT:entire atmosphere"], 0), "n": len(A)}
+    out = {"PWAT": np.mean(F[":PWAT:entire atmosphere"], 0),
+           "n": sum(1 for r, s_ in zip(R[:len(src)], src) if r and s_[2] == 0)}
     if not pw_only:
         for v in VARS:
             out[v] = np.stack([np.mean(F[f":{v}:{int(lv)} mb:"], 0) for lv in LEV])
-        rr = [_dec(r[":APCP:surface:0-6 hour acc"]) for r in R[len(cycles):] if r]
+        rr = [_dec(next(iter(r.values()))) for r in R[len(src):] if r]
         out["P"] = np.sum(rr, 0) * 4 / len(rr) if rr else np.zeros_like(out["PWAT"])
     return out
 
@@ -698,7 +724,10 @@ def live(tv, today, fig_dir, cache=None, log=print, lon0=None):
     if not trk:
         log("core tool: no core track")
         return None
-    d = today - timedelta(days=1)
+    # the day shown = the day of the newest GFS run (Fahad 21 Dec 2026: the card stayed two days behind): its
+    # analyses so far, its later hours from that run's forecast; tomorrow from the same forecast (centred moistening)
+    run = latest_run(today)
+    d = run[0] if run else today - timedelta(days=1)
     if cache:   # keep the cache small: only the days this run can use
         import glob
         keep = {(d - timedelta(days=k)).isoformat() for k in range(0, 4)}
@@ -709,10 +738,16 @@ def live(tv, today, fig_dir, cache=None, log=print, lon0=None):
                 except OSError:
                     pass
     prev = _cached(cache, (d - timedelta(days=1)).isoformat(), lambda: fetch_day(d - timedelta(days=1)))
-    day = _cached(cache, d.isoformat(), lambda: fetch_day(d))
-    nxt = fetch_day(today)                       # today's cycles so far (centred moistening)
+    day = _cached(cache, d.isoformat(), lambda: fetch_day(d, run=run))
+    nxt = fetch_day(d + timedelta(days=1), run=run) if run else fetch_day(today)
     pw3 = _cached(cache, "pw_" + (d - timedelta(days=3)).isoformat(),
                   lambda: fetch_day(d - timedelta(days=3), pw_only=True))
+    if callable(lon0):           # the warm/cold event core on the day shown
+        try:
+            lon0 = lon0(d)
+        except Exception as e:  # noqa: BLE001
+            log("core tool: warm/cold event core failed", repr(e)[:80])
+            lon0 = None
     if day is None or prev is None:
         log("core tool: day fields missing")
         return None
