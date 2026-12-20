@@ -3074,6 +3074,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   function txRiv() {
     const T = M.st.tabx || {}, full = T.rivtt_info, box = $("txRiv");
     if (!box || !full || !full.c) return false;
+    // the timetable from ICON since 19 Dec 2026 (rivtt_info.src); the hint names the model it was read from
+    const hn = $("rivttHint");
+    if (hn) { hn.dataset.h0 = hn.dataset.h0 || hn.textContent;
+      hn.textContent = full.src === "icon" ? hn.dataset.h0.replace("من النموذج الأوروبي كل ٦ ساعات", "من النموذج الألماني كل ٦ ساعات") : hn.dataset.h0; }
     // the region buttons (Fahad, 2 Dec 2026: «النهر عندما يمر احد مدن الوسطى»): the west first, then the rest
     const groups = [...new Set(full.c.map((c) => c.g || "الغرب"))];
     let grp = txRiv.grp && groups.includes(txRiv.grp) ? txRiv.grp : groups[0], info, sel;
@@ -3673,6 +3677,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // the title box over each day-slider map (Fahad, 20 Nov 2026: «التواريخ في الخرائط والأيام مع شرح بسيط أبيها
   // بالطريقة ذي»): 20 Nov morning: not over the map but a strip above it, like the drawn convection map (title with the day and
   // date, then one short line); it follows the slider and the play button. Maps that draw their own title are left alone.
+  const RIV_MODEL = () => { const m = M.st && M.st.river && M.st.river.model; return m === "gfs" ? "النموذج الأمريكي" : /^icon/.test(m || "") ? "النموذج الألماني" : "النموذج الأوروبي"; };
+  // winds of the Red Sea maps from ICON since 19 Dec 2026 (rows carry wind: "icon"), the energy from src
+  const RS_SRC = (r) => r && r.wind === "icon"
+    ? `الرياح فيها من النموذج الألماني والطاقة من ${r.src === "gfs" ? "الأمريكي" : "الأوروبي"}`
+    : `من ${r && r.src === "gfs" ? "النموذج الأمريكي" : "النموذج الأوروبي"}`;
   const MAP_BOX = {
     twDayLabel: () => ["موجات كلفن وعائلة روسبي عند ٢٠٠ هكتوباسكال — النموذج الأمريكي", "المرجاني فوق المملكة يدعم الأمطار، والفيروزي يكبتها"],
     beltDayLabel: () => ["اللوحة الاستوائية الشاملة — النموذج الأمريكي", "حول الأرض من ٣٥ جنوبًا إلى ٣٥ شمالًا، والخطوط مراكز الموجات"],
@@ -3680,8 +3689,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       ? "الأمطار المرتبطة بالتذبذب — النموذج الأمريكي" : "مكوّن التذبذب المعزول عند ٨٠٠ هكتوباسكال — النموذج الأمريكي",
       "المرجاني يدعم الأمطار والفيروزي يكبتها، فانظر إلى لون المملكة"],
     waveDayLabel: () => ["موجات روسبي عند ٥٠٠ هكتوباسكال — النموذج الأمريكي", "الفيروزي أخدود منخفض والمرجاني مرتفع، والأسهم اتجاه الرياح"],
-    rivDayLabel: () => ["النهر الجوي — النموذج الأوروبي", ""],
-    rstDayLabel: () => ["العواصف الرعدية على مسار النهر — النموذج الأوروبي", ""],
+    // the river and its storm chance follow the model named in mjo.json (Fahad, 19 Dec 2026: rivers from ICON alone)
+    rivDayLabel: () => [`النهر الجوي — ${RIV_MODEL()}`, ""],
+    rstDayLabel: () => [`العواصف الرعدية على مسار النهر — ${RIV_MODEL()}`, ""],
     pwDayLabel: () => [`رطوبة الجزيرة العربية — النموذج ${M.st && M.st.pw_model === "ecmwf" ? "الأوروبي" : "الأمريكي"}`, "الماء القابل للهطول نسبة إلى معدله: الأخضر والأزرق أرطب من المعتاد"],
   };
   function dayBadges() {
@@ -4326,7 +4336,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("tcDayLabel").textContent = r.d ? dayLab(r.d) : "";
       $("tcHint").textContent = "خريطة ساحلية، الرياح فيها من النموذج الألماني وحده إلى نهاية مداه (نحو أسبوع)، والطاقة من الأمريكي، متوسط ١٢ ظهرًا إلى ٦ مساءً: الأسهم المرجانية رياح جنوبية تصعد مع البحر، والفيروزية شمالية، والظل المرجاني طاقة عدم الاستقرار. الخط العنابي حيث تلتقيان فوق البحر، وما جنوبه يتغذى بهواء البحر الدافئ الرطب، والشريط أسفل الصورة يتتبع موضع الالتقاء يومًا بيوم على بوابات الساحل الثلاث. هي لتوقع السواحل وليست مؤشرًا للحمل فوق الجبال.";
       $("tcNow").innerHTML = r.text ? `<div><b>${r.text[0]}${r.d && r.d > todayISO() ? " (توقع)" : ""}.</b></div>` + r.text.slice(1).map((x) => `<div>${x}.</div>`).join("")
-        + (r.src === "gfs" ? "<div>(من النموذج الأمريكي لتعذّر الأوروبي)</div>" : "") : "<div>لا تتوفر بيانات لهذا اليوم.</div>";
+        + (r.src === "gfs" && r.wind !== "icon" ? "<div>(من النموذج الأمريكي لتعذّر الأوروبي)</div>" : "") : "<div>لا تتوفر بيانات لهذا اليوم.</div>";
     };
     const setSlider = () => {   // the two views have their own days
       if (lay === "sea") { if (dayK === null) dayK = +$("tcDay").value || 0; $("tcDay").max = RS.rows.length - 1; $("tcDay").value = seaK; }
@@ -4515,14 +4525,13 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     convTimeline("rs", "rsf", R, rows, ver, (k, r, o) => {
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
       if (o) {
-        $("rsHint").textContent = "خريطة ساحلية من النموذج الأمريكي في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا لتظهر الخلايا الليلية فوق البحر: الأسهم المرجانية رياح جنوبية تصعد مع البحر، والفيروزية شمالية، والظل المرجاني طاقة عدم الاستقرار في تلك الساعة. الخط العنابي حيث تلتقيان فوق البحر، والشريط أسفل الصورة يتتبع موضع الالتقاء يومًا بيوم على بوابات الساحل الثلاث: الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى حقل. اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر. وحكم اليوم تحت الخريطة محسوب على ساعات العصر.";
+        $("rsHint").textContent = `خريطة ساحلية، ${RS_SRC(r)}، في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا لتظهر الخلايا الليلية فوق البحر: الأسهم المرجانية رياح جنوبية تصعد مع البحر، والفيروزية شمالية، والظل المرجاني طاقة عدم الاستقرار في تلك الساعة. الخط العنابي حيث تلتقيان فوق البحر، والشريط أسفل الصورة يتتبع موضع الالتقاء يومًا بيوم على بوابات الساحل الثلاث: الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى حقل. اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر. وحكم اليوم تحت الخريطة محسوب على ساعات العصر.`;
         const line = o.z >= 27 ? "الجنوبية تعم البحر كله" : o.z <= 15 ? "الشمالية تعم البحر حتى جنوبه" : `تلتقي الجنوبية بالشمالية فوق البحر عند محاذاة ${o.at}`;
         $("rsNow").innerHTML = `<div><b>في هذه الساعة${fut}: ${line}، ${(o.sc || 0) >= 50 ? `وطاقة جنوب البحر وأوسطه نحو ${num(Math.round(o.sc / 10) * 10)} جول/كجم` : "ولا طاقة تُذكر فوق جنوب البحر وأوسطه"}.</b></div>`
           ;   // the day's verdict is in the box under the map (16 Dec 2026)
         return;
       }
-      const mdl = r.src === "gfs" ? "النموذج الأمريكي" : "النموذج الأوروبي";
-      $("rsHint").textContent = `خريطة ساحلية من ${mdl}، متوسط ١٢ ظهرًا إلى ٦ مساءً: الأسهم المرجانية رياح جنوبية تصعد مع البحر، والفيروزية شمالية، والظل المرجاني طاقة عدم الاستقرار. الخط العنابي حيث تلتقيان فوق البحر، وما جنوبه يتغذى بهواء البحر الدافئ الرطب، والشريط أسفل الصورة يتتبع موضع الالتقاء يومًا بيوم على بوابات الساحل الثلاث. هي لتوقع السواحل وليست مؤشرًا للحمل فوق الجبال.`;
+      $("rsHint").textContent = `خريطة ساحلية، ${RS_SRC(r)}، متوسط ١٢ ظهرًا إلى ٦ مساءً: الأسهم المرجانية رياح جنوبية تصعد مع البحر، والفيروزية شمالية، والظل المرجاني طاقة عدم الاستقرار. الخط العنابي حيث تلتقيان فوق البحر، وما جنوبه يتغذى بهواء البحر الدافئ الرطب، والشريط أسفل الصورة يتتبع موضع الالتقاء يومًا بيوم على بوابات الساحل الثلاث. هي لتوقع السواحل وليست مؤشرًا للحمل فوق الجبال.`;
       $("rsNow").innerHTML = r.text ? `<div><b>${r.text[0]}${fut}.</b></div>` + r.text.slice(1).map((x) => `<div>${x}.</div>`).join("")
         : "<div>لا تتوفر بيانات لهذا اليوم.</div>";
     });
@@ -4678,13 +4687,15 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const show = () => convTimeline("tp", "rsc", R, rows, ver, (k, r, o) => {
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
       const mdl = r.src === "gfs" ? "من النموذج الأمريكي" : "من النموذج الأوروبي";
+      // the faint winds of this map come from ICON since 19 Dec 2026
+      const wnd = (t) => r.wind === "icon" ? t.replace("الخطوط الباهتة الرياح القريبة من السطح", "الخطوط الباهتة الرياح القريبة من السطح من النموذج الألماني") : t;
       if (o) {
-        $("tpHint").textContent = H0.replace("من النموذج الأوروبي، أعلى قيمها بين ١٢ ظهرًا و٦ مساءً", "من النموذج الأمريكي في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا")
+        $("tpHint").textContent = wnd(H0).replace("من النموذج الأوروبي، أعلى قيمها بين ١٢ ظهرًا و٦ مساءً", "من النموذج الأمريكي في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا")
           + " اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر. وحكم اليوم محسوب على ساعات العصر.";
         $("tpNow").innerHTML = `<div><b>في هذه الساعة${fut}: ${insTxt(o.ins)}.</b></div>`;   // the day's verdict: the box under the map
         return;
       }
-      $("tpHint").textContent = H0.replace("من النموذج الأوروبي", mdl);
+      $("tpHint").textContent = wnd(H0).replace("من النموذج الأوروبي", mdl);
       $("tpNow").innerHTML = r.inland_share == null ? "<div>لا تتوفر خريطة لهذا اليوم.</div>"
         : `<div><b>${LV[r.inland] || ""}${fut}.</b></div><div>${insTxt(r.inland_share)}.</div>`;
     });
