@@ -831,7 +831,7 @@ def main():
         except Exception as e:  # noqa: BLE001
             print("kingdom map boxes failed", repr(e)[:120], flush=True)
         # 8a2b. RH700/RH500/T500 every 3 hours, ECMWF (Fahad, 28 Nov 2026: «حتى هذه انقلها بالساعات»)
-        if ec_ok:
+        if True:   # GFS frames when ECMWF is not complete (ksa.hourly), never the daily picture alone
             try:
                 import glob
                 for f_old in glob.glob(os.path.join(out, "fig", "k*h_??_??.webp")):
