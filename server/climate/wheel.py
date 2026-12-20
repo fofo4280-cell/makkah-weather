@@ -395,6 +395,88 @@ def timing(st, d0):
     return None
 
 
+# ------------------------------------------------------------------ the 160E alert at the top of the report
+# Fahad 20 Dec 2026 («عطني تنبيه في التقرير اليومي عند وصول القلب إلى 160... تنبيه واضح وصريح»). The alert stands only
+# on a REAL crossing: the core's analysed days (the history the runs keep, pool.wce.hist, before the report's day), never
+# the forecast. The timing he accepted from the 20 Nov 2026 case (160E crossed 20 Nov; light rain 27 Nov, heavy 28,
+# peak 29-30): onset about a week after the crossing, peak 8-10 days; light cases may come from day +2 (measured rule).
+# A forecast crossing is only a soft «مراقبة» box, kept apart from the alert.
+AL_DAYS = 12      # the alert stays on the report until the peak has passed
+
+
+def _lonw(x):
+    from report2 import ar
+    x = x % 360
+    return f"{ar(int(round(x)))} شرقًا" if x <= 180 else f"{ar(int(round(360 - x)))} غربًا"
+
+
+def _span(a, b):
+    from report2 import ar
+    if a.month == b.month:
+        return f"{ar(a.day)} و{_ard(b.isoformat())}"
+    return f"{_ard(a.isoformat())} و{_ard(b.isoformat())}"
+
+
+def alert(st, d0):
+    """{"kind": "alert"|"watch", "title", "p", "ul"} for the box above the report's sections, or None"""
+    from report2 import ar
+    wce = ((((st or {}).get("lowwarm") or {}).get("pool") or {}).get("wce")) or {}
+    A = {}
+    for d, c in wce.get("hist") or []:
+        if date.fromisoformat(d) < d0:     # the report's own day is still a forecast
+            A[date.fromisoformat(d)] = float(c)
+    an = sorted(A.items())
+    real = [c for c in _tm_cross(an, TM_TRIG) if (d0 - c).days <= AL_DAYS]
+    if real:
+        c = real[-1]
+        n = (d0 - c).days
+        on, l2, p1, p2 = c + timedelta(days=7), c + timedelta(days=2), c + timedelta(days=8), c + timedelta(days=10)
+        if n < 7:
+            k = 7 - n
+            left = "يوم واحد" if k == 1 else "يومين" if k == 2 else f"{ar(k)} أيام"
+            stage = f"نحن في اليوم {ar(n)} بعد العبور، وبداية الأثر بعد {left}."
+        elif n == 7:
+            stage = "اليوم أول أيام الأثر المتوقع."
+        elif n <= 10:
+            stage = f"نحن في أيام الذروة المتوقعة (اليوم {ar(n)} بعد العبور)."
+        else:
+            stage = f"نحن في اليوم {ar(n)} بعد العبور، وأيام الذروة المتوقعة تنقضي."
+        ul = [f"بداية الأثر علينا: قرابة {_ard(on.isoformat())}، أي بعد أسبوع من العبور، وقد تسبقها حالات خفيفة متفرقة من "
+              f"{_ard(l2.isoformat())}.",
+              f"الذروة: بين {_span(p1, p2)}، حين يتسع المطر ويقوى.",
+              "كيف تبدأ: أول الحالات خفيفة من رطوبة البحر الأحمر مع أخاديد داعمة، وغالبًا في الحجاز والشمال الغربي، ثم يتسع "
+              "المطر ويشتد عند الذروة.",
+              "ما نراقبه: أن يواصل القلب سيره شرقًا نحو خط ١٨٠ فعبوره يقوي الإشارة، وأن يصلنا أخدود يلتقي برطوبة البحر "
+              "الأحمر، وأن يتدفق البحر الأحمر بالرطوبة نحو السواحل.",
+              "الشاهد: في نوفمبر عبر القلب خط ١٦٠ يوم ٢٠ نوفمبر، فبدأ مطر خفيف يوم ٢٧ وغزر يوم ٢٨ وبلغ ذروته يومي ٢٩ و٣٠ نوفمبر."]
+        after = [(d, x) for d, x in an if d > c]
+        x180 = next((d for d, x in after if 180 <= x % 360 < 260), None)
+        if x180:
+            ul[3] = ("ما نراقبه: أن يصلنا أخدود يلتقي برطوبة البحر الأحمر، وأن يتدفق البحر الأحمر بالرطوبة نحو السواحل.")
+            ul.insert(3, f"وعبر القلب خط ١٨٠ يوم {_ard(x180.isoformat())}، فقويت الإشارة.")
+        elif after and after[-1][1] % 360 < 150:
+            ul.insert(3, f"تنبه: ارتد القلب غربًا إلى خط {_lonw(after[-1][1])} بعد العبور، فتضعف الإشارة حتى يعود شرقًا.")
+        return {"kind": "alert", "title": "تنبيه: عبر قلب الحدث الدافئ خط ١٦٠ شرقًا",
+                "p": f"عبر قلب الحدث الدافئ خط ١٦٠ شرقًا يوم {_ard(c.isoformat())} في الأيام المحللة لا في التوقع، وهذه إشارة "
+                     f"الإطلاق المؤكدة لأثر مداري على المملكة. {stage}",
+                "ul": ul, "c": c.isoformat(), "on": on.isoformat(), "pk": [p1.isoformat(), p2.isoformat()]}
+    # the forecast crossing: a soft watch only, until the analysed days confirm it
+    S = dict(A)
+    for r in wce.get("rows") or []:
+        if r.get("core") is not None and not r.get("part"):
+            S.setdefault(date.fromisoformat(r["d"]), float(r["core"]))
+    fc = [c for c in _tm_cross(sorted(S.items()), TM_TRIG) if c > d0]
+    if fc:
+        c = fc[0]
+        on, p1, p2 = c + timedelta(days=7), c + timedelta(days=8), c + timedelta(days=10)
+        return {"kind": "watch", "title": "مراقبة: عبور متوقع لخط ١٦٠ شرقًا",
+                "p": f"يتوقع النموذج الأمريكي أن يعبر قلب الحدث الدافئ خط ١٦٠ شرقًا قرابة {_ard(c.isoformat())}. هذا تلميح مبكر "
+                     "لا يُبنى عليه موعد حتى يتحقق العبور في الأيام المحللة، وعندها يصدر هنا تنبيه صريح. فإن تحقق في موعده "
+                     f"فبداية الأثر قرابة {_ard(on.isoformat())} والذروة بين {_span(p1, p2)}.",
+                "c": c.isoformat()}
+    return None
+
+
 def early(st, d0):
     """«الطريق المبكر» (lowwarm.early_path, Fahad 19 Dec 2026): one short sentence from the pool rows, or None"""
     rows = (((st or {}).get("lowwarm") or {}).get("pool") or {}).get("rows") or []
