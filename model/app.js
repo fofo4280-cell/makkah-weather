@@ -3680,8 +3680,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       ? "الأمطار المرتبطة بالتذبذب — النموذج الأمريكي" : "مكوّن التذبذب المعزول عند ٨٠٠ هكتوباسكال — النموذج الأمريكي",
       "المرجاني يدعم الأمطار والفيروزي يكبتها، فانظر إلى لون المملكة"],
     waveDayLabel: () => ["موجات روسبي عند ٥٠٠ هكتوباسكال — النموذج الأمريكي", "الفيروزي أخدود منخفض والمرجاني مرتفع، والأسهم اتجاه الرياح"],
-    rivDayLabel: () => ["النهر الجوي — النموذج الأوروبي", ""],
-    rstDayLabel: () => ["العواصف الرعدية على مسار النهر — النموذج الأوروبي", ""],
+    // the river and its storm chance follow the model of the run (German ICON since 19 Dec 2026, Fahad)
+    rivDayLabel: () => [`النهر الجوي — ${MODEL_AR(M.st && M.st.river && M.st.river.model)}`, ""],
+    rstDayLabel: () => [`العواصف الرعدية على مسار النهر — ${MODEL_AR(M.st && M.st.river && M.st.river.model)}`, ""],
     pwDayLabel: () => [`رطوبة الجزيرة العربية — النموذج ${M.st && M.st.pw_model === "ecmwf" ? "الأوروبي" : "الأمريكي"}`, "الماء القابل للهطول نسبة إلى معدله: الأخضر والأزرق أرطب من المعتاد"],
   };
   function dayBadges() {
@@ -4504,6 +4505,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         + (o.v ? `<div>أقوى التيار قرب الجزيرة نحو ${num(o.v)} م/ث.</div>` : "");
     });
   }
+  // the Red Sea flow winds come from German ICON (Fahad 19 Dec 2026), with the same run as the collision maps
+  const rsIcon = () => { const st = M.st || {}; return (st.rsflow && st.rsflow.model || st.taifc && st.taifc.model) === "icon"; };
   function rsCard() {
     const st = M.st, R = st.rsflow, rows = R && R.rows ? R.rows : [];
     $("rsCard").hidden = !rows.length;
@@ -4515,13 +4518,13 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     convTimeline("rs", "rsf", R, rows, ver, (k, r, o) => {
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
       if (o) {
-        $("rsHint").textContent = "خريطة ساحلية من النموذج الأمريكي في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا لتظهر الخلايا الليلية فوق البحر: الأسهم المرجانية رياح جنوبية تصعد مع البحر، والفيروزية شمالية، والظل المرجاني طاقة عدم الاستقرار في تلك الساعة. الخط العنابي حيث تلتقيان فوق البحر، والشريط أسفل الصورة يتتبع موضع الالتقاء يومًا بيوم على بوابات الساحل الثلاث: الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى حقل. اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر. وحكم اليوم تحت الخريطة محسوب على ساعات العصر.";
+        $("rsHint").textContent = (rsIcon() ? "خريطة ساحلية، الرياح فيها من النموذج الألماني وحده إلى نهاية مداه (نحو أسبوع) والطاقة من الأمريكي، في الساعة المعروضة بتوقيت مكة،" : "خريطة ساحلية من النموذج الأمريكي في الساعة المعروضة بتوقيت مكة،") + " كل ٣ ساعات ليلًا ونهارًا لتظهر الخلايا الليلية فوق البحر: الأسهم المرجانية رياح جنوبية تصعد مع البحر، والفيروزية شمالية، والظل المرجاني طاقة عدم الاستقرار في تلك الساعة. الخط العنابي حيث تلتقيان فوق البحر، والشريط أسفل الصورة يتتبع موضع الالتقاء يومًا بيوم على بوابات الساحل الثلاث: الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى حقل. اضغط ▶ لتتحرك الخريطة كل ٣ ساعات، أو حرّك المؤشر. وحكم اليوم تحت الخريطة محسوب على ساعات العصر.";
         const line = o.z >= 27 ? "الجنوبية تعم البحر كله" : o.z <= 15 ? "الشمالية تعم البحر حتى جنوبه" : `تلتقي الجنوبية بالشمالية فوق البحر عند محاذاة ${o.at}`;
         $("rsNow").innerHTML = `<div><b>في هذه الساعة${fut}: ${line}، ${(o.sc || 0) >= 50 ? `وطاقة جنوب البحر وأوسطه نحو ${num(Math.round(o.sc / 10) * 10)} جول/كجم` : "ولا طاقة تُذكر فوق جنوب البحر وأوسطه"}.</b></div>`
           ;   // the day's verdict is in the box under the map (16 Dec 2026)
         return;
       }
-      const mdl = r.src === "gfs" ? "النموذج الأمريكي" : "النموذج الأوروبي";
+      const mdl = rsIcon() ? "النموذج الألماني للرياح والأمريكي للطاقة" : r.src === "gfs" ? "النموذج الأمريكي" : "النموذج الأوروبي";
       $("rsHint").textContent = `خريطة ساحلية من ${mdl}، متوسط ١٢ ظهرًا إلى ٦ مساءً: الأسهم المرجانية رياح جنوبية تصعد مع البحر، والفيروزية شمالية، والظل المرجاني طاقة عدم الاستقرار. الخط العنابي حيث تلتقيان فوق البحر، وما جنوبه يتغذى بهواء البحر الدافئ الرطب، والشريط أسفل الصورة يتتبع موضع الالتقاء يومًا بيوم على بوابات الساحل الثلاث. هي لتوقع السواحل وليست مؤشرًا للحمل فوق الجبال.`;
       $("rsNow").innerHTML = r.text ? `<div><b>${r.text[0]}${fut}.</b></div>` + r.text.slice(1).map((x) => `<div>${x}.</div>`).join("")
         : "<div>لا تتوفر بيانات لهذا اليوم.</div>";
@@ -5039,6 +5042,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const dk = darkMaps(st);
     $("waveWrap").classList.toggle("dk", dk);
     $("waveLegend").hidden = !(dk && st.figs.wave) || ID_PICS;
+    if ($("waveKey")) $("waveKey").hidden = ID_PICS;   // the picture carries its own key; the old blue/red lines no longer match its colours (20 Dec 2026)
     if (dk && st.figs.wave && !ID_PICS) $("waveLegend").innerHTML = legendHTML(st.figs.wave);
     if (!rows.length) { $("waveList").innerHTML = `<p class="muted">غير متاح اليوم.</p>`; return; }
     const wurl = (k) => `${CL}fig/wave_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
