@@ -1208,8 +1208,8 @@ def main():
         lon0 = None
         try:   # one core on the site: the warm/cold event's (wcevent.py, Fahad 16 Dec 2026)
             import wcevent
-            lon0 = wcevent.core_on(state, datetime.now(timezone.utc).date() - timedelta(days=1),
-                                   (((lw_out or {}).get("pool") or {}).get("wce") or {}).get("rows"))
+            _rows = (((lw_out or {}).get("pool") or {}).get("wce") or {}).get("rows")
+            lon0 = lambda dd: wcevent.core_on(state, dd, _rows)   # noqa: E731  (the day the core tool shows)
         except Exception as e:  # noqa: BLE001
             print("warm/cold event core for the core tool failed:", repr(e), flush=True)
         core_out = coretool.live(tv_out, datetime.now(timezone.utc).date(), os.path.join(out, "fig"), cache=cdir,
