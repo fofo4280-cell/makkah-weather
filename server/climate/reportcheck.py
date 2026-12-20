@@ -990,6 +990,9 @@ def check8(report, st, img=None):
     blk = lambda i: (secs[i].get("blocks") or []) if len(secs) > i else []
     if secs and not any("دورة التشغيل" in (b.get("note") or "") for b in blk(0)):
         err.append("today: the run cycle is not stated")
+    al = report.get("alert") or {}
+    if al:      # the 160E alert box (wheel.alert): Arabic only, as the sections
+        alltext += "\n" + "\n".join([al.get("title") or "", al.get("p") or ""] + list(al.get("ul") or []))
     lat = sorted(set(x for x in re.findall(r"[A-Za-z]+", alltext) if x not in LATIN7))
     if lat:
         err.append(f"latin words: {lat[:5]}")
