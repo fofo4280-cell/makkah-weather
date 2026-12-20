@@ -154,10 +154,10 @@
     }
     // the model, from the card's own explanation as it stands for this layer
     const hint = [...card.querySelectorAll(".hint")].map((h) => h.textContent).join(" ");
-    // German ICON first (19 Dec 2026): its cards name the European model only as the storm fit's training
-    const ic = /الألماني/.test(hint), ec = /الأوروبي/.test(hint), gfs = /الأمريكي|جي إف إس/.test(hint);
+    // ICON maps (19 Dec 2026): the German model leads; the storm card only names ECMWF as its training source
+    const ger = /الألماني/.test(hint), ec = !ger && /الأوروبي/.test(hint), gfs = /الأمريكي|جي إف إس/.test(hint);
     if (segOn && segOn !== s.btn) { segOn.click(); await wait(30); }
-    s.model = ic ? (gfs ? "ICON + GFS" : "ICON") : ec && gfs ? "GFS + ECMWF" : ec ? "ECMWF" : gfs ? "GFS" : MODEL[card.id] || "";
+    s.model = ger ? (gfs ? "ICON + GFS" : "ICON") : ec && gfs ? "GFS + ECMWF" : ec ? "ECMWF" : gfs ? "GFS" : MODEL[card.id] || "";
     s.frames = frames;
     return frames;
   }
