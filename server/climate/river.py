@@ -668,6 +668,8 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
         import icon
     for d, fh in zip(days, fhs):
         r, m, za = {"d": d.isoformat()}, None, None
+        if (t0 + timedelta(hours=fh)).hour != 12:     # the last ICON day, read at the run's end (00 UTC)
+            r["utc"] = (t0 + timedelta(hours=fh)).hour
         fld = None
         if use_icon and icon.covers(cycle, fh):
             # ICON to 7.5 days, then ECMWF (Fahad 19 Dec 2026); ECMWF too when ICON fails for the day
