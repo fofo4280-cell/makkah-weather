@@ -270,7 +270,7 @@ def _river_map(path, mag, lat, lon, land, extent, flow, cores, days, k, rows, cy
                     P["coral"] if hit else P["teal"])
         cards = [card("gs", "South gate"), card("gm", "Middle gate"), card("gn", "North gate"), fcard]
     header(fig, 19, "ATMOSPHERIC RIVER" + ("  ·  EQUATOR" if glob else "  ·  ARABIA"),
-           f"{_day(days[k])} 2026 · 12 UTC   ·   {cycle_txt}",
+           f"{_day(days[k])} 2026 · {rows[k].get('utc', 12):02d} UTC   ·   {cycle_txt}",
            cards, hdr_in / H)
     ax = fig.add_axes([(1 - map_w) / 2, (bot_in + .1) / H, map_w, map_h_in / H])
     up = 2 if glob else 4
