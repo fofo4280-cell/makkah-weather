@@ -602,6 +602,15 @@ def icon_fetch_day(cycle, fh0, js, is_):
 
 def icon_fetch_hour(cycle, s, js, is_):
     import icon
-    if not icon.covers(cycle, s - 12) or not icon.covers(cycle, s + 12):
+    if not icon.covers(cycle, s):
         return None
-    return _icon_fetch(cycle, [s], s, s - 12, s + 12, js, is_)
+    a, b = s - 12, s + 12
+    if not icon.covers(cycle, b):
+        # the last 12 hours of the run (Fahad, 21 Dec 2026: reach the end of the ICON run): the 24 h rain window
+        # ends at the run's end instead of 12 h after the hour
+        run, off = icon.run_for(cycle)
+        b = icon.steps(run)[-1] - off
+        a = b - 24
+    if not icon.covers(cycle, a):
+        return None
+    return _icon_fetch(cycle, [s], s, a, b, js, is_)

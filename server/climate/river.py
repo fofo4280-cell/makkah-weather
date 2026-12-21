@@ -647,6 +647,18 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
     if use_icon:
         import icon
         keep = [k for k, fh in enumerate(fhs) if icon.covers(cycle, fh)]
+        # the last ICON step reaches past the last noon (the 12 UTC run ends at 00 UTC, dawn in Makkah, of day 8):
+        # that day too, read at the run's last step (Fahad, 21 Dec 2026: «الدكتور تغطي يوم 29 ... عندنا تتوقف عند
+        # بداية يوم 28»), so the river and the storm frames reach the end of the run like the doctor's charts
+        try:
+            run_, off_ = icon.run_for(cycle)
+            end_ = icon.steps(run_)[-1] - off_
+            k_ = (keep[-1] + 1) if keep else 0
+            if k_ < len(fhs) and fhs[k_] - 12 <= end_ < fhs[k_]:
+                keep.append(k_)
+                fhs[k_] = end_
+        except Exception:  # noqa: BLE001
+            pass
         days, fhs = [days[k] for k in keep], [fhs[k] for k in keep]
         if not days:
             log("river: ICON run not there, skipped", flush=True)
