@@ -68,7 +68,7 @@ jobs:
           b = json.load(open("latest/mjo.json"))
           b["river"] = a["river"]
           json.dump(b, open("latest/mjo.json", "w"), ensure_ascii=False, separators=(",", ":"))
-          for f in glob.glob("out/fig/riv_*.png") + glob.glob("out/fig/rsa_*.png") + glob.glob("out/fig/rst_*.png") + glob.glob("out/fig/rsth_*.png"):
+          for f in glob.glob("out/fig/riv_*.png") + glob.glob("out/fig/rsa_*.png") + glob.glob("out/fig/rst_*.png") + glob.glob("out/fig/rsth_*.png") + glob.glob("out/fig/rsth_*.webp"):
               shutil.copy2(f, os.path.join("latest/fig", os.path.basename(f)))
           PY
             cd latest
