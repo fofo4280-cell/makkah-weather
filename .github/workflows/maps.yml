@@ -43,6 +43,7 @@ jobs:
     timeout-minutes: 130
     outputs:
       go: ${{ steps.g.outputs.go }}
+      ec: ${{ steps.g.outputs.ec }}
     steps:
       - id: g
         run: |
@@ -59,10 +60,54 @@ jobs:
           for k in 0 1 2; do c=$(date -u -d "@$(( h - k * 43200 ))" +%Y%m%d%H); ec "$c" && { E=$c; break; }; done
           have=$(curl -sf -m 30 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${{ inputs.target || 'climate-data' }}/mjo.json?$(date +%s)" | python3 -c "
           import json,sys; b=json.load(sys.stdin); c=b.get('maps_cycle') or b.get('cycle','')
-          print(c + '_' + (b['ec_cycle'] if 'ec_cycle' in b else c))" 2>/dev/null || echo "")
+          print(c + '_' + (b['ec_cycle'] if 'ec_cycle' in b else c), b.get('ecriv_cycle') or '0')" 2>/dev/null || echo "")
+          ecr=${have#* }; have=${have% *}
+          # the ECMWF river and storms (job ecriver) have their own stamp
+          if [ -n "$E" ] && [ -n "$ecr" ] && [ "$E" \> "$ecr" ]; then echo "ec=$E" >> "$GITHUB_OUTPUT"; echo "ECMWF river $E is newer than the page's $ecr"; fi
           echo "newest GFS $G, ECMWF $E; the page has $have"
           if [ -n "$have" ] && [ -n "$G" ] && ! [ "${G}_${E}" \> "$have" ]; then echo "nothing newer: no run"; echo "go=no" >> "$GITHUB_OUTPUT"
           else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+
+  # the river and the storms on it from ECMWF, next to the German ones (Fahad, 22 Dec 2026: «إضافة الأوروبي بجانبها
+  # للمقارنة»): by itself, on the page about a quarter of an hour after the ECMWF run is complete
+  ecriver:
+    needs: gate
+    if: needs.gate.outputs.ec != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TARGET: ${{ inputs.target || 'climate-data' }}
+      EC_CYCLE: ${{ needs.gate.outputs.ec }}
+    steps:
+      - name: Code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'saudi-wrf' }}
+          path: code
+
+      - name: Python packages
+        run: pip install -q numpy scipy shapely pillow netCDF4 pyshtools pygrib matplotlib cartopy arabic-reshaper python-bidi
+
+      - name: River and storms from ECMWF
+        run: |
+          git clone -q --depth 1 --branch "$TARGET" "https://github.com/${GITHUB_REPOSITORY}" /home/runner/out
+          rm -rf /home/runner/out/.git
+          python3 code/server/climate/ecriver.py /home/runner/out
+
+      - name: Publish onto the latest page data
+        run: |
+          for t in 1 2 3 4 5 6; do
+            rm -rf /home/runner/latest
+            git clone -q --depth 1 --branch "$TARGET" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /home/runner/latest
+            python3 "$GITHUB_WORKSPACE/code/server/climate/pubmaps.py" lay /home/runner/out /home/runner/latest || exit 1
+            cd /home/runner/latest
+            git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" add -A
+            git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" commit -q -m "ECMWF river $EC_CYCLE $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
+            git push -q origin "HEAD:$TARGET" && exit 0
+            cd /home/runner; sleep $((t * 7))
+          done
+          exit 1
 
   maps:
     needs: gate

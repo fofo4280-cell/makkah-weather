@@ -121,8 +121,8 @@ jobs:
             # night report. have = the runs behind the maps on the page
             have=$(raw climate-data/mjo.json | python3 -c "
           import json,sys; b=json.load(sys.stdin); c=b.get('maps_cycle') or b.get('cycle','')
-          print(c or 0, (b['ec_cycle'] if 'ec_cycle' in b else c) or 0, b.get('icon_cycle') or 0, b.get('icon_w_cycle') or 0)" 2>/dev/null || echo "x x x x")
-            read -r hg he hi hw <<< "$have"
+          print(c or 0, (b['ec_cycle'] if 'ec_cycle' in b else c) or 0, b.get('icon_cycle') or 0, b.get('icon_w_cycle') or 0, b.get('ecriv_cycle') or 0)" 2>/dev/null || echo "x x x x x")
+            read -r hg he hi hw hr <<< "$have"
             since() {   # seconds since the last run of workflow $1 was created
               api "actions/workflows/$1/runs?per_page=1" | python3 -c "
           import json,sys,datetime as d; r=json.load(sys.stdin)['workflow_runs']
@@ -143,10 +143,10 @@ jobs:
             if [ "$hg" != x ] && ! busy maps.yml; then
               due=$(date -u -d "@$(( ($(date +%s) - 19200) / 21600 * 21600 ))" +%Y%m%d%H); why=""
               [ "$hg" \< "$due" ] && why="GFS $due"
-              if [ -z "$why" ] && [ "$he" \< "$half" ] && [ "$hg" \> "$half" -o "$hg" = "$half" ] \
+              if [ -z "$why" ] && { [ "$he" \< "$half" ] || [ "$hr" \< "$half" ]; } && [ "$hg" \> "$half" -o "$hg" = "$half" ] \
                  && curl -sfI -m 30 "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/$hd/${hh}z/ifs/0p25/oper/${half}0000-360h-oper-fc.index" >/dev/null; then why="ECMWF $half"; fi
               if [ -n "$why" ] && [ "$(since maps.yml)" -gt 7200 ]; then
-                echo "$(date -u +%H:%M) maps of $why missing (page has GFS $hg, ECMWF $he): starting maps.yml"
+                echo "$(date -u +%H:%M) maps of $why missing (page has GFS $hg, ECMWF $he, its river $hr): starting maps.yml"
                 post actions/workflows/maps.yml/dispatches '{"ref":"main"}' || echo "dispatch failed"
               fi
             fi

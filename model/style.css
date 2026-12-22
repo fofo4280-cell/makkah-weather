@@ -444,6 +444,11 @@ a { color: var(--sea); }
   background: #0f141c; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; margin-bottom: 6px; line-height: 1.35; }
 .map-head b { color: #eef2f6; font-size: 13px; font-weight: 700; }
 .map-head small { color: #b9c3cd; font-size: 11px; }
+/* German / European switch of the river and storm maps (22 Dec 2026) */
+.map-head.has-sw { align-items: center; justify-content: space-between; }
+.mdl-sw { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.mdl-sw button { border: 0; background: transparent; color: #b9c3cd; font: inherit; font-size: 12px; padding: 8px 10px; min-height: 36px; cursor: pointer; }
+.mdl-sw button.on { background: var(--sea); color: #fff; }
 @media (min-width: 700px) { .map-head b { font-size: 15px; } .map-head small { font-size: 12.5px; } }
 
 /* Skew-T box under a tapped map (28 Nov 2026) */

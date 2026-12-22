@@ -381,3 +381,14 @@ Fahad 22 Dec: «الخرائط اللي في صفحة التذبذب ... مرت�
 - **`maps.yml`**: GFS every 6 h as before, and once more when ECMWF 00/12 is complete (~07:35 / 19:35 UTC). Publishes the moment it is done, never waits for climate.yml. The river is skipped when the page already has it from the same ICON run.
 - **`pubmaps.py`** decides: three groups stamped in mjo.json: main `(maps_cycle, ec_cycle)`, river `icon_cycle`, winds `(icon_w_cycle, icon_w_gfs)`. `lay` = a maps/ICON run onto the page; `keep` = climate.yml carries newer groups over before it replaces the branch (force-with-lease, retried). kt2 inside `ksa.hrs` is moved by date. `ec_cycle ""` = early pass without a complete ECMWF.
 - **Keeper** looks every 5 min for: a new complete ICON run, GFS due, a new complete ECMWF run. The report itself stays nightly from its own reading (`cycle`).
+
+### ECMWF next to ICON on the river and storm maps (22 Dec 2026)
+Fahad: «هل تستطيع إضافة الأوروبي بجانبها للمقارنة بينهما», «حتى النهر أضف الأوروبي فيه أيضا».
+- `server/climate/ecriver.py <out>`: river.py + riverstorm.py on the newest complete IFS 00/12 run, up to the last day of the
+  German maps (never joined to ICON). Pictures `fig/ecriv_KK.png`, `ecrsa_`, `ecrst_`, `ecrsth_KK_HH.webp`; mjo.json
+  `river_ec` (same shape as `river`), stamp `ecriv_cycle`; pubmaps.py group `ecriv`.
+- `maps.yml` job `ecriver` (gate output `ec`): runs by itself, before the big maps job is done; keeper.yml starts maps.yml
+  when `ecriv_cycle` is behind the newest complete IFS run too.
+- Page: switch «الألماني / الأوروبي» in the strip over both maps (one choice for both, the shown time is kept), and the
+  verdict box names the other model's value for the same day. `RIV()` = the river block of the chosen model.
+- The picture of each storm map now names its run. ecmwf.py tries Google's copy of the open data after AWS and ECMWF.
