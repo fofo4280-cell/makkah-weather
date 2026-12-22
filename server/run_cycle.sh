@@ -236,10 +236,12 @@ run_wrf() {
       # outer grid's, at hour 3; reading it hung too, 12 Nov and 17 Dec). A fixed time step did not help
       # (22 Dec). The second start passes messages over TCP instead of shared memory and writes the restart
       # files every 5 hours, so not at the same model time (hour 15, the hand-over, is still written).
+      # Loopback only: with the runner's other interfaces (docker0 is down) TCP hung at the very start, tested
+      # on the runner 22 Dec (3 of 3 hung; 6 of 6 ran with lo).
       [ "${RESUME:-0}" = 1 ] || rm -f wrfrst_d0*   # half-written files of the stuck start
       sed -i -e 's/^ restart_interval = 180,/ restart_interval = 300,/' namelist.input
       log "second start: MPI over TCP, restart files every 5 hours"
-      timeout 20h mpirun --bind-to none --mca pml ob1 --mca btl self,tcp -np "$NP_WRF" ./wrf.exe > wrf.out 2>&1 &
+      timeout 20h mpirun --bind-to none --mca pml ob1 --mca btl self,tcp --mca btl_tcp_if_include lo -np "$NP_WRF" ./wrf.exe > wrf.out 2>&1 &
       WPID=$!; t0=$(date -u +%s)
       continue
     fi
