@@ -3290,7 +3290,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       : (r.lines || []).map((l) => `<p>${l}</p>`).join("")) +
       // the fixed methodology appendix (daily report charter, Fahad 3 Dec 2026): folded, never inside a section
       (r.method && r.method.length ? `<details class="rsec appendix"><summary>الملحق المنهجي الثابت</summary>${r.method.map((l) => `<p class="src">${l}</p>`).join("")}</details>` : "") +
-      `<p class="hint">يصدر التقرير مرة كل يوم عند منتصف الليل بتوقيت مكة من تشغيل المساء، وتتحدث خرائط هذه الصفحة مع كل تشغيلة للنموذجين الأمريكي والأوروبي${r.updated || r.issued ? ` · آخر تحديث ${fmtStamp.format(new Date(r.updated || r.issued))}` : ""}.</p>`;
+      `<p class="hint">يصدر التقرير مرة كل يوم عند منتصف الليل بتوقيت مكة من تشغيل المساء، وتتحدث خرائط هذه الصفحة مع كل تشغيلة جديدة للنماذج الأمريكي والأوروبي والألماني، كلٌّ فور اكتماله${r.updated || r.issued ? ` · آخر تحديث ${fmtStamp.format(new Date(r.updated || r.issued))}` : ""}.</p>`;
     let html = "";
     if (now) {
       // phase 2 is "weakly supportive" as in the report: the 25-season study found it near normal (16 Nov 2026)
@@ -3311,8 +3311,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("mjoNow").innerHTML = `<h3>التذبذب المداري (مادن-جوليان)</h3>` + html;
     // the maps refresh after every run (maps.yml, 28 Nov 2026): maps_cycle / ec_cycle name the runs behind the maps
     const runOf = (c) => `${fmtDayD.format(dOf(c.slice(0, 4) + "-" + c.slice(4, 6) + "-" + c.slice(6, 8)))} الساعة ${num(+c.slice(8, 10))} غرينتش`;
-    const gc = st.maps_cycle || st.cycle, ec = st.ec_cycle || st.cycle;
-    $("mjoUpdated").textContent = `آخر تحديث للخرائط: ${fmtStamp.format(new Date(st.updated))} · النموذج الأمريكي دورة ${runOf(gc)} · الأوروبي دورة ${runOf(ec)}` +
+    // since 22 Dec 2026 each model's maps are published by themselves; the German run has its own stamp (icon_cycle), and
+    // ec_cycle "" = the early pass drew without a complete ECMWF run
+    const gc = st.maps_cycle || st.cycle, ec = st.ec_cycle === "" ? "" : st.ec_cycle || st.cycle, ic = st.icon_cycle || "";
+    $("mjoUpdated").textContent = `آخر تحديث للخرائط: ${fmtStamp.format(new Date(st.updated))} · النموذج الأمريكي دورة ${runOf(gc)}${ec ? ` · الأوروبي دورة ${runOf(ec)}` : ""}${ic ? ` · الألماني دورة ${runOf(ic)}` : ""}` +
       (st.fit ? ` · توافق الإسقاط مع الرصد ${num(st.fit.r1, 2)} و${num(st.fit.r2, 2)}` : "");
   }
 
@@ -3943,7 +3945,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     // every 3 hours, day and night (Fahad, 28 Nov 2026: «حتى هذه انقلها بالساعات»): ECMWF frames <kind>h_KK_HH.webp
     // (ksa.hourly), only at the steps the run has (3-hourly to 6 days, then 3 AM, 9 AM, 3 PM, 9 PM)
     const KF = [];
-    (K.hrs || []).forEach((hs, k) => (hs || []).forEach((o) => KF.push({ k, h: o.h, o })));
+    // hours that carry this layer only: the 2 m temperature (ICON) has hours of its own after day 6 (22 Dec 2026)
+    (K.hrs || []).forEach((hs, k) => (hs || []).forEach((o) => { if (!o.t || o.t[lay] != null || o.t.krh7 != null) KF.push({ k, h: o.h, o }); }));
     M.ksaMode = KF.length ? "h" : "d";   // hourly only (Fahad, 28 Nov 2026); the 3 PM button is gone
     const hm = () => M.ksaMode === "h" && KF.length > 0;
     ksaCard.at = () => { if (hm()) { const f = KF[+$("ksaDay").value] || KF[0]; return { k: f.k, h: f.h }; } return { k: +$("ksaDay").value || 0, h: 15 }; };
@@ -4191,7 +4194,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("ktDayLabel").textContent = d ? dayLab(d) + (fr ? `، ${fr.h === 0 ? "" : "الساعة "}${HR_LAB[fr.h]}` : "، الساعة ٣ عصرًا") : "";
       const t = fr && fr.o.t && fr.o.t[KT.lay];
       $("ktNow").hidden = !t; $("ktNow").innerHTML = t ? `<div><b>في هذه الساعة${d && d > todayISO() ? " (توقع)" : ""}: ${t}.</b></div>` : "";
-      $("ktHint").textContent = KT_HINT[KT.lay] + (fr ? " كل ٣ ساعات، وبعد اليوم السادس كل ٦ ساعات كما يصدرها النموذج؛ اضغط ▶ لتتحرك الخريطة." : "") + " كبّر الخريطة والمس أي موضع لترى إحداثياته.";
+      $("ktHint").textContent = KT_HINT[KT.lay] + (fr ? " كل ٣ ساعات" + (KT.lay === "kt2" ? "" : "، وبعد اليوم السادس كل ٦ ساعات كما يصدرها النموذج") + "؛ اضغط ▶ لتتحرك الخريطة." : "") + " كبّر الخريطة والمس أي موضع لترى إحداثياته.";
       dvShow("ktCard");
     };
     document.querySelectorAll("#ktLayer button").forEach((b) => b.onclick = () => {

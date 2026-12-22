@@ -166,15 +166,36 @@ jobs:
           key: mjo-hist-${{ github.run_id }}
 
       - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd /home/runner/out
           ls reports 2>/dev/null | sort | head -n -40 | xargs -r -I{} rm -f reports/{}
           # which pass published (the night pass still runs after an early one: check job, keeper)
           python3 -c "import json; p='mjo.json'; b=json.load(open(p)); b['pass']='${{ needs.check.outputs.early == 'yes' && 'early' || 'full' }}'; json.dump(b, open(p, 'w'), ensure_ascii=False)" || true
-          git init -q -b data
-          git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" add -A
-          git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" commit -q -m "climate data $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:${{ inputs.target || 'climate-data' }}
+          # the page may hold newer maps than this night run: the ICON maps (icon-maps.yml) and the maps run (maps.yml)
+          # publish on their own, without waiting for the report (Fahad, 22 Dec 2026: «أولا بأول»). They are carried over
+          # (pubmaps.py keep), and the branch is replaced only if nobody published in between (lease), else again
+          cat > /home/runner/publish_night.sh <<'SH'
+          T="$1"; MSG="$2"; URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          for t in 1 2 3 4 5 6; do
+            cd /home/runner; rm -rf latest pub; cp -a out pub; rm -rf pub/.git
+            OLD=""
+            if git clone -q --depth 1 --branch "$T" "$URL" latest; then
+              OLD=$(git -C latest rev-parse HEAD)
+              python3 code_dir/server/climate/pubmaps.py keep pub latest || { echo "keep failed: the night run is published as it is"; rm -rf pub; cp -a out pub; rm -rf pub/.git; }
+            fi
+            cd pub
+            git init -q -b data
+            git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" add -A
+            git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" commit -q -m "$MSG $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push -q --force-with-lease="refs/heads/$T:$OLD" "$URL" "HEAD:refs/heads/$T" && exit 0
+            echo "the page changed meanwhile: again"; sleep $((t * 5))
+          done
+          exit 1
+          SH
+          ln -sfn "$GITHUB_WORKSPACE/code" /home/runner/code_dir
+          bash /home/runner/publish_night.sh "${{ inputs.target || 'climate-data' }}" "climate data"
 
       - name: Wait for our 12 UTC runs and write the rain report
         id: refresh
@@ -201,14 +222,10 @@ jobs:
             git clone -q --depth 1 --filter=blob:none --sparse --branch "${b%%:*}" "https://github.com/${GITHUB_REPOSITORY}" "/home/runner/${b##*:}" || continue
             git -C "/home/runner/${b##*:}" sparse-checkout set --no-cone '/runs.json' '/runs/*/manifest.json' '/runs/*/*/points.bin' || true
           done
-          rm -rf /home/runner/out/.git
           python3 code/server/climate/refresh_report.py /home/runner/mjo_state /home/runner/out midnight && echo "done=yes" >> "$GITHUB_OUTPUT"
 
       - name: Publish the rebuilt report
         if: steps.refresh.outputs.done == 'yes'
-        run: |
-          cd /home/runner/out
-          git init -q -b data
-          git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" add -A
-          git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" commit -q -m "climate data, rain report from our 12 UTC runs $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:${{ inputs.target || 'climate-data' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash /home/runner/publish_night.sh "${{ inputs.target || 'climate-data' }}" "climate data, rain report from our 12 UTC runs"

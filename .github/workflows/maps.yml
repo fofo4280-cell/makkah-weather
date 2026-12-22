@@ -2,8 +2,9 @@
 # للنموذج الأمريكي والنموذج الأوروبي ... أولا بأول»). daily.py with MAPS_ONLY=1: the same maps as the night run, from
 # the newest GFS cycle and the newest complete ECMWF 00/12 run (the IFS 06/18 runs stop at 90 h), then only the
 # maps' files and keys are laid onto the LATEST climate-data (never a force-push). The report stays the night run's
-# (climate.yml, midnight Makkah). Never publishes while climate.yml or rain-midnight.yml is running (both force-push
-# their start copy), and never over newer maps.
+# (climate.yml, midnight Makkah). Since 22 Dec 2026 it publishes the moment it is done, during the night run too
+# (climate.yml keeps newer maps), and never over newer maps (pubmaps.py). The German ICON maps have their own run
+# (icon-maps.yml); the keeper also starts this one when a new complete ECMWF 00/12 run is out.
 name: Oscillation maps every run
 
 on:
@@ -89,51 +90,12 @@ jobs:
 
       - name: Publish onto the latest page data
         run: |
-          busy() {   # a run of climate.yml or rain-midnight.yml in progress force-pushes its start copy at its end
-            for w in climate.yml rain-midnight.yml; do
-              n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/$w/runs?per_page=10" \
-                --jq '[.workflow_runs[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting")] | length' 2>/dev/null || echo 0)
-              [ "$n" != "0" ] && return 0
-            done
-            return 1
-          }
-          for i in $(seq 1 60); do busy || break; echo "$(date -u +%H:%M) the night run is in progress: waiting"; sleep 300; done
-          busy && { echo "the night run still in progress: not published"; exit 1; }
-          for t in 1 2 3 4; do
+          # never waits for the night run: climate.yml carries newer maps over when it publishes (22 Dec 2026)
+          ln -sfn "$GITHUB_WORKSPACE/code" /home/runner/code_dir; cd /home/runner
+          for t in 1 2 3 4 5 6; do
             rm -rf /home/runner/latest
             git clone -q --depth 1 --branch "$TARGET" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /home/runner/latest
-            python3 - <<'PY' || exit 1
-          import json, os, shutil, sys
-          src, dst = "/home/runner/out", "/home/runner/latest"
-          m = json.load(open(os.path.join(src, "maps.json")))
-          b = json.load(open(os.path.join(dst, "mjo.json")))
-          have = (b.get("maps_cycle") or b.get("cycle", ""), b.get("ec_cycle") or b.get("cycle", ""))
-          new = (m["maps_cycle"], m["ec_cycle"])
-          if new < have:
-              print("published maps are newer", have, "than this run", new, ": nothing published")
-              sys.exit(0)
-          t0 = os.path.getmtime("/home/runner/start")
-          n = 0
-          for root, dirs, files in os.walk(src):
-              rel = os.path.relpath(root, src)
-              if rel.split(os.sep)[0] in ("reports",):
-                  continue
-              for f in files:
-                  if rel == "." and f in ("mjo.json", "maps.json", "verif.json"):
-                      continue
-                  p = os.path.join(root, f)
-                  if os.path.getmtime(p) > t0:
-                      q = os.path.join(dst, rel, f)
-                      os.makedirs(os.path.dirname(q), exist_ok=True)
-                      shutil.copy2(p, q)
-                      n += 1
-          for k, v in m.items():
-              if k != "maps_updated":
-                  b[k] = v
-          b["updated"] = m["maps_updated"]        # the page fetches the new pictures (URLs carry ?v=updated)
-          json.dump(b, open(os.path.join(dst, "mjo.json"), "w"), ensure_ascii=False, separators=(",", ":"))
-          print("maps", new, "laid onto the page data:", n, "files")
-          PY
+            python3 code_dir/server/climate/pubmaps.py lay /home/runner/out /home/runner/latest /home/runner/start || exit 1
             cd /home/runner/latest
             git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" add -A
             git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" commit -q -m "maps from GFS $(python3 -c "import json;print(json.load(open('/home/runner/out/maps.json'))['maps_cycle'])") $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0

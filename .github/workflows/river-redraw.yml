@@ -38,6 +38,8 @@ jobs:
           # the maps run behind the page (maps.yml, every GFS cycle since 28 Nov 2026) and its ECMWF run
           cyc = m.get("maps_cycle") or m.get("cycle") or ""
           ec = m.get("ec_cycle") or cyc
+          if (m.get("icon_cycle") or "") > cyc:      # the page's river is from a newer ICON run (icon-maps.yml)
+              cyc = ec = m["icon_cycle"]
           if ec != cyc:
               import ecmwf
               from datetime import datetime
