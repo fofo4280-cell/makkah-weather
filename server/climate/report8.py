@@ -129,6 +129,7 @@ def verified_rows(C):
 # the ingredients' «متوسطة» and above verified POD .22 FAR .55 CSI .17, our model's >= 2 % POD .32 FAR .08 CSI .31.
 # Before tonight's run of our model is complete (the early and night passes) the GFS 0.25 forecast of the same cycle
 # stands in, said so; the rain-table rewrite at ~2 AM replaces it with our model.
+NO_TOWN = "حيث يُظهر نموذجنا المطر"      # the place cell of a rainy region without a named town (any number of rows)
 GATE, HIGH = 0.005, 0.05          # share of the region wet: named / «متوقعة»
 OBS_WET = 0.02                    # observed: 2 % of the region wet with 1 mm or more (report7's areal criterion)
 RAIN_SEC = [None]                 # the rain section of our model (rainreport) when the rewrite passes it in
@@ -218,7 +219,7 @@ def joint_rows(C):
                 mech = e[4]
         else:
             pl = [p for t in T for p in (t["heavy"] + t["moderate"] + t["light"])]
-            places = jl(list(dict.fromkeys(pl))[:5]) if pl else "حيث يُظهر نموذجنا المطر"
+            places = jl(list(dict.fromkeys(pl))[:5]) if pl else NO_TOWN
             timing = jl(list(dict.fromkeys(t["window"] for t in T))) if T else "خلال اليوم"
             kind = ("أمطار غزيرة" if any(t["heavy"] for t in T) else "أمطار متوسطة" if any(t["moderate"] for t in T)
                     else "أمطار خفيفة")

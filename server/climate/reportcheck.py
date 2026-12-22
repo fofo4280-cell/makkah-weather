@@ -1003,6 +1003,8 @@ def check8(report, st, img=None):
                 err.append(f"rain table: a row below «مرجحة»: {r[0]} {r[-1]}")
             if "أخدود" in r[-1] and r[0] in report8.SOUTH:
                 err.append(f"rain table: trough credited to the south-west: {r[0]}")
+            if str(r[1]).strip() == report8.NO_TOWN:      # not a town: several regions may carry it
+                continue
             for x in re.split(r"،|\sو(?=\S)", str(r[1])):
                 x = x.strip()
                 if x and x in towns and towns[x] != r[0]:
