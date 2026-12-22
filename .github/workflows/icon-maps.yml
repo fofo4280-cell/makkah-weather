@@ -1,6 +1,6 @@
 # The German ICON maps of the oscillation page the moment an ICON 00/12 UTC run is complete (Fahad, 22 Dec 2026: «مرتبطة
 # بتحديثات الأمريكي أو الألماني أو الأوروبي أولا بأول»): the river, the storms on it, the 2 m temperature and the river
-# timetable first (about 3 h 25 min after the run's hour), then the wind collision and Red Sea flow maps once the GFS
+# timetable first (about 3 h 25 min after the run's hour), then the wind collision map once the GFS
 # of the same hour, which gives them the CAPE, is out to 8 days (about an hour later). Code: saudi-wrf
 # server/climate/iconmaps.py; each part is laid onto the LATEST page data (pubmaps.py), never over a newer map and
 # without waiting for the maps run or the night report. The keeper starts it (every 5 minutes it looks for a new
@@ -90,7 +90,7 @@ jobs:
           for i in $(seq 1 100); do curl -sf -m 30 "$U" >/dev/null && { echo "GFS ready $(date -u +%H:%M)"; exit 0; }; sleep 60; done
           echo "GFS $ICON_CYCLE not out: the maps run redraws the winds"; exit 1
 
-      - name: Wind collision and Red Sea flow
+      - name: Wind collision
         id: winds
         if: ${{ !cancelled() && steps.gfs.outcome == 'success' }}
         run: python3 code/server/climate/iconmaps.py winds /home/runner/out

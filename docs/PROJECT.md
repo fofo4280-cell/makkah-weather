@@ -382,6 +382,10 @@ Fahad 22 Dec: «الخرائط اللي في صفحة التذبذب ... مرت�
 - **`pubmaps.py`** decides: three groups stamped in mjo.json: main `(maps_cycle, ec_cycle)`, river `icon_cycle`, winds `(icon_w_cycle, icon_w_gfs)`. `lay` = a maps/ICON run onto the page; `keep` = climate.yml carries newer groups over before it replaces the branch (force-with-lease, retried). kt2 inside `ksa.hrs` is moved by date. `ec_cycle ""` = early pass without a complete ECMWF.
 - **Keeper** looks every 5 min for: a new complete ICON run, GFS due, a new complete ECMWF run. The report itself stays nightly from its own reading (`cycle`).
 
+### The two Red Sea maps back to GFS (22 Dec 2026)
+Fahad, on «تدفق البحر الأحمر نحو السواحل» and «توغّل طاقة الحمل من البحر الأحمر»: «لماذا غيرتهما للالماني؟ الأمريكي افضل فيهما كما كان سابقا», then «قصدي تصادم الرياح السطحية في تبويب المملكة وليس هذه».
+Only the surface wind collision map (taifconv, Kingdom tab) takes ICON winds. `redsea.py` reads GFS alone (winds and CAPE) for its 16 days; `rsflow` and `rsf_*`/`rsc_*` belong to the `main` group of pubmaps.py and are redrawn with every GFS run (maps.yml), no longer by icon-maps.yml.
+
 ### ECMWF next to ICON on the river and storm maps (22 Dec 2026)
 Fahad: «هل تستطيع إضافة الأوروبي بجانبها للمقارنة بينهما», «حتى النهر أضف الأوروبي فيه أيضا».
 - `server/climate/ecriver.py <out>`: river.py + riverstorm.py on the newest complete IFS 00/12 run, up to the last day of the
