@@ -305,6 +305,8 @@ def unified(st, day0=None):
 #    7-18 74 %, rain x1.3 (n 44); without it 42 %, rain x0.6. GFS 2023-26: 83 % vs 71 % (n 6).
 #  - crossing 160E = the trigger: rain from day +2, peak day +8 (x1.35); week starting 3 days later has a wide-rain
 #    day 73 % vs 51 % (n 74). GFS 2023-26: 77 % vs 63 % (n 13).
+#  - the jump guard of a crossing is 45 degrees a day (was 30) since 22 Dec 2026, so section 5 and the 160E box at the
+#    top of the report agree on a one-day jump such as 140E -> 175E (GFS 22 Dec 06Z, 26 -> 27 Dec)
 #  - all tropical signals together lose their skill by day ~14: a date further out is a watch, not a forecast.
 TM_WATCH, TM_TRIG = 140, 160
 TM_SUP = (5, 6, 7, 8)
@@ -322,7 +324,7 @@ def _tm_cross(ser, X):
             continue
         if not all(X - 80 <= ser[k - j][1] % 360 < X for j in (1, 2, 3)):
             continue
-        if abs((c - ser[k - 1][1] + 180) % 360 - 180) > 30:
+        if abs((c - ser[k - 1][1] + 180) % 360 - 180) > 45:   # 45 (was 30): 22 Dec 2026 run 140E -> 175E in a day
             continue
         out.append(d)
     return out
@@ -417,16 +419,53 @@ def _span(a, b):
     return f"{_ard(a.isoformat())} و{_ard(b.isoformat())}"
 
 
+def _cross160(S):
+    """eastward crossings of 160E in a core series [(date, lon)] (the same test as the watchdog's core160.py): a day east
+    of 160E (160E-100W) after a day west of it (80-160E), at most two days apart"""
+    east = lambda x: TM_TRIG <= x % 360 < 260
+    return [d1 for (d0_, x0), (d1, x1) in zip(S, S[1:])
+            if (d1 - d0_).days <= 2 and 80 <= x0 % 360 < TM_TRIG and east(x1)]
+
+
 def alert(st, d0):
-    """{"kind": "alert"|"watch", "title", "p", "ul"} for the box above the report's sections, or None"""
+    """the core box at the TOP of the report, EVERY night (Fahad 22 Dec 2026: «ضع تنبيه القلب في التقرير كل ليلة مرة، ضعها
+    في أعلى التقرير. هذه حالة استثنائية ولازم نتابعها»): {"kind": "alert"|"watch", "title", "p", "ul"} or None only
+    when the core is unknown. «alert» (red) = a REAL crossing in the analysed days; «watch» = the nightly follow-up"""
     from report2 import ar
     wce = ((((st or {}).get("lowwarm") or {}).get("pool") or {}).get("wce")) or {}
+    cyc = wce.get("cycle") or ""
+    lastan = d0 - timedelta(days=1)
+    try:
+        lastan = min(lastan, datetime.strptime(cyc[:8], "%Y%m%d").date())
+    except ValueError:
+        pass
     A = {}
     for d, c in wce.get("hist") or []:
-        if date.fromisoformat(d) < d0:     # the report's own day is still a forecast
+        if date.fromisoformat(d) <= lastan:     # the run's own date and before: analysed; later days are forecast
             A[date.fromisoformat(d)] = float(c)
     an = sorted(A.items())
-    real = [c for c in _tm_cross(an, TM_TRIG) if (d0 - c).days <= AL_DAYS]
+    F = dict(A)
+    for r in wce.get("rows") or []:
+        dd = date.fromisoformat(r["d"])
+        if r.get("core") is not None and not r.get("part") and dd > lastan:
+            F[dd] = float(r["core"])
+    fs = sorted(F.items())
+    if not fs:
+        return None
+    fut = [(d, x) for d, x in fs if d > lastan]
+
+    def after_line(c):
+        """what this run does with the core after the crossing c: stays east, or falls back west"""
+        aft = [(d, x) for d, x in fut if d > c]
+        if not aft:
+            return None
+        back = next(((d, x) for d, x in aft if x % 360 < TM_TRIG - 5), None)
+        if back:
+            return (f"يتوقع النموذج الأمريكي أن يرتد القلب غربًا إلى خط {_lonw(back[1])} قرابة {_ard(back[0].isoformat())}، "
+                    "وارتداده يضعف الإشارة حتى يعود شرقًا.")
+        return f"ويبقيه النموذج الأمريكي شرق خط ١٦٠ حتى {_ard(aft[-1][0].isoformat())}، وبقاؤه هناك يطيل الدعم."
+
+    real = [c for c in _cross160(an) if (d0 - c).days <= AL_DAYS]
     if real:
         c = real[-1]
         n = (d0 - c).days
@@ -449,32 +488,50 @@ def alert(st, d0):
               "ما نراقبه: أن يواصل القلب سيره شرقًا نحو خط ١٨٠ فعبوره يقوي الإشارة، وأن يصلنا أخدود يلتقي برطوبة البحر "
               "الأحمر، وأن يتدفق البحر الأحمر بالرطوبة نحو السواحل.",
               "الشاهد: في نوفمبر عبر القلب خط ١٦٠ يوم ٢٠ نوفمبر، فبدأ مطر خفيف يوم ٢٧ وغزر يوم ٢٨ وبلغ ذروته يومي ٢٩ و٣٠ نوفمبر."]
-        after = [(d, x) for d, x in an if d > c]
-        x180 = next((d for d, x in after if 180 <= x % 360 < 260), None)
+        last = an[-1]
+        ul.insert(0, f"القلب الآن: عند خط {_lonw(last[1])} في آخر يوم محلل ({_ard(last[0].isoformat())}).")
+        aft = [(d, x) for d, x in an if d > c]
+        x180 = next((d for d, x in aft if 180 <= x % 360 < 260), None)
         if x180:
-            ul[3] = ("ما نراقبه: أن يصلنا أخدود يلتقي برطوبة البحر الأحمر، وأن يتدفق البحر الأحمر بالرطوبة نحو السواحل.")
-            ul.insert(3, f"وعبر القلب خط ١٨٠ يوم {_ard(x180.isoformat())}، فقويت الإشارة.")
-        elif after and after[-1][1] % 360 < 150:
-            ul.insert(3, f"تنبه: ارتد القلب غربًا إلى خط {_lonw(after[-1][1])} بعد العبور، فتضعف الإشارة حتى يعود شرقًا.")
+            ul[4] = "ما نراقبه: أن يصلنا أخدود يلتقي برطوبة البحر الأحمر، وأن يتدفق البحر الأحمر بالرطوبة نحو السواحل."
+            ul.insert(4, f"وعبر القلب خط ١٨٠ يوم {_ard(x180.isoformat())}، فقويت الإشارة.")
+        elif aft and aft[-1][1] % 360 < 150:
+            ul.insert(4, f"تنبه: ارتد القلب غربًا إلى خط {_lonw(aft[-1][1])} بعد العبور، فتضعف الإشارة حتى يعود شرقًا.")
+        al = after_line(c)
+        if al:
+            ul.insert(1, "وفي التوقع: " + al.removeprefix("و"))
         return {"kind": "alert", "title": "تنبيه: عبر قلب الحدث الدافئ خط ١٦٠ شرقًا",
                 "p": f"عبر قلب الحدث الدافئ خط ١٦٠ شرقًا يوم {_ard(c.isoformat())} في الأيام المحللة لا في التوقع، وهذه إشارة "
                      f"الإطلاق المؤكدة لأثر مداري على المملكة. {stage}",
                 "ul": ul, "c": c.isoformat(), "on": on.isoformat(), "pk": [p1.isoformat(), p2.isoformat()]}
-    # the forecast crossing: a soft watch only, until the analysed days confirm it
-    S = dict(A)
-    for r in wce.get("rows") or []:
-        if r.get("core") is not None and not r.get("part"):
-            S.setdefault(date.fromisoformat(r["d"]), float(r["core"]))
-    fc = [c for c in _tm_cross(sorted(S.items()), TM_TRIG) if c > d0]
-    if fc:
+    # every other night: where the core is, and what this run does with it (a forecast crossing is only a hint)
+    last = an[-1] if an else fs[0]
+    x = last[1] % 360
+    title = "متابعة القلب: لم يعبر خط ١٦٠ شرقًا بعد"
+    if TM_TRIG <= x < 260:
+        head = (f"القلب عند خط {_lonw(x)} في آخر يوم محلل ({_ard(last[0].isoformat())})، شرق خط ١٦٠ منذ أكثر من "
+                f"{ar(AL_DAYS)} يومًا، فانقضى أثر عبوره.")
+        title = "متابعة القلب: شرق خط ١٦٠ شرقًا"
+    else:
+        gap = TM_TRIG - x if x < TM_TRIG else None
+        head = (f"القلب عند خط {_lonw(x)} في آخر يوم محلل ({_ard(last[0].isoformat())})"
+                + (f"، على بعد {ar(int(round(gap)))} درجة غرب خط ١٦٠" if gap is not None else "")
+                + "، ولم يعبره بعد في الأيام المحللة.")
+    ul = []
+    fc = [c for c in _cross160(fs) if c > lastan]
+    if fc and not TM_TRIG <= x < 260:
         c = fc[0]
         on, p1, p2 = c + timedelta(days=7), c + timedelta(days=8), c + timedelta(days=10)
-        return {"kind": "watch", "title": "مراقبة: عبور متوقع لخط ١٦٠ شرقًا",
-                "p": f"يتوقع النموذج الأمريكي أن يعبر قلب الحدث الدافئ خط ١٦٠ شرقًا قرابة {_ard(c.isoformat())}. هذا تلميح مبكر "
-                     "لا يُبنى عليه موعد حتى يتحقق العبور في الأيام المحللة، وعندها يصدر هنا تنبيه صريح. فإن تحقق في موعده "
-                     f"فبداية الأثر قرابة {_ard(on.isoformat())} والذروة بين {_span(p1, p2)}.",
-                "c": c.isoformat()}
-    return None
+        ul.append(f"العبور المتوقع: قرابة {_ard(c.isoformat())} في توقع النموذج الأمريكي، وهو تلميح مبكر لا يُبنى عليه موعد "
+                  "حتى يتحقق في الأيام المحللة.")
+        al = after_line(c)
+        if al:
+            ul.append("بعد العبور: " + al.removeprefix("و"))
+        ul.append(f"إن تحقق في موعده: بداية الأثر قرابة {_ard(on.isoformat())} والذروة بين {_span(p1, p2)}.")
+    elif not TM_TRIG <= x < 260:
+        ul.append(f"العبور المتوقع: لا يبلغ القلب خط ١٦٠ حتى {_ard(fs[-1][0].isoformat())} في توقع النموذج الأمريكي.")
+    ul.append("ما يحسم: عبور حقيقي في الأيام المحللة، وعندها يصير هذا المربع تنبيهًا أحمر بموعد البداية والذروة.")
+    return {"kind": "watch", "title": title, "p": head, "ul": ul, "c": fc[0].isoformat() if fc else None}
 
 
 def early(st, d0):

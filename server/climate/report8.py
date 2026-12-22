@@ -1100,7 +1100,7 @@ def build(rep, st, out_dir=None):
     new.update({"layout": LAYOUT, "sections": out, "method": meth, "form": 6,
                 "charter": "Fahad 17 Dec 2026 (report8.py + layout6.py, six sections)"})
     new["words"] = R5.report_words(new)
-    # the 160E alert box above the sections (Fahad 20 Dec 2026: «تنبيه واضح وصريح» when the core reaches 160E):
+    # the 160E core box above the sections, EVERY night (Fahad 20 Dec 2026 «تنبيه واضح وصريح»; 22 Dec «كل ليلة مرة»):
     # outside the six sections, so the auditor's section order and the phone widget stay as they are
     new.pop("alert", None)
     try:
