@@ -3,7 +3,7 @@ on: { push: { branches: [test-mpi-hang] } }
 permissions: { contents: read }
 jobs:
   t:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -19,4 +19,4 @@ jobs:
       - run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q openmpi-bin libopenmpi-dev >/dev/null
           ip -br a; nproc; lscpu | grep Model; mpicc -O2 t.c -o t
-          for i in $(seq ${{ matrix.reps }}); do timeout $(( ${{ matrix.s }} + 40 )) mpirun --bind-to none ${{ matrix.o }} -np 4 ./t ${{ matrix.s }}; echo "RESULT ${{ matrix.n }} rc $?"; done
+          for i in $(seq ${{ matrix.reps }}); do timeout $(( ${{ matrix.s }} + 40 )) mpirun --bind-to none ${{ matrix.o }} -np 4 ./t ${{ matrix.s }} && rc=0 || rc=$?; echo "RESULT ${{ matrix.n }} rc $rc"; done
