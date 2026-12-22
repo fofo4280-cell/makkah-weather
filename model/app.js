@@ -3110,7 +3110,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         if (r >= 0 && r < info.c.length) sel = r;
         const j = Math.floor((+d.w - +d.name - p.x) / +d.step);
         if (j >= 0 && j < info.t.length && p.x < +d.w - +d.name) {
-          const R = M.st.river || {}, k = (R.days || []).indexOf(info.t[j].slice(0, 10)), sl = $("rivDay");
+          const R = RIV() || {}, k = (R.days || []).indexOf(info.t[j].slice(0, 10)), sl = $("rivDay");
           if (k >= 0 && sl) { sl.value = k; sl.dispatchEvent(new Event("input")); return; }   // the map redraws this
         }
         draw();
@@ -3683,7 +3683,33 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // the title box over each day-slider map (Fahad, 20 Nov 2026: «التواريخ في الخرائط والأيام مع شرح بسيط أبيها
   // بالطريقة ذي»): 20 Nov morning: not over the map but a strip above it, like the drawn convection map (title with the day and
   // date, then one short line); it follows the slider and the play button. Maps that draw their own title are left alone.
-  const RIV_MODEL = () => { const m = M.st && M.st.river && M.st.river.model; return m === "gfs" ? "النموذج الأمريكي" : /^icon/.test(m || "") ? "النموذج الألماني" : "النموذج الأوروبي"; };
+  // the river and its storms from the German or the European model, one choice for both maps (Fahad, 22 Dec 2026: «إضافة
+  // الأوروبي بجانبها للمقارنة بينهما»): st.river (ICON) and st.river_ec (ECMWF, the same pictures named ec…)
+  const RIV_EC = () => !!(M.rivEc && M.st && M.st.river_ec);
+  const RIV = () => (RIV_EC() ? M.st.river_ec : (M.st || {}).river);
+  const RIV_OTHER = () => (!M.st || !M.st.river_ec ? null : RIV_EC() ? { n: "الألماني", R: M.st.river } : { n: "الأوروبي", R: M.st.river_ec });
+  const RIV_PRE = () => (RIV_EC() ? "ec" : "");
+  const rivSwitch = () => `<span class="mdl-sw" role="group" aria-label="النموذج">${[["", "الألماني"], ["1", "الأوروبي"]].map(([v, t]) =>
+    `<button type="button" data-ec="${v}" class="${!!v === RIV_EC() ? "on" : ""}" aria-pressed="${!!v === RIV_EC()}">${t}</button>`).join("")}</span>`;
+  // the other model at the same moment: both cards are redrawn and their sliders go back to the time they showed
+  function rivPick(ec) {
+    if (!!ec === RIV_EC()) return;
+    plStop();
+    const sl = ["rivDay", "rstDay"].map((id) => { const o = $(id); return [o, o && o._tOf ? o._tOf(+o.value) : null]; });
+    M.rivEc = !!ec;
+    rivCard(); rstCard();
+    TBUS.busy = true;
+    try {
+      for (const [o, t] of sl) {
+        if (!o || !o._tOf || !t) continue;
+        const i = tbusNearest(o, t);
+        o.value = i >= 0 ? i : o.max;
+        o.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    } finally { TBUS.busy = false; }
+  }
+  $("p-mjo").addEventListener("click", (e) => { const b = e.target.closest(".mdl-sw button"); if (b) rivPick(b.dataset.ec); });
+  const RIV_MODEL = () => { const m = M.st && RIV() && RIV().model; return m === "gfs" ? "النموذج الأمريكي" : /^icon/.test(m || "") ? "النموذج الألماني" : "النموذج الأوروبي"; };
   // winds of the Red Sea maps from ICON since 19 Dec 2026 (rows carry wind: "icon"), the energy from src
   const RS_SRC = (r) => r && r.wind === "icon"
     ? `الرياح فيها من النموذج الألماني والطاقة من ${r.src === "gfs" ? "الأمريكي" : "الأوروبي"}`
@@ -3720,7 +3746,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         // only what the card does not already say (Fahad, 20 Nov 2026: «لا تعيد تكرار ما هو موجود»): the card keeps
         // its title and legend, the strip gives the day, the date and the model
         const mdl = (sp[0].split(" — ")[1] || "").trim();
-        b.innerHTML = `<b>${t}</b>${mdl ? `<small>${mdl}</small>` : ""}`;
+        const sw = (lab.id === "rivDayLabel" || lab.id === "rstDayLabel") && M.st && M.st.river_ec;
+        b.classList.toggle("has-sw", !!sw);
+        b.innerHTML = `<b>${t}</b>${mdl ? `<small${sw ? " hidden" : ""}>${mdl}</small>` : ""}${sw ? rivSwitch() : ""}`;
         lab.style.display = "none";      // the strip above the map says it: no second copy under the slider
       };
       new MutationObserver(put).observe(lab, { childList: true, characterData: true, subtree: true });
@@ -3743,7 +3771,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const G = Object.assign({}, (M.st && M.st.geo) || {});
       const RX = M.st && M.st.rsflow && M.st.rsflow.extent;   // the Red Sea flow map fills its picture edge to edge
       if (RX && !G["rsf.png"]) G["rsf.png"] = [[0, 1, 0, 1, RX[0], RX[1], RX[2], RX[3]]];
-      const file = (img.currentSrc || img.src || "").split("?")[0].split("/").pop() || "";
+      const file = ((img.currentSrc || img.src || "").split("?")[0].split("/").pop() || "").replace(/^ec(?=r(iv|sa|st|sth)_)/, "");
       const pans = G[file.replace(/(_\d+)+(?=\.(png|webp)$)/, "").replace(/\.webp$/, ".png")];   // the 3-hourly frames too
       if (!pans) return;
       const r = img.getBoundingClientRect();
@@ -4576,8 +4604,17 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("tropTbl").innerHTML = rows.length ? `<thead><tr><th>النموذج</th><th>التكوّن</th><th>الذروة</th><th>أقرب اقتراب</th><th>الأمطار في السعودية</th></tr></thead><tbody>${rows.join("")}</tbody>` : "";
   }
 
+  // the explanation under the map names the shown model (the page's text is written for the German one)
+  const RIV_H0 = {};
+  function rivHintOf(id) {
+    const t = RIV_H0[id] || (RIV_H0[id] = $(id).textContent);
+    if (!RIV_EC()) return t;
+    return t.replace("من النموذج الألماني وحده", "من النموذج الأوروبي وحده")
+      .replace("إلى نهاية مداه (نحو أسبوع)", "إلى آخر يوم في خرائط الألماني لتُقارن الأيام نفسها" + (id === "rstHint" ? "، وبعد اليوم السادس كل ٦ ساعات كما يصدرها النموذج" : ""))
+      .replace(/المعادلة نفسها دُرّبت على مكونات النموذج الأوروبي، وتُطبَّق.*?القادمة\./, "والمعادلة مدرَّبة على مكونات هذا النموذج نفسه.");
+  }
   function rivCard() {
-    const st = M.st, R = st.river, rows = R && R.rows ? R.rows : [];
+    const st = M.st, R = RIV(), rows = R && R.rows ? R.rows : [];
     $("rivCard").hidden = !rows.some((r) => r.g);
     if ($("rivCard").hidden) return;
     // the standardized anomaly view (Fahad, 11 Dec 2026, Dr. Khalid's method): riz_KK.png + the gate in sigmas
@@ -4586,7 +4623,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const hasZ = !!R.sa;
     $("rivMode").hidden = !hasZ;
     const zm = () => hasZ && (rivCard.mode || "r") === "k";
-    const url = (k) => `${CL}fig/${zm() ? "rsa" : "riv"}_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated + (R.ver || ""))}`;   // ver: a hand redraw
+    const url = (k) => `${CL}fig/${RIV_PRE()}${zm() ? "rsa" : "riv"}_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated + (R.ver || ""))}`;   // ver: a hand redraw
     const AR = (t) => String(t).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[c]).replace(".", "٫");
     const zLine = (r) => {
       const z = r.gz && r.gz.hj;
@@ -4601,7 +4638,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const k = +$("rivDay").value || 0, r = rows[k] || {};
       $("rivHintZ").hidden = !zm(); $("rivHint").hidden = zm();
       // a day whose Kingdom picture is missing (its ECMWF read failed) falls back to the equator map
-      $("rivFig").onerror = zm() ? () => { $("rivFig").onerror = null; $("rivFig").src = url(k).replace("/rsa_", "/riv_"); } : null;
+      $("rivFig").onerror = zm() ? () => { $("rivFig").onerror = null; $("rivFig").src = url(k).replace("rsa_", "riv_"); } : null;
       $("rivFig").src = url(k);
       if (rows[k + 1]) { const n = new Image(); n.src = url(k + 1); }
       $("rivDayLabel").textContent = r.d ? dayLab(r.d) : "";
@@ -4618,18 +4655,21 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const b = e.target.closest("button[data-m]"); if (!b) return;
         rivCard.mode = b.dataset.m;
         $("rivMode").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-        show();
+        rivCard.show();
       });
       $("rivDay").max = Math.max(0, rows.length - 1); $("rivDay").value = todayIdx(R.days);
-      $("rivDay").oninput = show;
-      $("rivDay")._tOf = (i) => rows[i] && rows[i].d && rows[i].d + "T15";
     }
+    $("rivDay").max = Math.max(0, rows.length - 1);
+    $("rivDay").oninput = show;
+    $("rivDay")._tOf = (i) => rows[i] && rows[i].d && rows[i].d + "T15";
+    rivCard.show = show;
+    $("rivHint").textContent = rivHintOf("rivHint");
     show();
   }
   // the thunderstorm outlook along the river (Fahad, 25 Nov 2026, after Dr. Khalid's "Atmospheric River Tracking -
   // Thunderstorm Outlook": «ضيفها لتبويب الجوي لكن باستخدام الأوروبي»): rst_KK.png per day, the chance around the core
   function rstCard() {
-    const st = M.st, R = st.river, rows = R && R.rows ? R.rows : [];
+    const st = M.st, R = RIV(), rows = R && R.rows ? R.rows : [];
     const n = rows.filter((r) => r.storm !== undefined).length ? rows.findLastIndex((r) => r.storm) + 1 : 0;
     $("rstCard").hidden = !n;
     if (!n) return;
@@ -4641,7 +4681,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     (R.storm_hrs || []).forEach((hs, k) => (hs || []).forEach((x) => SF.push({ k, h: x.h, s: x.s, z: x.z })));
     const hm = SF.length > 0;
     const v = encodeURIComponent(st.updated + (R.ver || ""));
-    const url = (i) => hm ? `${CL}fig/rsth_${hp(SF[i].k)}_${hp(SF[i].h)}.webp?v=${v}` : `${CL}fig/rst_${hp(i)}.png?v=${v}`;
+    const url = (i) => hm ? `${CL}fig/${RIV_PRE()}rsth_${hp(SF[i].k)}_${hp(SF[i].h)}.webp?v=${v}` : `${CL}fig/${RIV_PRE()}rst_${hp(i)}.png?v=${v}`;
     const show = () => {
       const i = +$("rstDay").value || 0, f = hm ? SF[i] || SF[0] : null, k = f ? f.k : i, r = rows[k] || {};
       $("rstFig").src = url(i);
@@ -4665,13 +4705,15 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
           while (SF[i + 1] && SF[i + 1].k === SF[i].k && SF[i + 1].h <= H) i++;
         }
         $("rstDay").value = i;
-        $("rstHint").textContent = $("rstHint").textContent.replace("لكل يوم كامل بتوقيت جرينتش إلى ١٤ يومًا",
+        RIV_H0.rstHint = (RIV_H0.rstHint || $("rstHint").textContent).replace("لكل يوم كامل بتوقيت جرينتش إلى ١٤ يومًا",
           "كل ٣ ساعات (وبعد اليوم السادس كل ٦ ساعات كما يصدرها النموذج) إلى ١٤ يومًا، بمكونات العاصفة في تلك الساعة ومطر ١٢ ساعة قبلها و١٢ بعدها؛ اضغط ▶ لتتحرك الخريطة، والمس أي موضع لترى خطي الطول والعرض")
           .replace("مطر ٢٠ ملم فأكثر خلال ٢٥ كم في اليوم", "مطر ٢٠ ملم فأكثر خلال ٢٥ كم في ٢٤ ساعة");
       } else { $("rstDay").max = n - 1; $("rstDay").value = k0; }
-      $("rstDay").oninput = show;
-      $("rstDay")._tOf = (i) => { const f = hm ? SF[i] : null, r = rows[f ? f.k : i]; return r && r.d && r.d + "T" + (f ? hp(f.h) : "15"); };
     }
+    $("rstDay").max = hm ? SF.length - 1 : n - 1;
+    $("rstDay").oninput = show;
+    $("rstDay")._tOf = (i) => { const f = hm ? SF[i] : null, r = rows[f ? f.k : i]; return r && r.d && r.d + "T" + (f ? hp(f.h) : "15"); };
+    $("rstHint").textContent = rivHintOf("rstHint");
     show();
   }
   function tpCard() {
@@ -5607,7 +5649,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     rivCard: { sl: "rivDay", wheel: false,
       how: "ابدأ بخريطة خط الاستواء: كم يدخل النهر إلى بحر العرب، ثم انتقل إلى «السعودية» لترى إلى أي بوابة يمتد على ساحل البحر الأحمر (الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى حقل). والشريط تحت الخريطة يقول متى يلتقي النهر بالحدث الدافئ وإشارة MJO؛ فاليوم المؤطر بالمرجاني هو يوم اجتماع الثلاثة.",
       read(d) {
-        const R = M.st.river, r = dayRow(R, d); if (!r || !r.text) return null;
+        const R = RIV(), r = dayRow(R, d); if (!r || !r.text) return null;
         const g = r.g || {}, G = R.gate || {};
         // the three coast gates (Fahad 16 Dec 2026: south Jazan-Al-Lith, middle Al-Lith-Rabigh, north Rabigh-Haql); older
         // data without them keeps the Jeddah-Makkah gate
@@ -5618,20 +5660,25 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         if (z != null) x.push(z >= 1 ? "والنهر عند ساحل جدة ومكة أقوى من معتاده بوضوح، وأمطرت الحجاز في مثل هذه الأيام في ٣٦٪ من الحالات في الاختبار."
           : z >= 0.5 ? "والنهر عند ساحل جدة ومكة فوق معتاده قليلًا." : z > -0.5 ? "والنهر عند ساحل جدة ومكة قريب من معتاده." : "والنهر عند ساحل جدة ومكة دون معتاده.");
         if (R.first_text) x.push(R.first_text + ".");
+        const O = RIV_OTHER(), o = O && dayRow(O.R, d);
+        if (o && o.text) x.push(`وللمقارنة، النموذج ${O.n}: ${o.text}.`);
         return { tone, t: r.text + ".", x: x.join(" ") };
       } },
     rstCard: { sl: "rstDay", move: ["rstNow"], wheel: false,
       how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات، وانظر إلى الألوان الدافئة على بوابات الساحل الثلاث: كلما اشتد اللون زاد احتمال عاصفة رعدية شديدة في تلك الساعة. الحكم أعلاه لليوم كله، والسطر بعده للساعة المعروضة.",
       read(d) {
-        const R = M.st.river, k = R && R.rows ? R.rows.findIndex((r) => r.d === d) : -1; if (k < 0) return null;
-        const hs = (R.storm_hrs || [])[k] || [], SECT = ["البوابة الشمالية (من رابغ إلى حقل)", "البوابة الوسطى (من الليث إلى رابغ)", "البوابة الجنوبية (من جازان إلى الليث)"];
-        const z = hs.length ? [0, 1, 2].map((i) => Math.max(0, ...hs.map((x) => (x.z || [])[i] || 0))) : R.rows[k].hijaz;
+        const R = RIV(), k = R && R.rows ? R.rows.findIndex((r) => r.d === d) : -1; if (k < 0) return null;
+        const dayMax = (Q, q) => { const h = (Q.storm_hrs || [])[q] || []; return h.length ? [0, 1, 2].map((i) => Math.max(0, ...h.map((x) => (x.z || [])[i] || 0))) : Q.rows[q].hijaz; };
+        const SECT = ["البوابة الشمالية (من رابغ إلى حقل)", "البوابة الوسطى (من الليث إلى رابغ)", "البوابة الجنوبية (من جازان إلى الليث)"];
+        const z = dayMax(R, k);
         if (!z) return null;
         const m = Math.max(...z), i = z.indexOf(m);
         const tone = m >= 20 ? "wet" : m >= 5 ? "mid" : "dry";
         const t = m < 5 ? "فرصة العواصف الرعدية الشديدة ضعيفة على سواحل الحجاز في هذا اليوم (دون ٥٪)"
           : `أعلى احتمال لعاصفة رعدية شديدة في هذا اليوم على ${SECT[i]} بنحو ${num(m)}٪` + (m >= 20 ? "، وهي فرصة تستحق المتابعة" : "، وهي فرصة محدودة");
-        return { tone, t: t + "." };
+        const O = RIV_OTHER(), q = O && O.R.rows ? O.R.rows.findIndex((r) => r.d === d) : -1, y = q >= 0 ? dayMax(O.R, q) : null;
+        const pc = (v) => (v || 0) < 1 ? "دون ١٪" : num(v) + "٪";
+        return { tone, t: t + ".", x: y ? `وللمقارنة، أعلى احتمال في النموذج ${O.n} لليوم نفسه: الشمالية ${pc(y[0])}، والوسطى ${pc(y[1])}، والجنوبية ${pc(y[2])}.` : "" };
       } },
     waveCard: { sl: "waveDay", fert: false,
       how: "حرّك الأيام وتابع الفيروزي (الأخاديد) وهو يتقدم من الغرب: الأخدود الذي يقترب من شمال المملكة أو البحر الأحمر يرفع الهواء، والمرتفع المرجاني فوقنا يكبت السحب. والأخدود لا يمطر إلا إذا وجد رطوبة.",
