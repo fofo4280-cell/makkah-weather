@@ -35,25 +35,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # GitHub fires the crons up to 4 h 40 min late (22 Dec 2026: the 23:17 one at 03:55 UTC; it gave up waiting for the GFS
+  # 20 min too early, drew the maps already on the page again and held the new run back): wait longer, and draw only
+  # when a GFS or ECMWF run is newer than the maps on the page
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 130
+    outputs:
+      go: ${{ steps.g.outputs.go }}
+    steps:
+      - id: g
+        run: |
+          [ -n "${{ inputs.cycle }}" ] && { echo "go=yes" >> "$GITHUB_OUTPUT"; exit 0; }
+          gfs() { curl -sf -m 30 "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.${1:0:8}/${1:8:2}/atmos/gfs.t${1:8:2}z.pgrb2.0p25.f384.idx" >/dev/null; }
+          ec() { curl -sf -m 90 --retry 6 "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/${1:0:8}/${1:8:2}z/ifs/0p25/oper/${1}0000-360h-oper-fc.index" >/dev/null; }
+          # the cycle of the current 6-hour slot: wait for it only when it is due within the hour (out ~4 h 40 min to
+          # 5 h 30 min after the cycle); otherwise daily.py takes the newest complete cycle
+          now=$(date -u +%s); slot=$(( now / 21600 * 21600 )); age=$(( (now - slot) / 60 )); T=$(date -u -d "@$slot" +%Y%m%d%H)
+          if [ "$age" -lt 230 ]; then echo "GFS $T not due yet"
+          else for i in $(seq 1 110); do gfs "$T" && { echo "GFS $T ready"; break; }; sleep 60; done; fi
+          G=""; for k in 0 1 2 3 4; do c=$(date -u -d "@$(( slot - k * 21600 ))" +%Y%m%d%H); gfs "$c" && { G=$c; break; }; done
+          E=""; h=$(date -u -d "${G:0:8} ${G:8:2}:00" +%s); h=$(( h / 43200 * 43200 ))
+          for k in 0 1 2; do c=$(date -u -d "@$(( h - k * 43200 ))" +%Y%m%d%H); ec "$c" && { E=$c; break; }; done
+          have=$(curl -sf -m 30 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${{ inputs.target || 'climate-data' }}/mjo.json?$(date +%s)" | python3 -c "
+          import json,sys; b=json.load(sys.stdin); c=b.get('maps_cycle') or b.get('cycle','')
+          print(c + '_' + (b['ec_cycle'] if 'ec_cycle' in b else c))" 2>/dev/null || echo "")
+          echo "newest GFS $G, ECMWF $E; the page has $have"
+          if [ -n "$have" ] && [ -n "$G" ] && ! [ "${G}_${E}" \> "$have" ]; then echo "nothing newer: no run"; echo "go=no" >> "$GITHUB_OUTPUT"
+          else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+
   maps:
+    needs: gate
+    if: needs.gate.outputs.go == 'yes'
     runs-on: ubuntu-24.04
     timeout-minutes: 420
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TARGET: ${{ inputs.target || 'climate-data' }}
     steps:
-      - name: Wait for the GFS 15-day files
-        run: |
-          [ -n "${{ inputs.cycle }}" ] && exit 0
-          # the cycle of the current 6-hour slot: wait for it only when it is due within the hour (out ~4 h 40 min
-          # after the cycle); otherwise daily.py takes the newest complete cycle
-          now=$(date -u +%s); slot=$(( now / 21600 * 21600 )); age=$(( (now - slot) / 60 ))
-          T=$(date -u -d "@$slot" +%Y%m%d%H); D=${T:0:8}; C=${T:8:2}
-          U="https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.$D/$C/atmos/gfs.t${C}z.pgrb2.0p25.f384.idx"
-          [ "$age" -lt 230 ] && { echo "GFS $T not due yet: the newest complete cycle is used"; exit 0; }
-          for i in $(seq 1 60); do curl -sf -m 30 "$U" >/dev/null && { echo "GFS $T ready"; exit 0; }; sleep 60; done
-          echo "GFS $T not out after an hour: the newest complete cycle is used"
-
       - name: Code
         uses: actions/checkout@v4
         with:
