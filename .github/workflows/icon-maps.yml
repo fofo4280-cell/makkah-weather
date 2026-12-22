@@ -1,0 +1,100 @@
+# The German ICON maps of the oscillation page the moment an ICON 00/12 UTC run is complete (Fahad, 22 Dec 2026: «مرتبطة
+# بتحديثات الأمريكي أو الألماني أو الأوروبي أولا بأول»): the river, the storms on it, the 2 m temperature and the river
+# timetable first (about 3 h 25 min after the run's hour), then the wind collision and Red Sea flow maps once the GFS
+# of the same hour, which gives them the CAPE, is out to 8 days (about an hour later). Code: saudi-wrf
+# server/climate/iconmaps.py; each part is laid onto the LATEST page data (pubmaps.py), never over a newer map and
+# without waiting for the maps run or the night report. The keeper starts it (every 5 minutes it looks for a new
+# complete run); the crons are the reserve and do nothing when the page already has the run.
+name: ICON maps
+
+on:
+  schedule:
+    - cron: '50 3 * * *'
+    - cron: '50 15 * * *'
+  workflow_dispatch:
+    inputs:
+      ref: {description: 'code branch', default: 'saudi-wrf'}
+      target: {description: 'data branch to publish to (climate-data is the page)', default: 'climate-data'}
+      cycle: {description: 'ICON run YYYYMMDDHH (empty: the newest complete one)', default: ''}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: icon-maps-${{ inputs.target || 'climate-data' }}
+  cancel-in-progress: false
+
+jobs:
+  icon:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TARGET: ${{ inputs.target || 'climate-data' }}
+      ICON_CYCLE: ${{ inputs.cycle }}
+    steps:
+      - name: Code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'saudi-wrf' }}
+          path: code
+
+      - name: Python packages
+        run: pip install -q numpy scipy shapely pillow netCDF4 pyshtools pygrib matplotlib cartopy arabic-reshaper python-bidi
+
+      - name: Page data and what it already has
+        id: have
+        run: |
+          git clone -q --depth 1 --branch "$TARGET" "https://github.com/${GITHUB_REPOSITORY}" /home/runner/out
+          rm -rf /home/runner/out/.git
+          [ -n "$ICON_CYCLE" ] || ICON_CYCLE=$(python3 code/server/climate/iconmaps.py newest)
+          [ -n "$ICON_CYCLE" ] || { echo "no complete ICON run"; exit 1; }
+          echo "ICON_CYCLE=$ICON_CYCLE" >> "$GITHUB_ENV"
+          python3 - >> "$GITHUB_OUTPUT" <<PY
+          import json
+          b = json.load(open("/home/runner/out/mjo.json"))
+          print("river=" + ("yes" if (b.get("icon_cycle") or "") < "$ICON_CYCLE" else "no"))
+          print("winds=" + ("yes" if (b.get("icon_w_cycle") or "") < "$ICON_CYCLE" else "no"))
+          PY
+          cat "$GITHUB_OUTPUT"; echo "ICON run $ICON_CYCLE"
+          cat > /home/runner/publish.sh <<'SH'
+          # lay the part just drawn onto the latest page data; another publisher in between: clone again and retry
+          for t in 1 2 3 4 5 6; do
+            rm -rf /home/runner/latest
+            git clone -q --depth 1 --branch "$TARGET" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /home/runner/latest
+            python3 "$GITHUB_WORKSPACE/code/server/climate/pubmaps.py" lay /home/runner/out /home/runner/latest || exit 1
+            cd /home/runner/latest
+            git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" add -A
+            git -c user.name="climate bot" -c user.email="actions@users.noreply.github.com" commit -q -m "ICON $ICON_CYCLE $1 $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
+            git push -q origin "HEAD:$TARGET" && exit 0
+            cd /home/runner; sleep $((t * 7))
+          done
+          exit 1
+          SH
+
+      - name: River, storms on it, 2 m temperature, timetable
+        id: river
+        if: steps.have.outputs.river == 'yes'
+        run: python3 code/server/climate/iconmaps.py river /home/runner/out
+
+      - name: Publish them
+        if: steps.river.outcome == 'success'
+        run: bash /home/runner/publish.sh river
+
+      - name: Wait for the GFS of the same hour (CAPE to 8 days)
+        id: gfs
+        if: ${{ !cancelled() && steps.have.outputs.winds == 'yes' }}
+        run: |
+          D=${ICON_CYCLE:0:8}; C=${ICON_CYCLE:8:2}
+          U="https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.$D/$C/atmos/gfs.t${C}z.pgrb2.0p25.f192.idx"
+          for i in $(seq 1 100); do curl -sf -m 30 "$U" >/dev/null && { echo "GFS ready $(date -u +%H:%M)"; exit 0; }; sleep 60; done
+          echo "GFS $ICON_CYCLE not out: the maps run redraws the winds"; exit 1
+
+      - name: Wind collision and Red Sea flow
+        id: winds
+        if: ${{ !cancelled() && steps.gfs.outcome == 'success' }}
+        run: python3 code/server/climate/iconmaps.py winds /home/runner/out
+
+      - name: Publish the winds
+        if: ${{ !cancelled() && steps.winds.outcome == 'success' }}
+        run: bash /home/runner/publish.sh winds
