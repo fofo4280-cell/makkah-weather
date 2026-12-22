@@ -5,8 +5,9 @@
 
 iconmaps.py river <out>   river + storms on it (river.py), 2 m temperature every 3 hours (ksa kt2), river timetable
                           (tabx rivtt): ICON alone, about 3 h 25 min after the run's hour
-iconmaps.py winds <out>   wind collision (taifconv) + Red Sea flow and inland energy (redsea): ICON winds with the CAPE of
-                          the GFS run of the same hour, which is out to 7.5 days about an hour later
+iconmaps.py winds <out>   surface wind collision (taifconv): ICON winds with the CAPE of the GFS run of the same hour,
+                          which is out to 7.5 days about an hour later. The Red Sea flow and inland energy maps are
+                          GFS alone, drawn by the GFS maps run (Fahad, 22 Dec 2026)
 <out> holds the published page data (mjo.json is read for the river's support strip). Writes <out>/fig and
 <out>/icon.json, shaped like mjo.json, for pubmaps.py lay. ICON_CYCLE=YYYYMMDDHH: a given run.
 iconmaps.py newest        prints the newest complete ICON 00/12 UTC run (nothing when none)
@@ -149,21 +150,17 @@ def river_part(run, out, res):
 
 def winds_part(run, out, res):
     import daily
-    import redsea
     import taifconv
     fig = os.path.join(out, "fig")
     src = icon.fields_like_gfs(daily.gfs_fields, allow=icon.WINDS)
-    taifconv.ICON_ONLY = redsea.ICON_ONLY = True
+    taifconv.ICON_ONLY = True
     tc = taifconv.run(src, run, fig, model="الألماني")
     tc["model"] = "icon"
     taifconv.hourly(src, run, fig, tc)
-    rs = redsea.run(src, run, fig)
-    redsea.hourly(src, run, fig, rs)
     nt = sum(len(r.get("hours") or []) for r in tc["rows"])
-    nr = sum(len(r.get("hours") or []) for r in rs["rows"])
-    if nt < 40 or nr < 40:
-        raise RuntimeError(f"collision {nt} frames, Red Sea {nr} frames: not published")
-    res.update(taifc=tc, rsflow=rs, icon_w_cycle=run, icon_w_gfs=run)
+    if nt < 40:
+        raise RuntimeError(f"collision {nt} frames: not published")
+    res.update(taifc=tc, icon_w_cycle=run, icon_w_gfs=run)
 
 
 def main():

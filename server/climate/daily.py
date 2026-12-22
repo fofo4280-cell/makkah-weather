@@ -745,7 +745,7 @@ def main():
     #      surface low over the Red Sea or land, and the 500 hPa temperature; GFS 0.25, 12 UTC of every day of the page
     # the German ICON (Fahad, 19 Dec 2026: «غير الأنهار الجوية إلى الألماني، وغير درجات الحرارة السطحية برضو إلى
     # الألماني، وغير أماكن تصادم الرياح في الجزيرة العربية والبحر الأحمر إلى الألماني»): the 2 m temperature map, the
-    # winds of the collision and Red Sea flow maps, and the river (river.py) read ICON to 7.5 days, the old model after
+    # winds of the collision maps, and the river (river.py) read ICON to 7.5 days, the old model after
     icon_ok = False
     try:
         import icon
@@ -891,9 +891,9 @@ def main():
     rsflow_out = None
     try:
         import redsea
-        rs_src = icon.fields_like_gfs(gfs_fields, allow=icon.WINDS) if icon_ok else gfs_fields
-        redsea.ICON_ONLY = icon_ok
-        rsflow_out = redsea.run(rs_src, cycle, os.path.join(out, "fig"))
+        # GFS alone, winds and energy, all its days (Fahad, 22 Dec 2026, on both Red Sea maps: «الأمريكي افضل فيهما كما
+        # كان سابقا»); from 19 to 22 Dec 2026 the winds were ICON
+        rsflow_out = redsea.run(gfs_fields, cycle, os.path.join(out, "fig"))
     except Exception as e:  # noqa: BLE001
         import traceback
         traceback.print_exc()
@@ -905,7 +905,7 @@ def main():
             import glob
             for f in glob.glob(os.path.join(out, "fig", "rs[fc]_??_??.webp")):
                 os.remove(f)   # frames of the previous night
-            redsea.hourly(rs_src, cycle, os.path.join(out, "fig"), rsflow_out)
+            redsea.hourly(gfs_fields, cycle, os.path.join(out, "fig"), rsflow_out)
         except Exception as e:  # noqa: BLE001
             print("red sea hourly failed:", repr(e), flush=True)
 
@@ -1259,7 +1259,7 @@ def main():
             run_i = icon.run_for(cycle)[0]
             if (river_out or {}).get("model") == "icon":
                 stamps["icon_cycle"] = run_i
-            if (taifc_out or {}).get("model") == "icon" and rsflow_out:
+            if (taifc_out or {}).get("model") == "icon":
                 stamps.update(icon_w_cycle=run_i, icon_w_gfs=cycle)
     except Exception as e:  # noqa: BLE001
         print("map stamps failed:", repr(e)[:160], flush=True)
