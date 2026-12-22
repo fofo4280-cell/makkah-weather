@@ -4,7 +4,7 @@
 The page data (climate-data: mjo.json + pictures) has three groups of maps, each stamped with the runs behind it:
   main   every GFS / ECMWF map and table (daily.MAP_KEYS)     (maps_cycle or cycle, ec_cycle)
   river  German ICON alone: river, storms on it, 2 m temperature, river timetable        icon_cycle
-  winds  ICON winds with GFS CAPE: wind collision, Red Sea flow, inland energy           (icon_w_cycle, icon_w_gfs)
+  winds  ICON winds with GFS CAPE: wind collision   (icon_w_cycle, icon_w_gfs)
   ecriv  the river and the storms on it from ECMWF alone, to compare with the German ones      ecriv_cycle
 A publisher clones the LATEST page data and lays its groups on it, each only when it is newer than the published one:
   python3 pubmaps.py lay SRC DST [START]   SRC: a run's out folder with maps.json (maps.yml), icon.json (icon-maps.yml)
@@ -25,13 +25,13 @@ from datetime import datetime, timezone
 
 RIVER_F = re.compile(r"^(riv|rsa|rst)_\d\d\.png$|^rsth_\d\d_\d\d\.webp$")
 KT2_F = re.compile(r"^kt2_\d\d\.png$|^kt2h_\d\d_\d\d\.webp$")
-WINDS_F = re.compile(r"^(tconv|tcape)_\d\d_\d\d\.png$|^tconv_line\.png$|^tconvh_\d\d_\d\d\.webp$|^rs[fc]_\d\d\.png$|^rs[fc]_\d\d_\d\d\.webp$")
+WINDS_F = re.compile(r"^(tconv|tcape)_\d\d_\d\d\.png$|^tconv_line\.png$|^tconvh_\d\d_\d\d\.webp$")
 ECRIV_F = re.compile(r"^ec(riv|rsa|rst)_\d\d\.png$|^ecrsth_\d\d_\d\d\.webp$")
 TT_F = "rivtt.png"
 # the night report's own pictures: never part of a maps group
 REPORT_F = re.compile(r"^(coldmap|convclock|fertility|humcol|obsrain|refwave|yesterday|rivtt)\.png$|^(thmap|wmap)_\d+\.png$")
 MAIN_ROOT = ("ksa_wind.bin", "ksa_vals.bin", "svr.json", "svr_ec.json")
-WINDS_K = ("taifc", "rsflow")
+WINDS_K = ("taifc",)      # the Red Sea flow and inland energy (rsflow) are GFS alone, main group (22 Dec 2026)
 NOT_MAIN = ("river", "river_ec") + WINDS_K
 
 
