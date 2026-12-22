@@ -99,7 +99,7 @@ def _hr(t):
 
 
 # ------------------------------------------------------------------ ECMWF point columns
-def ec_points(cycle, day0, log=print):
+def ec_points(cycle, day0, log=print, hum=True):
     """{"t0": Makkah time of step 0, "hum": steps, "ivt": steps, "v": {"fh|par|lev": {point: value}}} from ECMWF open
     data (the IFS run the nightly maps use: ecmwf.ALIAS of the GFS cycle); steps from Makkah midnight of day0"""
     import pygrib
@@ -107,7 +107,7 @@ def ec_points(cycle, day0, log=print):
     t_c = datetime.strptime(cycle, "%Y%m%d%H")
     f0 = int((datetime(day0.year, day0.month, day0.day) - timedelta(hours=3) - t_c).total_seconds() // 3600)
     have = set(E.steps(cycle))
-    hum = [f for f in range(f0, f0 + 72, 3) if f in have]
+    hum = [f for f in range(f0, f0 + 72, 3) if f in have] if hum else []   # hum=False: the river timetable alone
     ivt = [f for f in range(f0, f0 + 126, 6) if f in have]
     # the river timetable comes from ICON first (Fahad, 19 Dec 2026: the rivers from the German model alone), so the
     # ECMWF reads skip the river fields when ICON has them; and a slow ECMWF night no longer takes the timetable with
