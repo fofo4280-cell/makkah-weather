@@ -382,6 +382,11 @@ def main():
         except Exception as e:  # noqa: BLE001
             print("tropic failed:", repr(e), flush=True)
     import threading as _th
+    # both loaded before the thread: two threads importing cartopy at once stopped the maps run of 22 Dec 2026 ("partially
+    # initialized module 'cartopy'")
+    import cartopy.crs  # noqa: F401
+    import cartopy.feature  # noqa: F401
+    import pyshtools  # noqa: F401
     tc_thread = _th.Thread(target=_tropic, daemon=True)
     if os.environ.get("TROPIC", "1") == "1":
         tc_thread.start()

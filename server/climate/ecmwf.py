@@ -54,13 +54,20 @@ def latest_full(t0, tries=4):
     return None
 
 
+_host = [0]      # the copy that answered last is asked first (AWS can refuse for an hour: every file then lost seconds)
+
+
 def _get(url, rng=None, tries=8):
+    h0 = _host[0]
     for k in range(tries):
-        u = url.replace(EC, (EC, MIRROR, GCS)[k % 3])      # AWS, ECMWF's own server, Google's copy in turn
+        h = (h0 + k) % 3
+        u = url.replace(EC, (EC, MIRROR, GCS)[h])      # AWS, ECMWF's own server, Google's copy in turn
         try:
             req = urllib.request.Request(u, headers={"Range": "bytes=%d-%d" % rng} if rng else {})
             with urllib.request.urlopen(req, timeout=60) as r:
-                return r.read()
+                b = r.read()
+            _host[0] = h
+            return b
         except Exception as e:  # noqa: BLE001
             if k == tries - 1:
                 raise
