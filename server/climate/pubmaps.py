@@ -5,8 +5,10 @@ The page data (climate-data: mjo.json + pictures) has three groups of maps, each
   main   every GFS / ECMWF map and table (daily.MAP_KEYS)     (maps_cycle or cycle, ec_cycle)
   river  German ICON alone: river, storms on it, 2 m temperature, river timetable        icon_cycle
   winds  ICON winds with GFS CAPE: wind collision, Red Sea flow, inland energy           (icon_w_cycle, icon_w_gfs)
+  ecriv  the river and the storms on it from ECMWF alone, to compare with the German ones      ecriv_cycle
 A publisher clones the LATEST page data and lays its groups on it, each only when it is newer than the published one:
-  python3 pubmaps.py lay SRC DST [START]   SRC: a run's out folder with maps.json (maps.yml) or icon.json (icon-maps.yml);
+  python3 pubmaps.py lay SRC DST [START]   SRC: a run's out folder with maps.json (maps.yml), icon.json (icon-maps.yml)
+                                           or ecriver.json (maps.yml, job ecriver);
                                            only pictures newer than the file START are taken for the main group
   python3 pubmaps.py keep PUB LATEST       the night run (climate.yml) before it replaces the branch by its own folder
                                            PUB: a group the page already has from newer runs is carried over
@@ -24,12 +26,18 @@ from datetime import datetime, timezone
 RIVER_F = re.compile(r"^(riv|rsa|rst)_\d\d\.png$|^rsth_\d\d_\d\d\.webp$")
 KT2_F = re.compile(r"^kt2_\d\d\.png$|^kt2h_\d\d_\d\d\.webp$")
 WINDS_F = re.compile(r"^(tconv|tcape)_\d\d_\d\d\.png$|^tconv_line\.png$|^tconvh_\d\d_\d\d\.webp$|^rs[fc]_\d\d\.png$|^rs[fc]_\d\d_\d\d\.webp$")
+ECRIV_F = re.compile(r"^ec(riv|rsa|rst)_\d\d\.png$|^ecrsth_\d\d_\d\d\.webp$")
 TT_F = "rivtt.png"
 # the night report's own pictures: never part of a maps group
 REPORT_F = re.compile(r"^(coldmap|convclock|fertility|humcol|obsrain|refwave|yesterday|rivtt)\.png$|^(thmap|wmap)_\d+\.png$")
 MAIN_ROOT = ("ksa_wind.bin", "ksa_vals.bin", "svr.json", "svr_ec.json")
 WINDS_K = ("taifc", "rsflow")
-NOT_MAIN = ("river",) + WINDS_K
+NOT_MAIN = ("river", "river_ec") + WINDS_K
+
+
+def own_group(f):
+    """a picture of another group than main"""
+    return any(x.match(f) for x in (RIVER_F, WINDS_F, KT2_F, ECRIV_F, REPORT_F))
 
 
 def now():
@@ -58,6 +66,8 @@ def stamp(b, group):
         return (c, b["ec_cycle"] if "ec_cycle" in b else c)
     if group == "river":
         return (b.get("icon_cycle") or "",)
+    if group == "ecriv":
+        return (b.get("ecriv_cycle") or "",)
     return (b.get("icon_w_cycle") or "", b.get("icon_w_gfs") or "")
 
 
@@ -179,7 +189,7 @@ def take_main(a, src, b, dst, newer_than=None):
         for f in files:
             if rel == "." and f not in MAIN_ROOT:
                 continue
-            if top == "fig" and (RIVER_F.match(f) or WINDS_F.match(f) or KT2_F.match(f) or REPORT_F.match(f)):
+            if top == "fig" and own_group(f):
                 continue
             p = os.path.join(root, f)
             if newer_than is not None and os.path.getmtime(p) <= newer_than:
@@ -195,18 +205,27 @@ def take_main(a, src, b, dst, newer_than=None):
     return n
 
 
-TAKE = {"river": take_river, "winds": take_winds}
+def take_ecriv(a, src, b, dst):
+    n = _swap(src, dst, ECRIV_F)
+    b["river_ec"], b["ecriv_cycle"] = a["river_ec"], a["ecriv_cycle"]
+    return n
+
+
+GROUPS = ("river", "winds", "ecriv")
+TAKE = {"river": take_river, "winds": take_winds, "ecriv": take_ecriv}
 
 
 def has(a, group):
     if group == "main":
         return bool(a.get("maps_cycle"))
+    if group == "ecriv":
+        return bool(a.get("ecriv_cycle") and a.get("river_ec"))
     return bool(a.get("icon_cycle") and a.get("river")) if group == "river" else bool(a.get("icon_w_cycle") and a.get("taifc"))
 
 
 def lay(src, dst, start=None):
     """the groups of a maps run or of an ICON run onto the latest page data; the names of those laid"""
-    name = next(n for n in ("maps.json", "icon.json") if os.path.exists(os.path.join(src, n)))
+    name = next(n for n in ("maps.json", "icon.json", "ecriver.json") if os.path.exists(os.path.join(src, n)))
     a, b = load(src, name), load(dst)
     done = []
     if has(a, "main"):
@@ -215,7 +234,7 @@ def lay(src, dst, start=None):
             done.append(f"main {stamp(a, 'main')} {n} files")
         else:
             print("main: the page has newer", stamp(b, "main"), "than", stamp(a, "main"), flush=True)
-    for g in ("river", "winds"):
+    for g in GROUPS:
         if not has(a, g):
             continue
         if stamp(a, g) > stamp(b, g):
@@ -236,10 +255,10 @@ def keep(pub, latest):
     if stamp(a, "main") > stamp(b, "main"):
         fig = _fig(pub)       # its own older main pictures leave first, so no stale frame stays
         for f in os.listdir(fig):
-            if not (RIVER_F.match(f) or WINDS_F.match(f) or KT2_F.match(f) or REPORT_F.match(f)):
+            if not own_group(f):
                 os.remove(os.path.join(fig, f))
         done.append(f"main {stamp(a, 'main')} {take_main(a, latest, b, pub)} files")
-    for g in ("river", "winds"):
+    for g in GROUPS:
         if has(a, g) and stamp(a, g) > stamp(b, g):
             done.append(f"{g} {stamp(a, g)} {TAKE[g](a, latest, b, pub)} files")
     if done:

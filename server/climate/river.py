@@ -759,6 +759,7 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
     if "icon" in srcs:     # the run named on each day's picture
         import icon
         cyc_txt = [icon.run_txt(cycle) if s_ == "icon" else cyc_txt for s_ in srcs]
+    RS.CYC = next(iter(cyc_txt), "") if isinstance(cyc_txt, list) else cyc_txt
     _LATE.clear()
     _LATE.update(out_fig=out_fig, mags=mags, flows=flows, grid=grid, land=land, hgt=hgt, gms=gms, gland=gland[0],
                  path=path, days=days, rows=rows, cyc=cyc_txt)
