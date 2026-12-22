@@ -11,12 +11,12 @@ jobs:
         include:
           - { n: tcp-as-now, o: "--mca pml ob1 --mca btl self,tcp", s: 20, reps: 3 }
           - { n: tcp-lo, o: "--mca pml ob1 --mca btl self,tcp --mca btl_tcp_if_include lo", s: 20, reps: 6 }
-          - { n: shm-as-now, o: "", s: 100, reps: 3 }
-          - { n: shm-no-cma, o: "--mca btl_vader_single_copy_mechanism none", s: 100, reps: 3 }
+          - { n: shm-as-now, o: "", s: 40, reps: 4 }
+          - { n: shm-no-cma, o: "--mca btl_vader_single_copy_mechanism none", s: 40, reps: 4 }
     name: ${{ matrix.n }}
     steps:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q openmpi-bin libopenmpi-dev >/dev/null
           ip -br a; nproc; lscpu | grep Model; mpicc -O2 t.c -o t
-          for i in $(seq ${{ matrix.reps }}); do timeout $(( ${{ matrix.s }} + 40 )) mpirun --bind-to none ${{ matrix.o }} -np 4 ./t ${{ matrix.s }} && rc=0 || rc=$?; echo "RESULT ${{ matrix.n }} rc $rc"; done
+          for i in $(seq ${{ matrix.reps }}); do timeout $(( ${{ matrix.s }} + 40 )) mpirun --oversubscribe --bind-to none ${{ matrix.o }} -np 4 ./t ${{ matrix.s }} && rc=0 || rc=$?; echo "RESULT ${{ matrix.n }} rc $rc"; done
