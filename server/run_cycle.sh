@@ -179,6 +179,17 @@ fi
 DONE_FLAG=$RUN/wrf/WRF_DONE
 rm -f "$DONE_FLAG"
 NP_WRF=$(( NPROC > 4 ? NPROC - 1 : NPROC ))   # one core left for making images
+# where every process of a stuck model is waiting (for finding the cause; never stops the cycle)
+stuck_report() {
+  local p
+  df -h . | tail -1; free -m | head -2; ls -l wrfrst_* 2>/dev/null
+  command -v gdb >/dev/null || sudo -n timeout 180 apt-get install -y -q gdb >/dev/null 2>&1
+  for p in $(pgrep -x wrf.exe); do
+    echo "---- wrf.exe $p: $(ps -o stat=,pcpu=,wchan= -p "$p")"
+    sudo -n timeout 60 gdb -p "$p" -batch -ex bt 2>/dev/null | grep '^#' | head -30
+  done
+  return 0
+}
 run_wrf() {
   cd "$RUN/wrf" || return 1
   if [ "${RESUME:-0}" = 1 ]; then
@@ -211,6 +222,7 @@ run_wrf() {
     # 5 h 40 min): no new line in its log for 25 minutes -> stop it and start it again, once
     local m quiet; m=$(stat -c %Y rsl.error.0000 rsl.out.0000 2>/dev/null | sort -n | tail -1); quiet=$(( $(date -u +%s) - ${m:-$t0} ))
     if [ "$quiet" -gt 1500 ] && [ $(( $(date -u +%s) - t0 )) -gt 1500 ]; then
+      stuck_report
       if [ $tries -ge 1 ]; then
         log "the model is stuck again ($quiet s without output): stopping it"
         pkill -f wrf.exe; sleep 20; break
@@ -220,12 +232,14 @@ run_wrf() {
       tail -n 5 rsl.error.0000 2>/dev/null
       pkill -f wrf.exe; sleep 20; wait $WPID 2>/dev/null
       mkdir -p stuck && mv -f rsl.* stuck/ 2>/dev/null
-      # 19 Dec 2026: the ECMWF east grid hung three times at the same model time (15:00, right after the
-      # first restart write) with the adaptive time step; the second start uses a fixed step instead
-      sed -i -e 's/use_adaptive_time_step = .true./use_adaptive_time_step = .false./' \
-             -e 's/^ time_step = [0-9]*,/ time_step = 36,/' namelist.input
-      log "second start with a fixed time step of 36 s"
-      timeout 20h mpirun --bind-to none -np "$NP_WRF" ./wrf.exe > wrf.out 2>&1 &
+      # 16, 19 and 22 Dec 2026: the hang is always in the 3 km nest's restart file (written straight after the
+      # outer grid's, at hour 3; reading it hung too, 12 Nov and 17 Dec). A fixed time step did not help
+      # (22 Dec). The second start passes messages over TCP instead of shared memory and writes the restart
+      # files every 5 hours, so not at the same model time (hour 15, the hand-over, is still written).
+      [ "${RESUME:-0}" = 1 ] || rm -f wrfrst_d0*   # half-written files of the stuck start
+      sed -i -e 's/^ restart_interval = 180,/ restart_interval = 300,/' namelist.input
+      log "second start: MPI over TCP, restart files every 5 hours"
+      timeout 20h mpirun --bind-to none --mca pml ob1 --mca btl self,tcp -np "$NP_WRF" ./wrf.exe > wrf.out 2>&1 &
       WPID=$!; t0=$(date -u +%s)
       continue
     fi
