@@ -927,10 +927,14 @@ def main():
         import river
         # the river pictures carry the days the river meets the warm event and the MJO signal (tabx fertility rows,
         # Fahad 16 Dec 2026): the night run draws them after tabx, the maps refresh now with the published rows
-        river_out = river.run(cycle, os.path.join(out, "fig"), log=lambda *a, **k: print(*a, flush=True),
-                              gfs_fields=gfs_fields, defer=True, use_icon=icon_ok)
-        if maps_only:
-            river.draw_rivers(river_fert_prev(out))
+        # already on the page from this same ICON run (iconmaps.py draws it the moment the run is complete, 22 Dec 2026)
+        if maps_only and icon_ok and icon_published(out) >= icon.run_for(cycle)[0]:
+            print("river: ICON run", icon.run_for(cycle)[0], "is already on the page", flush=True)
+        else:
+            river_out = river.run(cycle, os.path.join(out, "fig"), log=lambda *a, **k: print(*a, flush=True),
+                                  gfs_fields=gfs_fields, defer=True, use_icon=icon_ok)
+            if maps_only:
+                river.draw_rivers(river_fert_prev(out))
     except Exception as e:  # noqa: BLE001
         print("river failed:", repr(e), flush=True)
     if icon_ok:      # the ICON files of this run (~3 GB) leave the runner's disk; the grid index stays
@@ -1245,6 +1249,21 @@ def main():
                  **(__import__("jetmap").legends() if jet_out else {})},
         "marks": belt_marks, "tw": tw, "twf": twf, "ksa": ksa_out, "taifc": taifc_out, "taifc_gfs": taifc_gfs, "rsflow": rsflow_out, "jet": jet_out, "river": river_out, "belt_stack": os.path.exists(os.path.join(out, "fig", "belt_00.png")),
     }
+    # the runs behind the maps, so a newer map on the page is never replaced by an older one (pubmaps.py, 22 Dec 2026)
+    stamps = {"icon_cycle": "", "icon_w_cycle": "", "icon_w_gfs": ""}
+    try:
+        import ecmwf
+        if not maps_only and not ecmwf.available(cycle, 360):
+            ec_cycle = ""        # the early pass: the ECMWF run of this hour is not out, its maps are GFS
+        if icon_ok:
+            run_i = icon.run_for(cycle)[0]
+            if (river_out or {}).get("model") == "icon":
+                stamps["icon_cycle"] = run_i
+            if (taifc_out or {}).get("model") == "icon" and rsflow_out:
+                stamps.update(icon_w_cycle=run_i, icon_w_gfs=cycle)
+    except Exception as e:  # noqa: BLE001
+        print("map stamps failed:", repr(e)[:160], flush=True)
+    status.update(stamps, maps_cycle=cycle, ec_cycle=ec_cycle, icon_updated=status["updated"])
     try:
         cnt = {}
         for f in os.listdir(fig_dir):
@@ -1261,7 +1280,7 @@ def main():
         # the maps refresh stops here: maps.json holds the page keys, the workflow lays them (and the new pictures)
         # onto the latest published mjo.json, so the report of the night stays untouched
         m_ = {k: status[k] for k in MAP_KEYS if k in status}
-        m_.update(maps_updated=status["updated"], maps_cycle=cycle, ec_cycle=ec_cycle)
+        m_.update(maps_updated=status["updated"], maps_cycle=cycle, ec_cycle=ec_cycle, icon_updated=status["updated"], **stamps)
         json.dump(m_, open(os.path.join(out, "maps.json"), "w"), ensure_ascii=False, separators=(",", ":"))
         print("maps only: done,", len(m_), "keys", flush=True)
         return
@@ -1561,6 +1580,14 @@ def main():
     except Exception as e:  # noqa: BLE001
         print("river pictures failed:", repr(e), flush=True)
     print("done; surge days:", len(surge), "fit:", fit, flush=True)
+
+
+def icon_published(out):
+    """the ICON run behind the published river maps ("" when the page does not say)"""
+    try:
+        return json.load(open(os.path.join(out, "mjo.json"))).get("icon_cycle") or ""
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def river_fert_prev(out):
