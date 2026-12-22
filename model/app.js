@@ -3710,7 +3710,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   }
   $("p-mjo").addEventListener("click", (e) => { const b = e.target.closest(".mdl-sw button"); if (b) rivPick(b.dataset.ec); });
   const RIV_MODEL = () => { const m = M.st && RIV() && RIV().model; return m === "gfs" ? "النموذج الأمريكي" : /^icon/.test(m || "") ? "النموذج الألماني" : "النموذج الأوروبي"; };
-  // winds of the Red Sea maps from ICON since 19 Dec 2026 (rows carry wind: "icon"), the energy from src
+  // the Red Sea maps are GFS alone again (Fahad, 22 Dec 2026); rows of 19-22 Dec carry wind: "icon"
   const RS_SRC = (r) => r && r.wind === "icon"
     ? `الرياح فيها من النموذج الألماني والطاقة من ${r.src === "gfs" ? "الأمريكي" : "الأوروبي"}`
     : `من ${r && r.src === "gfs" ? "النموذج الأمريكي" : "النموذج الأوروبي"}`;
@@ -4369,9 +4369,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const nm = $("tcInner").querySelector(".kmap-names"); if (nm) nm.hidden = true;
       $("tcFig").src = `${CL}fig/rsf_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated + ((st.rsflow && st.rsflow.ver) || ""))}`;
       $("tcDayLabel").textContent = r.d ? dayLab(r.d) : "";
-      $("tcHint").textContent = "خريطة ساحلية، الرياح فيها من النموذج الألماني وحده إلى نهاية مداه (نحو أسبوع)، والطاقة من الأمريكي، متوسط ١٢ ظهرًا إلى ٦ مساءً: الأسهم المرجانية رياح جنوبية تصعد مع البحر، والفيروزية شمالية، والظل المرجاني طاقة عدم الاستقرار. الخط العنابي حيث تلتقيان فوق البحر، وما جنوبه يتغذى بهواء البحر الدافئ الرطب، والشريط أسفل الصورة يتتبع موضع الالتقاء يومًا بيوم على بوابات الساحل الثلاث. هي لتوقع السواحل وليست مؤشرًا للحمل فوق الجبال.";
-      $("tcNow").innerHTML = r.text ? `<div><b>${r.text[0]}${r.d && r.d > todayISO() ? " (توقع)" : ""}.</b></div>` + r.text.slice(1).map((x) => `<div>${x}.</div>`).join("")
-        + (r.src === "gfs" && r.wind !== "icon" ? "<div>(من النموذج الأمريكي لتعذّر الأوروبي)</div>" : "") : "<div>لا تتوفر بيانات لهذا اليوم.</div>";
+      $("tcHint").textContent = `خريطة ساحلية، ${RS_SRC(r)}، متوسط ١٢ ظهرًا إلى ٦ مساءً: الأسهم المرجانية رياح جنوبية تصعد مع البحر، والفيروزية شمالية، والظل المرجاني طاقة عدم الاستقرار. الخط العنابي حيث تلتقيان فوق البحر، وما جنوبه يتغذى بهواء البحر الدافئ الرطب، والشريط أسفل الصورة يتتبع موضع الالتقاء يومًا بيوم على بوابات الساحل الثلاث. هي لتوقع السواحل وليست مؤشرًا للحمل فوق الجبال.`;
+      $("tcNow").innerHTML = r.text ? `<div><b>${r.text[0]}${r.d && r.d > todayISO() ? " (توقع)" : ""}.</b></div>` + r.text.slice(1).map((x) => `<div>${x}.</div>`).join("") : "<div>لا تتوفر بيانات لهذا اليوم.</div>";
     };
     const setSlider = () => {   // the two views have their own days
       if (lay === "sea") { if (dayK === null) dayK = +$("tcDay").value || 0; $("tcDay").max = RS.rows.length - 1; $("tcDay").value = seaK; }
@@ -4736,7 +4735,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const show = () => convTimeline("tp", "rsc", R, rows, ver, (k, r, o) => {
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
       const mdl = r.src === "gfs" ? "من النموذج الأمريكي" : "من النموذج الأوروبي";
-      // the faint winds of this map come from ICON since 19 Dec 2026
+      // the faint winds came from ICON 19-22 Dec 2026 only
       const wnd = (t) => r.wind === "icon" ? t.replace("الخطوط الباهتة الرياح القريبة من السطح", "الخطوط الباهتة الرياح القريبة من السطح من النموذج الألماني") : t;
       if (o) {
         $("tpHint").textContent = wnd(H0).replace("من النموذج الأوروبي، أعلى قيمها بين ١٢ ظهرًا و٦ مساءً", "من النموذج الأمريكي في الساعة المعروضة بتوقيت مكة، كل ٣ ساعات ليلًا ونهارًا")
