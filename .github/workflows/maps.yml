@@ -49,7 +49,11 @@ jobs:
         run: |
           [ -n "${{ inputs.cycle }}" ] && { echo "go=yes" >> "$GITHUB_OUTPUT"; exit 0; }
           gfs() { curl -sf -m 30 "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.${1:0:8}/${1:8:2}/atmos/gfs.t${1:8:2}z.pgrb2.0p25.f384.idx" >/dev/null; }
-          ec() { curl -sf -m 90 --retry 6 "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/${1:0:8}/${1:8:2}z/ifs/0p25/oper/${1}0000-360h-oper-fc.index" >/dev/null; }
+          # AWS answers 503 for long spells (22 Dec 2026, 07:44 UTC: the complete 00 UTC run was taken for a missing one):
+          # Google's copy of the same files is asked too
+          ec() { local p="${1:0:8}/${1:8:2}z/ifs/0p25/oper/${1}0000-360h-oper-fc.index" u
+            for u in https://storage.googleapis.com/ecmwf-open-data https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com; do
+              curl -sf -m 60 --retry 3 "$u/$p" >/dev/null && return 0; done; return 1; }
           # the cycle of the current 6-hour slot: wait for it only when it is due within the hour (out ~4 h 40 min to
           # 5 h 30 min after the cycle); otherwise daily.py takes the newest complete cycle
           now=$(date -u +%s); slot=$(( now / 21600 * 21600 )); age=$(( (now - slot) / 60 )); T=$(date -u -d "@$slot" +%Y%m%d%H)

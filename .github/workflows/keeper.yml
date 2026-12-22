@@ -144,7 +144,7 @@ jobs:
               due=$(date -u -d "@$(( ($(date +%s) - 19200) / 21600 * 21600 ))" +%Y%m%d%H); why=""
               [ "$hg" \< "$due" ] && why="GFS $due"
               if [ -z "$why" ] && { [ "$he" \< "$half" ] || [ "$hr" \< "$half" ]; } && [ "$hg" \> "$half" -o "$hg" = "$half" ] \
-                 && curl -sfI -m 30 "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/$hd/${hh}z/ifs/0p25/oper/${half}0000-360h-oper-fc.index" >/dev/null; then why="ECMWF $half"; fi
+                 && { curl -sfI -m 30 "https://storage.googleapis.com/ecmwf-open-data/$hd/${hh}z/ifs/0p25/oper/${half}0000-360h-oper-fc.index" >/dev/null || curl -sfI -m 30 "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/$hd/${hh}z/ifs/0p25/oper/${half}0000-360h-oper-fc.index" >/dev/null; }; then why="ECMWF $half"; fi
               if [ -n "$why" ] && [ "$(since maps.yml)" -gt 7200 ]; then
                 echo "$(date -u +%H:%M) maps of $why missing (page has GFS $hg, ECMWF $he, its river $hr): starting maps.yml"
                 post actions/workflows/maps.yml/dispatches '{"ref":"main"}' || echo "dispatch failed"
