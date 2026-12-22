@@ -47,7 +47,7 @@ def latest_full(t0, tries=4):
     for _ in range(tries):
         c = t.strftime("%Y%m%d%H")
         try:
-            _get(_url_real(c, 360) + ".index", tries=2)
+            _get(_url_real(c, 360) + ".index", tries=3)
             return c
         except Exception:  # noqa: BLE001
             t -= timedelta(hours=12)
