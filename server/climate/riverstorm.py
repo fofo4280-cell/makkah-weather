@@ -358,13 +358,14 @@ def draw_panel(fig, rect, days, peak, mean, k, fam, F):
              ha="right", va="bottom", fontsize=7, color="#33414f", family=fam)
 
 
+CYC = ""            # the run named under the picture's title (river.py sets it before the pictures)
 NEW_DESIGN = True   # 16 Dec 2026: our own coral & teal design (rivdesign.storm_map, Fahad «انشر»)
 
 
 def draw(path, p, lat, lon, land, series, now, mag=None, gate=None, width_px=1400, daily=False):
     if NEW_DESIGN:
         import rivdesign
-        return rivdesign.storm_map(path, p, lat, lon, land, mag, series, now, gate, daily=daily)
+        return rivdesign.storm_map(path, p, lat, lon, land, mag, series, now, gate, cycle_txt=CYC, daily=daily)
     return draw_old(path, p, lat, lon, land, series, now, mag, gate, width_px)
 
 

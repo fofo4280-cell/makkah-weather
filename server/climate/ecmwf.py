@@ -20,6 +20,8 @@ EC = "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"
 # the same files (same bytes, same .index offsets) on ECMWF's own server: used when the AWS copy does not answer
 # (night of 19 Nov 2026: AWS did not answer for ~6 min and the Kingdom maps fell back to GFS)
 MIRROR = "https://data.ecmwf.int/forecasts"
+# and the copy on Google Cloud: AWS answers 503 (SlowDown) for long spells (22 Dec 2026)
+GCS = "https://storage.googleapis.com/ecmwf-open-data"
 # GFS pattern (regex searched in the GFS line) -> (IFS param, level, scale, offset)
 MAP = [(r":RH:(\d+) mb:", "r", 1.0), (r":TMP:(\d+) mb:", "t", 1.0), (r":UGRD:(\d+) mb:", "u", 1.0),
        (r":VGRD:(\d+) mb:", "v", 1.0), (r":HGT:(\d+) mb:", "gh", 1.0), (r":SPFH:(\d+) mb:", "q", 1.0),
@@ -54,7 +56,7 @@ def latest_full(t0, tries=4):
 
 def _get(url, rng=None, tries=8):
     for k in range(tries):
-        u = url if k % 2 == 0 else url.replace(EC, MIRROR)      # alternate AWS and ECMWF's own server
+        u = url.replace(EC, (EC, MIRROR, GCS)[k % 3])      # AWS, ECMWF's own server, Google's copy in turn
         try:
             req = urllib.request.Request(u, headers={"Range": "bytes=%d-%d" % rng} if rng else {})
             with urllib.request.urlopen(req, timeout=60) as r:
