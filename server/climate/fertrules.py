@@ -96,16 +96,17 @@ def read(st, d0):
         r_now = next((r for r in wce.get("rows") or [] if r.get("core") is not None and _d(r["d"]) >= d0), None)
         cnow = (float(r_now["core"]) if r_now else next((c for d, c in reversed(ser) if d <= d0), ser[0][1])) % 360
         lw = lambda x: f"{ar(int(round(x)))} شرقًا" if x <= 180 else f"{ar(int(round(360 - x)))} غربًا"
+        at = "متوقع اليوم عند" if r_now else "عند"      # the run's value for today; the top box gives the last analysed day
         if cr and cr[-1] <= d0:
             s2, c2 = f"عبر يوم {_ard(cr[-1])}، والنافذة {_span(cr[-1] + timedelta(days=2), cr[-1] + timedelta(days=11))}", True
         elif cr:
-            s2, c2 = (f"القلب الآن عند {lw(cnow)}، ويتوقع النموذج عبوره قرابة {_ard(cr[-1])} "
+            s2, c2 = (f"القلب {at} {lw(cnow)}، ويتوقع النموذج عبوره قرابة {_ard(cr[-1])} "
                       "(والعبور الفعلي يأتي عادة أبكر من موعد النموذج)"), True
         elif TRIG <= cnow < TRIG + 110:
             s2, c2 = f"القلب شرق ١٦٠ عند {lw(cnow)}", True
         else:
             far = max((c % 360 for d, c in ser if d >= d0), default=cnow)
-            s2 = (f"القلب عند {lw(cnow)}، ولا يعبر ١٦٠ في مدى التوقع"
+            s2 = (f"القلب {at} {lw(cnow)}، ولا يعبر ١٦٠ في مدى التوقع"
                   + (f" (يبلغ {lw(far)})" if far - cnow >= 10 else ""))
     got1.append(c2)
     out.append(["القلب يعبر خط ١٦٠ شرقًا", s2])
