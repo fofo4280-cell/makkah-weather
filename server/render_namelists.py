@@ -110,7 +110,9 @@ def nml_input(start, nlev, nsoil, max_dom=None):
          row("frames_per_outfile", [1] * n),
          f" restart = {tf(rst is not None)},", f" restart_interval = {180 if stop is not None else 100000},",
          " write_hist_at_0h_rst = .false.,", " override_restart_timers = .true.,",
-         " io_form_history = 2,", " io_form_restart = 2,", " io_form_input = 2,", " io_form_boundary = 2,",
+         # restart files in pieces, one per process (102): gathering the 3 km nest's fields on one process to write or
+         # read a single file is where the model hung (12 Nov - 22 Dec 2026); both parts use the same processes
+         " io_form_history = 2,", " io_form_restart = 102,", " io_form_input = 2,", " io_form_boundary = 2,",
          " nwp_diagnostics = 1,", " debug_level = 0,", "/", "",
          "&domains",
          f" time_step = {CFG['time_step']},", " time_step_fract_num = 0,", " time_step_fract_den = 1,",
