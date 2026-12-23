@@ -5,6 +5,7 @@
 # A run too long for one runner is split over two: SWRF_STOP_H=N makes the first stop at hour N, writing
 # restart files every hour and leaving the newest good ones in $RUN/handoff.txt; RESUME=1 (with FORCE_CYCLE)
 # makes the second go on from the restart files already placed in $RUN/wrf, skipping GFS, WPS and real.
+export SWRF_EC_LAG=6   # test only
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/lib.sh"
