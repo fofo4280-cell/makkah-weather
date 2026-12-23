@@ -12,10 +12,10 @@ case "${1:-}" in
     [ -n "$f" ] || { echo "no handoff: the first part did not leave restart files"; exit 0; }
     RUN=$(dirname "$f"); CYC=$(basename "$RUN"); R=$(cat "$f")
     T=$(date -u -d "${CYC:0:8} ${CYC:8:2}:00 $R hours" +%Y-%m-%d_%H:%M:%S)
-    ls "$RUN"/wrf/wrfrst_d0?_"$T" >/dev/null || { echo "restart files of $T missing"; exit 1; }
+    ls "$RUN"/wrf/wrfrst_d0?_"$T"_* >/dev/null || { echo "restart files of $T missing"; exit 1; }
     rm -rf "$H"; mkdir -p "$H"
     echo "$CYC" > "$H/cycle"
-    tar -cf "$H/state.tar" -C "$RUN/wrf" levels.txt wrfbdy_d01 $(cd "$RUN/wrf" && ls wrfrst_d0?_"$T") \
+    tar -cf "$H/state.tar" -C "$RUN/wrf" levels.txt wrfbdy_d01 $(cd "$RUN/wrf" && ls wrfrst_d0?_"$T"_*) \
         -C "$WEB" data
     echo "handoff of $CYC at hour $R: $(du -sh "$H/state.tar" | cut -f1)"
     ;;
