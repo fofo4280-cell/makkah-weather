@@ -195,7 +195,7 @@ run_wrf() {
   if [ "${RESUME:-0}" = 1 ]; then
     find . -maxdepth 1 -type l -delete
     link_wrf_files
-    local r0; r0=$(ls wrfrst_d01_* 2>/dev/null | sort | tail -1)
+    local r0; r0=$(ls wrfrst_d01_*_0000 2>/dev/null | sort | tail -1)
     [ -n "$r0" ] && [ -s wrfbdy_d01 ] && [ -s levels.txt ] || { log "restart files missing"; return 1; }
     export SWRF_RESTART_H; SWRF_RESTART_H=$(hour_of "$r0")
     log "going on from the restart files of hour $SWRF_RESTART_H"
@@ -255,7 +255,7 @@ run_wrf() {
     publish_log rsl.error.0000 wrf_rsl 80
     # first part of a split run: keep only the two newest sets of restart files
     if [ -n "${SWRF_STOP_H:-}" ]; then
-      ls wrfrst_d01_* 2>/dev/null | sort | head -n -2 | while read -r f; do rm -f wrfrst_d0?_"${f#wrfrst_d01_}"; done
+      ls wrfrst_d01_*_0000 2>/dev/null | sort | head -n -2 | while read -r f; do f=${f#wrfrst_d01_}; rm -f wrfrst_d0?_"${f%_0000}"_*; done
     fi
   done
   wait $WPID; local rc=$?
@@ -277,7 +277,7 @@ if [ -n "${SWRF_STOP_H:-}" ]; then
   if [ $WRF_OK = 1 ]; then
     HANDOFF=$SWRF_STOP_H
   else   # stopped early: the newest restart time the model got past
-    for f in $(ls wrfrst_d01_* 2>/dev/null | sort -r); do
+    for f in $(ls wrfrst_d01_*_0000 2>/dev/null | sort -r); do
       h=$(hour_of "$f")
       ls wrfout_d01_"$(date -u -d "${CYC:0:8} ${CYC:8:2}:00 $(( h + 1 )) hours" +%Y-%m-%d_%H)":* >/dev/null 2>&1 && { HANDOFF=$h; break; }
     done
