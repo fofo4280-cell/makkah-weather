@@ -91,6 +91,7 @@ def read(st, d0):
         try:
             import wheel as WH
             cr = [d for d in WH._tm_cross(ser, TRIG) if d + timedelta(days=11) >= d0]
+            cr = [WH.pick_cross(cr, d0)] if cr else []
         except Exception:  # noqa: BLE001
             cr = []
         r_now = next((r for r in wce.get("rows") or [] if r.get("core") is not None and _d(r["d"]) >= d0), None)

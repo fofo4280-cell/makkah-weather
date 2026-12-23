@@ -330,6 +330,14 @@ def _tm_cross(ser, X):
     return out
 
 
+def pick_cross(cr, d0):
+    """the one crossing the whole report speaks of, as the box at the top (alert): the latest that has happened, else
+    the FIRST forecast one. A run that takes the core back west and over the line again gave two dates (23 Dec 2026:
+    27 Dec in the box, 6 Jan in section 5)"""
+    done = [d for d in cr if d <= d0]
+    return done[-1] if done else cr[0]
+
+
 def timing(st, d0):
     """the measured timing rule on the core's analysed days + this run's forecast: {"p": sentence, "kind", "a", "b"}
     or None when the core is unknown"""
@@ -349,7 +357,7 @@ def timing(st, d0):
     tail = " وأي موعد أبعد من أسبوعين ترقّب لا توقع."
     trig = [d for d in _tm_cross(ser, TM_TRIG) if d + timedelta(days=11) >= d0]
     if trig:
-        c = trig[-1]
+        c = pick_cross(trig, d0)
         a, b, pk = c + timedelta(days=2), c + timedelta(days=11), c + timedelta(days=8)
         t = (f"وفي التوقيت: {when(c)} قلب الحدث الدافئ خط ١٦٠ شرقًا {'يوم' if c <= d0 else 'قرابة'} {_ard(c)}، وهذه "
              f"إشارة الإطلاق: تاريخيًا يبدأ أثره علينا بعد يومين ويبلغ ذروته بعد ثمانية أيام، فالنافذة من {_ard(a)} إلى "
