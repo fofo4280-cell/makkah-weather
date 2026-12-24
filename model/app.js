@@ -1140,7 +1140,7 @@
     buildFrames(true);
     drawChips(); drawRects(); showFrame();
     const d = S.man && S.man.domains[id];
-    if (fit && d && d.bounds) map.fitBounds(d.bounds, { padding: [10, 10] });
+    if (fit && d && d.bounds) map.fitBounds(d.bounds, innerWidth >= 1000 ? { paddingTopLeft: [10, 10], paddingBottomRight: [10, 90] } : { padding: [10, 10] });
   }
 
   // the current domain if it has the product, otherwise the first that does
@@ -5221,7 +5221,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       if (!first || fit) return;   // a new frame keeps the place the reader scrolled to
       first = false;
       // about two and a half phone widths, never beyond the picture's own pixels, and never shorter than the screen allows
-      const w = Math.min(im.naturalWidth, Math.max(innerWidth, Math.round(innerWidth * 2.5)));
+      const w = Math.min(im.naturalWidth, innerWidth >= 1000 ? innerWidth - 40 : Math.round(innerWidth * 2.5));
       im.style.width = w + "px";
       sc.scrollLeft = 0; sc.scrollTop = 0;   // from the start of the time axis
     };
@@ -5941,7 +5941,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("menu").hidden = !on; $("menuBtn").classList.toggle("open", on); $("menuBtn").setAttribute("aria-expanded", on);
   }
   $("menuBtn").onclick = () => menuShow($("menu").hidden);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") menuShow(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { menuShow(false); zoomClose(); } });
   document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {
     menuShow(false);
     document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));

@@ -397,3 +397,8 @@ Fahad: «هل تستطيع إضافة الأوروبي بجانبها للمقا
   verdict box names the other model's value for the same day. `RIV()` = the river block of the chosen model.
 - The picture of each storm map now names its run. ecmwf.py tries Google's copy of the open data after AWS and ECMWF.
 - **22 Dec 2026 (Fahad «ضع تنبيه القلب في التقرير كل ليلة مرة، ضعها في أعلى التقرير»)**: the box is now there EVERY night. Before a real crossing: «متابعة القلب: لم يعبر خط ١٦٠ شرقًا بعد» (last analysed core longitude and distance to 160E, this run's forecast crossing, stays east or falls back after it, onset/peak if it comes true, what decides). Analysed = hist days up to the run's date and before the report's day. Crossing test `wheel._cross160` = the watchdog's core160.py (a day at 80-160E then a day at 160E-100W). `_tm_cross` jump guard 30 -> 45 degrees (GFS 22 Dec: 140E -> 175E in one day) so section 5 agrees. PRs saudi-wrf #460, -next #461.
+
+### عرض اللابتوب (٢٤ ديسمبر ٢٠٢٦)
+- كل قواعد الشاشة العريضة في آخر `model/style.css` داخل `@media (min-width: 1000px)`؛ الجوال لا يتأثر بها.
+- بطاقة الخريطة تحمل الصنف `mw`: الخريطة يسارًا، والأزرار والشريط والحكم يمينًا. أي بطاقة خريطة جديدة: أضف `mw` ونسبة عرضها إلى ارتفاعها `--ar`.
+- الأقسام الثلاثة ظاهرة في الرأس بدل زر القائمة، وعرض التقرير محدود بسطر مريح للقراءة.

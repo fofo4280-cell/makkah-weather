@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261222rs1">
+<link rel="stylesheet" href="style.css?v=20261224lap1">
 </head>
 <body>
 <div class="app">
@@ -87,7 +87,7 @@
           <ul class="nw-why" id="nwWhy"></ul>
           <p class="hint" id="nwNote">الجواب نفسه في التقرير اليومي، ويتجدد كل ليلة.</p>
         </div>
-        <div data-sec="src" class="card" id="ocCard" hidden>
+        <div data-sec="src" class="card mw" id="ocCard" hidden>
           <h3>الصورة الجامعة للتذبذب</h3>
           <div class="figwrap" dir="ltr"><a id="ocLink" target="_blank" rel="noopener"><img loading="lazy" id="ocFig" data-fit="1" alt="الصورة الجامعة: الحدث الدافئ والبارد وقرص الأطوار وأشرطة القطاعات وقوة الإشارة" style="width:100%"></a></div>
           <p class="pool-swipe">اضغط الصورة لتفتح بملء الشاشة مع زر التشغيل، وأدر الهاتف أفقيًا لرؤية أوضح.</p>
@@ -100,7 +100,7 @@
           <p class="hint">في الشريط العلوي أرقام اليوم: الطور وقوته وموقع قلب الحدث الدافئ وقلب الحدث البارد. الخريطة تبين أين يلتقي الهواء ويصعد حول خط الاستواء (المرجاني يساعد على السحب، والفيروزي يكبتها)، وتحتها قيمة كل قطاع من القطاعات الأربعة. في الأسفل قرص الأطوار من العجلة المختبرة نفسها (الأطوار الداعمة لنا بالفيروزي)، وأشرطة القطاعات لتشغيلة النموذج الأمريكي يسير فيها الزمن من اليسار إلى اليمين، وتحتها قوة الإشارة لكل يوم ورقم طوره. حرّك الشريط لترى الأيام.</p>
         </div>
         <div data-sec="src" class="card" id="mjoNow"><p class="muted">جارٍ التحميل…</p></div>
-        <div data-sec="src" class="card" id="phCard">
+        <div data-sec="src" class="card mw" id="phCard">
           <h3>مخطط أطوار التذبذب</h3>
           <p id="mjoPhaseChip" class="osc-chip" hidden></p>
           <div id="mjoPhase"></div>
@@ -118,13 +118,13 @@
             <p class="hint">نسبة المطر إلى المعتاد حين يكون التذبذب نشطًا (السعة ١ فأكثر)، من ٢٥ سنة (٢٠٠١ إلى ٢٠٢٥)، والموسم من نوفمبر إلى أبريل، واختر المنطقة من الأزرار: الجنوب الغربي ومنطقة مكة لكل منهما طابع خاص بسبب التضاريس، وبقية المملكة متشابهة في استجابتها. الأزرق فوق المعتاد بوضوح، والخافت دونه. الأطوار ٧ و٨ و١ داعمة، و٢ داعم ضعيف، و٣ إلى ٦ كابحة، وهذا يوافق دراسة المزروعي (٢٠٢٣) على محطات المملكة. استثناء يستحق المتابعة: الطور ٣ في نوفمبر وديسمبر رفع مطر الجنوب الغربي إلى نحو ١٨٧٪، والعينة صغيرة. وفي الصيف (يونيو إلى سبتمبر) يبقى الطور ٨ أقوى الداعمين في منطقة مكة (نحو ١٨٢٪) والجنوب الغربي (نحو ١٢٧٪). عمودا مايو وأكتوبر والصيف محسوبان على أيام المطر ١ ملم فأكثر لأن المطر فيهما خفيف ونادر، والشرطة حيث المطر أندر من أن يُقرأ.</p>
           </div>
         </div>
-        <div data-sec="src" class="card" id="hovCard" hidden>
+        <div data-sec="src" class="card mw" id="hovCard" hidden>
           <h3>مخطط هوفمولر الرباعي: تباين الحدث الدافئ والبارد</h3>
           <p class="pool-read" id="hovRead"></p>
           <div class="figwrap" dir="ltr" style="position:relative"><img loading="lazy" id="hovFig" alt="مخطط هوفمولر الرباعي" style="width:100%"><div id="hovMark" hidden style="position:absolute;height:0;border-top:2px solid #e05a47;pointer-events:none"><span id="hovMarkLab" style="position:absolute;right:0;top:-18px;font-size:11px;background:#e8a33d;color:#111;padding:0 5px;border-radius:4px"></span></div></div>
           <p class="hint">يبيّن أين يتجه الدفء حول خط الاستواء خلال أيام التوقع: كل صف يوم، وكل خانة قيمة القطاع ذلك اليوم، بسبع درجات ثابتة لا تتغير من ليلة إلى أخرى: المرجاني دفء يساعد على السحب، والفيروزي برودة، والفاتح محايد. الخط المتقطع يفصل جانب المحيط الهندي عن جانب الهادئ والأطلسي: حين يغادر الدفء جانب الهندي إلى الجانب الآخر يكون الأسبوع بعد ٧ إلى ١٠ أيام أكثر مطرًا عندنا (الباب الأول)، وحين تدفأ خانة أفريقيا وغرب الهندي يأتي المطر معها في أيامها إذا وصلها أخدود (الباب الثاني). والخط البرتقالي اليوم المختار.</p>
         </div>
-        <div data-sec="src" class="card" id="coreCard" hidden>
+        <div data-sec="src" class="card mw" id="coreCard" hidden>
           <h3>قلب التذبذب: بنيته وموجاته</h3>
           <p class="pool-read" id="coreRead"></p>
           <div class="figwrap" dir="ltr"><img loading="lazy" id="coreFigS" alt="بنية قلب التذبذب" style="width:100%"></div>
@@ -140,7 +140,7 @@
           </div>
           <p class="hint">اليوم الأول: السحب الركامية في آخر ٢٤ ساعة من تحليلات جي إف إس، وبعده حرّك الشريط لترى الأيام القادمة من توقع جي إف إس حتى ١٥ يومًا، وكلما اشتد اللون كان الحمل أعمق. الخط الأصفر مركز غلاف التذبذب من مؤشرنا في ذلك اليوم، والخط الأبيض المتقطع الخافت مركز نبض التذبذب للمقارنة (في اليوم الأول فقط). الأسهم على خط الاستواء شذوذ الرياح عند ٨٥٠: إلى اليمين غربية، وإلى اليسار شرقية. ما بعد اليوم السابع أقل ثقة. أطوارنا الداعمة للأمطار الواسعة على المملكة ٧ و٨ و١، أي حين يبتعد الحمل شرقًا إلى غرب المحيط الهادئ ثم يعود إلى أفريقيا. تتحدث كل ليلة، والمس أي موضع فيها لترى خط العرض وخط الطول.</p>
         </div>
-        <div data-sec="src" class="card" id="poolCard" hidden>
+        <div data-sec="src" class="card mw" id="poolCard" hidden>
           <h3>الحوض الدافئ والتذبذب: الحدث الدافئ والبارد حول الكرة</h3>
           <div class="seg" id="poolLayer">
             <button data-l="lwG" class="on">الحدث</button><button data-l="wce">القلب</button><button data-l="lwGd">تغير ٢٤ ساعة</button><button data-l="lwg">تغير الأسبوع</button><button data-l="lwc">طاقة الحمل</button>
@@ -212,7 +212,7 @@
           <p id="tvStripLine" style="margin:.6em 0 0;font-weight:600"></p>
           <p class="hint">الشريط خط الاستواء من أفريقيا إلى الأمريكتين. الأزرق حيث يدعم قلب التذبذب أمطار المملكة، والرمادي حيث لا يدعمها. النقطة البيضاء القلب اليوم، والسهم اتجاه حركته من راصد حركة القلب. النقاط الكهرمانية موضعه المتوقع كل ثلاثة أيام حتى خمسة عشر يومًا، والحلقة المتقطعة يوم يضعف فيه بلا موضع واضح. من مؤشرنا المداري.</p>
         </div>
-        <div data-sec="src" class="card" id="twCard" hidden>
+        <div data-sec="src" class="card mw" id="twCard" hidden>
           <h3>موجات كلفن وعائلة روسبي عند ٢٠٠ هكتوباسكال</h3>
           <div class="figwrap tw-scroll" dir="ltr">
             <div class="tw-panel"><h4>عائلة روسبي، متجهة غربًا</h4><div class="tw-stage" data-k="twr"><img loading="lazy" alt="عائلة روسبي"><img loading="lazy" alt=""></div></div>
@@ -224,7 +224,7 @@
           </div>
           <p class="hint">المرجاني فوق المملكة يساعد على الأمطار (تباعد في الأعلى)، والفيروزي يكبتها. روسبي تتحرك غربًا وكلفن شرقًا، فحرّك الشريط لترى متى يصل المرجاني. والبطاقات أعلى الخريطة حال المملكة وأقوى دعم وأقوى كبت على الحزام الاستوائي، والأعمدة تحتها كل قطاع منه. آخر الأيام أقل ثقة.</p>
         </div>
-        <div data-sec="river" class="card" id="rivCard" hidden>
+        <div data-sec="river" class="card mw" id="rivCard" hidden>
           <h3>النهر الجوي من بحر العرب</h3>
           <div class="seg" id="rivMode" hidden><button data-m="r" class="on">النهر الجوي على خط الاستواء</button><button data-m="k">السعودية</button></div>
           <div class="figwrap" dir="ltr"><img loading="lazy" id="rivFig" alt="النهر الجوي" style="width:100%;display:block;border-radius:12px"></div>
@@ -247,7 +247,7 @@
           </div>
           <p class="hint" id="rivttHint">اختر المنطقة، والمس أي مدينة لترى موعد وصول النهر وذروته ومدة بقائه. مثل لوحة مواعيد القطارات: لكل مدينة في الغرب، متى يصل النهر الجوي (من النموذج الأوروبي كل ٦ ساعات بتوقيت مكة)، والرقم داخل الشريط ذروة شدته، والرقم بعده عدد ساعات بقائه. الفيروزي الفاتح نهر ضعيف من ١٥٠، والفيروزي نهر من ٢٥٠، والرملي قوي من ٤٠٠، والمرجاني شديد من ٦٠٠. والنهر وقود فقط، لا يمطر إلا مع رافع.</p>
         </div>
-        <div data-sec="river" class="card" id="rstCard" hidden>
+        <div data-sec="river" class="card mw" id="rstCard" hidden>
           <h3>العواصف الرعدية على مسار النهر</h3>
           <div class="figwrap" dir="ltr"><img loading="lazy" id="rstFig" alt="العواصف الرعدية على مسار النهر" style="width:100%;display:block;border-radius:12px"></div>
           <div id="rstNow" class="ksa-low"></div>
@@ -257,7 +257,7 @@
           </div>
           <p class="hint" id="rstHint">من النموذج الألماني وحده، لكل يوم كامل بتوقيت جرينتش إلى نهاية مداه (نحو أسبوع). المعادلة نفسها دُرّبت على مكونات النموذج الأوروبي، وتُطبَّق الآن على مكونات الألماني، فتُقرأ أرقامها تقريبية حتى نتحقق منها على الحالات القادمة. الألوان احتمال عاصفة رعدية شديدة: مطر ٢٠ ملم فأكثر خلال ٢٥ كم في اليوم، من مكونات العاصفة في النموذج (مطر اليوم، وطاقة عدم الاستقرار، وقص الرياح، والرطوبة في ٧٠٠ و٥٠٠، وحرارة ٥٠٠، والتضاريس، والموسم)، مدرَّبة على المطر المرصود بالأقمار الصناعية. الخطوط الزرقاء حدود النهر الجوي. واللوحة تحت الخريطة تتبع ساحل الحجاز في ثلاثة قطاعات: الشمال (ضباء والوجه وتبوك) والوسط (أملج وينبع ورابغ) والجنوب (جدة ومكة والليث)، بأعلى احتمال في كل قطاع، والشريط الأزرق الباهت خلفها يوم يبلغ فيه النهر ساحل الحجاز. دُرّب على ٣٠١ يوم واختُبر على ٨٤ يومًا لاحقة لم يرها (سبتمبر إلى نوفمبر ٢٠٢٦)، فميّز أماكن العواصف الشديدة بدقة عالية (٠٫٩٥ من ١)، واحتماله صادق: ما قال عنه ٣٠ إلى ٥٠٪ حدث فعلًا ٤٥٪، وما قال عنه ٥٠٪ فأكثر حدث ٦٦٪. هذا الاختبار لليوم التالي، وتقل الدقة كلما ابتعد اليوم.</p>
         </div>
-        <div data-sec="river" class="card" id="rsCard" hidden>
+        <div data-sec="river" class="card mw" id="rsCard" hidden>
           <h3>تدفق البحر الأحمر نحو السواحل</h3>
           <div class="seg" id="rsMode" hidden><button data-m="h" class="on">كل ٣ ساعات</button><button data-m="d">خلاصة العصر</button></div>
           <div class="figwrap" dir="ltr"><img loading="lazy" id="rsFig" alt="تدفق البحر الأحمر" style="width:100%;display:block;border-radius:12px"></div>
@@ -269,7 +269,7 @@
           </div>
           <p class="hint" id="rsHint"></p>
         </div>
-        <div data-sec="river" class="card" id="tpCard" hidden>
+        <div data-sec="river" class="card mw" id="tpCard" hidden>
           <h3>توغّل طاقة الحمل من البحر الأحمر</h3>
           <div class="seg" id="tpMode" hidden><button data-m="h" class="on">كل ٣ ساعات</button><button data-m="d">خلاصة العصر</button></div>
           <div id="tpNow" class="ksa-low tp-now"></div>
@@ -308,7 +308,7 @@
           <div id="mjoPw" class="pw-scroll"></div>
           <p class="hint">الماء القابل للهطول في كل منطقة نسبة إلى معدله فيها في هذا الوقت من السنة، <span class="pw-src">من توقع جي إف إس</span>. اسحب الجدول لترى الأيام الخمسة عشر. يُكتب تقرير المد الرطوبي حين يتجاوز ١٥٠٪ فوق إقليم واسع.</p>
         </div>
-        <div data-sec="river" class="card" id="ksaCard" hidden>
+        <div data-sec="river" class="card mw" id="ksaCard" hidden>
           <h3>خرائط الرطوبة فوق المملكة</h3>
           <div class="seg" id="ksaMode" hidden><button data-m="h" class="on">بالساعات</button><button data-m="d">٣ عصرًا</button></div>
           <div class="seg" id="ksaLayer">
@@ -327,7 +327,7 @@
           </div>
           <p class="hint" id="ksaHint"></p>
         </div>
-        <div data-sec="resp" class="card" id="waveCard">
+        <div data-sec="resp" class="card mw" id="waveCard">
           <h3>موجات روسبي في الطبقة الوسطى</h3>
           <div class="mapv" id="waveV" hidden></div>
           <div class="figwrap" id="waveWrap" dir="ltr"><a id="waveLink" target="_blank" rel="noopener"><div class="wv-stage"><img loading="lazy" id="waveFig" alt="خريطة موجات روسبي"><img loading="lazy" alt=""></div></a></div>
@@ -340,7 +340,7 @@
           <div id="waveList"></div>
           <p class="hint">ارتفاعات ٥٠٠ هكتوباسكال (٥٫٥ كم) بعد إبقاء الموجات السينوبتيكية فقط (الأرقام الموجية ٤ إلى ٨) من توقع جي إف إس. الفيروزي منخفضات وأخاديد بخطوط متقطعة، والمرجاني مرتفعات، وكل خط ثلاثون مترًا. والأعمدة تحت الخريطة قيمة الموجة فوق مدن المملكة. وفوق كل مركز قيمته بالمتر. الأسهم المنحنية تتبع دوران الرياح حول كل مركز: عكس عقارب الساعة حول المنخفض ومعها حول المرتفع. اسحب الخريطة يمينًا ويسارًا، أو المس أي موضع فيها لترى خط العرض وخط الطول.</p>
         </div>
-        <div data-sec="resp" class="card" id="jetCard" hidden>
+        <div data-sec="resp" class="card mw" id="jetCard" hidden>
           <h3>التيار النفاث ومناطق الرفع</h3>
           <div class="seg" id="jetMode" hidden><button data-m="h" class="on">كل ٣ ساعات</button></div>
           <div class="figwrap" dir="ltr"><img loading="lazy" id="jetFig" alt="التيار النفاث ومناطق الرفع" style="width:100%;display:block;border-radius:12px"></div>
@@ -391,7 +391,7 @@
           <div class="figwrap" dir="ltr"><a id="tx_yesterday_a" target="_blank" rel="noopener"><img loading="lazy" id="tx_yesterday_img" alt="أمس بين التوقع والواقع" style="width:100%;display:block;border-radius:12px"></a></div>
           <p class="hint">خريطة توقعنا في تقرير منتصف الليل لآخر يوم اكتمل رصده، بجانب المطر المرصود بالقمر الصناعي في المناطق الثلاثين (البحر والساحل والبر). تُعد المنطقة ممطرة إذا نال ٣٪ منها ملمًا فأكثر. الإطار الأخضر إصابة، والأحمر المتقطع مطر فاتنا، والأصفر المتقطع إنذار لم يتحقق. وتحتها توقيت كل منطقة: الصف البرتقالي ساعات توقعنا، والأزرق ساعات المطر المرصود.</p>
         </div>
-        <div data-sec="report" class="card" id="ktCard" hidden>
+        <div data-sec="report" class="card mw" id="ktCard" hidden>
           <h3>الحرارة فوق المملكة</h3>
           <div class="seg" id="ktLayer">
             <button data-l="kt2" class="on">الحرارة السطحية</button><button data-l="kt5">حرارة ٥٠٠</button>
@@ -408,7 +408,7 @@
           </div>
           <p class="hint" id="ktHint"></p>
         </div>
-        <div data-sec="report" class="card" id="kwCard" hidden>
+        <div data-sec="report" class="card mw" id="kwCard" hidden>
           <h3>الرياح</h3>
           <div class="seg" id="kwLayer">
             <button data-l="7" class="on">٧٠٠ هكتوباسكال</button><button data-l="5">٥٠٠ هكتوباسكال</button>
@@ -425,7 +425,7 @@
           </div>
           <p class="hint" id="kwHint"></p>
         </div>
-        <div data-sec="report" class="card" id="tcCard" hidden>
+        <div data-sec="report" class="card mw" id="tcCard" hidden>
           <h3>تصادم الرياح السطحية</h3>
           <div class="seg" id="tcLayer">
             <button data-l="day" class="on">تصادم الرياح</button><button data-l="line">الخط الزمني</button><button data-l="sea" hidden>تدفق البحر الأحمر</button>
@@ -514,7 +514,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261222rs1"></script>
+<script src="app.js?v=20261224lap1"></script>
 <script src="mapvideo.js?v=20261220ic1"></script>
 <script src="compmaps.js?v=20261220ic2"></script>
 </body>
