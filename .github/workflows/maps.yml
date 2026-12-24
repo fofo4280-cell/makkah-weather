@@ -61,6 +61,11 @@ jobs:
           else for i in $(seq 1 110); do gfs "$T" && { echo "GFS $T ready"; break; }; sleep 60; done; fi
           G=""; for k in 0 1 2 3 4; do c=$(date -u -d "@$(( slot - k * 21600 ))" +%Y%m%d%H); gfs "$c" && { G=$c; break; }; done
           E=""; h=$(date -u -d "${G:0:8} ${G:8:2}:00" +%s); h=$(( h / 43200 * 43200 ))
+          # the keeper starts this run the minute the ECMWF run is out; its files can answer "missing" a moment later
+          # (24 Dec 2026, 07:35 UTC: skipped, the next try came 2 h later): when it is due, ask again for up to 10 min
+          if [ $(( (now - h) / 60 )) -ge 445 ]; then
+            c=$(date -u -d "@$h" +%Y%m%d%H); for i in $(seq 1 10); do ec "$c" && break; echo "ECMWF $c not there yet"; sleep 60; done
+          fi
           for k in 0 1 2; do c=$(date -u -d "@$(( h - k * 43200 ))" +%Y%m%d%H); ec "$c" && { E=$c; break; }; done
           have=$(curl -sf -m 30 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${{ inputs.target || 'climate-data' }}/mjo.json?$(date +%s)" | python3 -c "
           import json,sys; b=json.load(sys.stdin); c=b.get('maps_cycle') or b.get('cycle','')
