@@ -27,7 +27,7 @@ concurrency:
 jobs:
   icon:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 200
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TARGET: ${{ inputs.target || 'climate-data' }}
@@ -71,11 +71,20 @@ jobs:
           done
           exit 1
           SH
+          cat > /home/runner/part.sh <<'SH'
+          # 25 Dec 2026: the river part (8 minutes normally) hung for over an hour without a word and held the page back.
+          # A part gets 20 minutes, writes where it stood (faulthandler) and starts once more
+          for t in 1 2; do
+            timeout -s ABRT -k 30 20m python3 -u -X faulthandler code/server/climate/iconmaps.py "$1" /home/runner/out && exit 0
+            echo "part $1, try $t: ended with code $?"
+          done
+          exit 1
+          SH
 
       - name: River, storms on it, 2 m temperature, timetable
         id: river
         if: steps.have.outputs.river == 'yes'
-        run: python3 code/server/climate/iconmaps.py river /home/runner/out
+        run: bash /home/runner/part.sh river
 
       - name: Publish them
         if: steps.river.outcome == 'success'
@@ -93,7 +102,7 @@ jobs:
       - name: Wind collision
         id: winds
         if: ${{ !cancelled() && steps.gfs.outcome == 'success' }}
-        run: python3 code/server/climate/iconmaps.py winds /home/runner/out
+        run: bash /home/runner/part.sh winds
 
       - name: Publish the winds
         if: ${{ !cancelled() && steps.winds.outcome == 'success' }}
