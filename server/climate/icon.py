@@ -28,6 +28,7 @@ BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p"
 CACHE = "/tmp/icon_cache"
 NAME_AR = "الألماني"
 DEADLINE = 180      # seconds for one whole file (normally 1-3 s)
+SLICE = 12          # seconds for one connection: a slower one is dropped and the file goes on from where it stood
 # GFS pattern -> (ICON parameter, level from the pattern or "", scale, offset)
 MAP = [(r":TMP:(\d+) mb:", "T", 1.0, 0.0), (r":RH:(\d+) mb:", "RELHUM", 1.0, 0.0),
        (r":UGRD:(\d+) mb:", "U", 1.0, 0.0), (r":VGRD:(\d+) mb:", "V", 1.0, 0.0),
@@ -68,33 +69,56 @@ def _url(var, run, step, lev=""):
 
 
 def _http(url, tries=4, head=False):
-    err = None
-    for k in range(tries):
-        try:
-            req = urllib.request.Request(url, method="HEAD" if head else "GET")
-            with urllib.request.urlopen(req, timeout=60) as r:
-                if head:
+    """the whole file. 25 Dec 2026: some DWD connections trickled (minutes for a 3 MB file while a new connection took
+    2 s), twice holding the river maps back over an hour; so a connection gets SLICE seconds, then a new one asks for the
+    rest (Range). Only connections that bring nothing count as failed tries"""
+    if head:
+        err = None
+        for k in range(tries):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60):
                     return b""
-                # the timeout above is per read: a server that trickles would hold a 3 MB file for hours
-                end, parts = time.monotonic() + DEADLINE, []
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    raise
+                err = e
+            except Exception as e:  # noqa: BLE001
+                err = e
+            time.sleep(2 + 4 * k)
+        raise RuntimeError(f"{url}: {err!r}")
+    raw, tag, want, err, bad, end = b"", None, None, None, 0, time.monotonic() + DEADLINE
+    while bad < tries and time.monotonic() < end:
+        had = len(raw)
+        try:
+            h = {"Range": f"bytes={had}-", "If-Range": tag} if had and tag else {}
+            if not h:
+                raw = b""
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=SLICE) as r:
+                if r.status != 206:      # the whole file from its start (first call, or it was written anew)
+                    raw, tag, n = b"", r.headers.get("ETag"), r.headers.get("Content-Length")
+                    want = int(n) if n else None
+                stop = time.monotonic() + SLICE
                 while True:
                     b = r.read1(1 << 20)
                     if not b:
                         break
-                    parts.append(b)
-                    if time.monotonic() > end:
-                        raise TimeoutError(f"not complete after {DEADLINE} s")
-                raw, want = b"".join(parts), r.headers.get("Content-Length")
-                if want and len(raw) != int(want):
-                    raise OSError(f"{len(raw)} of {want} bytes")
+                    raw += b
+                    if time.monotonic() > stop and (want is None or len(raw) < want):
+                        raise TimeoutError(f"slow: {len(raw)} of {want} bytes")
+            if want is None or len(raw) == want:
                 return raw
+            raise OSError(f"{len(raw)} of {want} bytes")
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 raise
+            if e.code == 416:
+                raw, tag = b"", None
             err = e
         except Exception as e:  # noqa: BLE001
             err = e
-        time.sleep(2 + 4 * k)
+        if len(raw) <= had:
+            time.sleep(2 + 4 * bad)
+            bad += 1
     raise RuntimeError(f"{url}: {err!r}")
 
 
