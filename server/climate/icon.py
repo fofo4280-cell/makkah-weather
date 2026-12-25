@@ -27,6 +27,7 @@ import numpy as np
 BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p"
 CACHE = "/tmp/icon_cache"
 NAME_AR = "الألماني"
+DEADLINE = 180      # seconds for one whole file (normally 1-3 s)
 # GFS pattern -> (ICON parameter, level from the pattern or "", scale, offset)
 MAP = [(r":TMP:(\d+) mb:", "T", 1.0, 0.0), (r":RH:(\d+) mb:", "RELHUM", 1.0, 0.0),
        (r":UGRD:(\d+) mb:", "U", 1.0, 0.0), (r":VGRD:(\d+) mb:", "V", 1.0, 0.0),
@@ -71,8 +72,22 @@ def _http(url, tries=4, head=False):
     for k in range(tries):
         try:
             req = urllib.request.Request(url, method="HEAD" if head else "GET")
-            with urllib.request.urlopen(req, timeout=120) as r:
-                return b"" if head else r.read()
+            with urllib.request.urlopen(req, timeout=60) as r:
+                if head:
+                    return b""
+                # the timeout above is per read: a server that trickles would hold a 3 MB file for hours
+                end, parts = time.monotonic() + DEADLINE, []
+                while True:
+                    b = r.read1(1 << 20)
+                    if not b:
+                        break
+                    parts.append(b)
+                    if time.monotonic() > end:
+                        raise TimeoutError(f"not complete after {DEADLINE} s")
+                raw, want = b"".join(parts), r.headers.get("Content-Length")
+                if want and len(raw) != int(want):
+                    raise OSError(f"{len(raw)} of {want} bytes")
+                return raw
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 raise
