@@ -1,0 +1,13 @@
+[2026-12-25T15:55:04Z] cycle 2026122512 on 4 cores
+[2026-12-25T15:55:08Z] === step gfs: start
+[2026-12-25T16:03:02Z] === step gfs: done
+[2026-12-25T16:03:02Z] === step wps: start
+[2026-12-25T16:03:33Z] === step wps: done
+[2026-12-25T16:03:33Z] === step real: start
+[2026-12-25T16:03:33Z] metgrid levels: 34, soil levels: 4
+[2026-12-25T16:03:48Z] === step real: done
+[2026-12-25T16:03:52Z] === step wrf: start
+[2026-12-25T18:00:34Z] === step wrf: done
+[2026-12-25T18:00:34Z] === step post: start
+[2026-12-25T18:00:35Z] === step post: done
+[2026-12-25T18:00:35Z] cycle 2026122512 finished in 125 min
