@@ -32,7 +32,7 @@ LAST = [("T_2M", ""), ("V_10M", ""), ("TOT_PREC", ""), ("CAPE_ML", ""), ("PS", "
 def complete(run):
     try:
         for var, lev in LAST:
-            icon._http(icon._url(var, run, 180, lev), tries=1, head=True)
+            icon._http(icon._url(var, run, 180, lev), tries=4, head=True)
         return True
     except Exception:  # noqa: BLE001
         return False
