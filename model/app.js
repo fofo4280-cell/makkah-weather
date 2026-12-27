@@ -3772,7 +3772,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const RX = M.st && M.st.rsflow && M.st.rsflow.extent;   // the Red Sea flow map fills its picture edge to edge
       if (RX && !G["rsf.png"]) G["rsf.png"] = [[0, 1, 0, 1, RX[0], RX[1], RX[2], RX[3]]];
       const file = ((img.currentSrc || img.src || "").split("?")[0].split("/").pop() || "").replace(/^ec(?=r(iv|sa|st|sth)_)/, "");
-      const pans = G[file.replace(/(_\d+)+(?=\.(png|webp)$)/, "").replace(/\.webp$/, ".png")];   // the 3-hourly frames too
+      const pans = G[file.replace(/^waveh(?=_)/, "wave").replace(/(_\d+)+(?=\.(png|webp)$)/, "").replace(/\.webp$/, ".png")];   // the 3-hourly frames too
       if (!pans) return;
       const r = img.getBoundingClientRect();
       const fx = (ev.clientX - r.left) / r.width, fy = 1 - (ev.clientY - r.top) / r.height;
@@ -5093,6 +5093,15 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     mapVerdict("waveV", "wet", `أخدود ${kind} فوق ${t.area} بعمق ${num(v)} م`,
       ridgeNear ? `ومرتفع موجي فوق المملكة بارتفاع ${num(Math.abs(g.v))} م` : "");
   }
+  // the hour shown, in words: the trough next to the Kingdom and the ridge over it
+  const waveKind = (v) => v >= 60 ? "عميق" : v >= 30 ? "متوسط" : "ضعيف";
+  const waveRidgeNear = (g) => g && g.lat >= 15 && g.lat <= 33 && g.lon >= 34 && g.lon <= 56;
+  function waveSay(o) {
+    const t = o.trough, g = waveRidgeNear(o.ridge) ? o.ridge : null;
+    const T = t ? `أخدود ${waveKind(Math.abs(t.v))} فوق ${t.area} بعمق ${num(Math.abs(t.v))} م` : "";
+    const G = g ? `مرتفع موجي فوق المملكة بارتفاع ${num(Math.abs(g.v))} م` : "";
+    return T && G ? `${T}، و${G}` : T || G || "لا أخدود مؤثر قرب المملكة";
+  }
   function waveCard() {
     const st = M.st, rows = st.waves || [];
     const dk = darkMaps(st);
@@ -5101,12 +5110,22 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if ($("waveKey")) $("waveKey").hidden = ID_PICS;   // the picture carries its own key; the old blue/red lines no longer match its colours (20 Dec 2026)
     if (dk && st.figs.wave && !ID_PICS) $("waveLegend").innerHTML = legendHTML(st.figs.wave);
     if (!rows.length) { $("waveList").innerHTML = `<p class="muted">غير متاح اليوم.</p>`; return; }
-    const wurl = (k) => `${CL}fig/wave_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
-    const show = (k) => {
-      const url = wurl(k);
+    // every 3 hours of the Makkah day (Fahad, 27 Dec 2026: «موجات روسبي في الطبقة الوسطى اجعلها كل 3 ساعات»): frames
+    // waveh_KK_HH.webp (waves.hourly), the slider runs over every hour; the daily pictures only when a run has no frames
+    const p2 = (n) => String(n).padStart(2, "0"), ver = encodeURIComponent(st.updated);
+    const WF = [];
+    rows.forEach((r, k) => (r.hours || []).forEach((o) => WF.push({ k, h: o.h, o })));
+    const hm = WF.length > 0, N = hm ? WF.length : rows.length;
+    const wurl = (i) => hm ? `${CL}fig/waveh_${p2(WF[i].k)}_${p2(WF[i].h)}.webp?v=${ver}` : `${CL}fig/wave_${p2(i)}.png?v=${ver}`;
+    const show = (i) => {
+      i = Math.max(0, Math.min(N - 1, i));
+      const url = wurl(i), fr = hm ? WF[i] : null, r = rows[fr ? fr.k : i];
       const [a, b] = document.querySelectorAll("#waveWrap img");
       const front = a.classList.contains("on") ? a : b.classList.contains("on") ? b : null, back = front === a ? b : a;
-      if (!front || front.dataset.u !== url) {
+      a.classList.remove("nxt"); b.classList.remove("nxt");
+      if (front && front.dataset.u === url) back.onload = null;   // back on the shown frame: one still on its way must not take its place
+      else {
+        back.classList.add("nxt");
         back.onload = () => {
           back.classList.add("on"); if (front) front.classList.remove("on");
           if (back.naturalWidth) $("waveWrap").style.setProperty("--ar", `${back.naturalWidth} / ${back.naturalHeight}`);
@@ -5116,15 +5135,25 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         back.dataset.u = url; back.src = url;
       }
       $("waveLink").href = url;
-      waveVerdict(rows[k]);
-      nearby([k - 1, k + 1].filter((i) => i >= 0 && i < rows.length).map(wurl), $("waveWrap"));
-      const d = rows[k] && rows[k].d;
-      $("waveDayLabel").textContent = d ? dayLab(d) : "";
+      waveVerdict(r);
+      nearby([i - 1, i + 1].filter((j) => j >= 0 && j < N).map(wurl), $("waveWrap"));
+      const d = r && r.d;
+      $("waveDayLabel").textContent = d ? dayLab(d) + (fr ? `، ${fr.h === 0 ? "" : "الساعة "}${HR_LAB[fr.h]}` : "") : "";
+      $("waveNow").innerHTML = fr ? `<div><b>في هذه الساعة${d > todayISO() ? " (توقع)" : ""}: ${waveSay(fr.o)}.</b></div>` : "";
     };
-    $("waveDay").max = rows.length - 1;
-    if (!waveCard.done) { $("waveDay").value = todayIdx(rows.map((r) => r.d)); waveCard.done = true; }
+    $("waveDay").max = N - 1;
+    if (!waveCard.done) {
+      const t = todayIdx(rows.map((r) => r.d));
+      let i = t;
+      if (hm) {
+        const H = new Date(Date.now() + 3 * 3600e3).getUTCHours();
+        i = Math.max(0, WF.findIndex((f) => f.k >= t));
+        if (rows[t].d === todayISO()) while (WF[i + 1] && WF[i + 1].k === t && WF[i + 1].h <= H) i++;
+      }
+      $("waveDay").value = i; waveCard.done = true;
+    }
     $("waveDay").oninput = (e) => show(+e.target.value);
-    $("waveDay")._tOf = (i) => rows[i] && rows[i].d && rows[i].d + "T12";
+    $("waveDay")._tOf = (i) => hm ? WF[i] && rows[WF[i].k].d + "T" + p2(WF[i].h) : rows[i] && rows[i].d && rows[i].d + "T12";
     show(+$("waveDay").value || 0);
     // consecutive days over the same area are one trough: one row with its days and its deepest day (2 Dec 2026)
     const spells = [];
@@ -5679,8 +5708,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const pc = (v) => (v || 0) < 1 ? "دون ١٪" : num(v) + "٪";
         return { tone, t: t + ".", x: y ? `وللمقارنة، أعلى احتمال في النموذج ${O.n} لليوم نفسه: الشمالية ${pc(y[0])}، والوسطى ${pc(y[1])}، والجنوبية ${pc(y[2])}.` : "" };
       } },
-    waveCard: { sl: "waveDay", fert: false,
-      how: "حرّك الأيام وتابع الفيروزي (الأخاديد) وهو يتقدم من الغرب: الأخدود الذي يقترب من شمال المملكة أو البحر الأحمر يرفع الهواء، والمرتفع المرجاني فوقنا يكبت السحب. والأخدود لا يمطر إلا إذا وجد رطوبة.",
+    waveCard: { sl: "waveDay", fert: false, move: ["waveNow"],
+      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات، وتابع الفيروزي (الأخاديد) وهو يتقدم من الغرب: الأخدود الذي يقترب من شمال المملكة أو البحر الأحمر يرفع الهواء، والمرتفع المرجاني فوقنا يكبت السحب. والأخدود لا يمطر إلا إذا وجد رطوبة.",
       read(d) {
         const r = (M.st.waves || []).find((x) => x.d === d); if (!r) return null;
         const t = r.trough, g = r.ridge, ridgeNear = g && g.lat >= 15 && g.lat <= 33 && g.lon >= 34 && g.lon <= 56;
@@ -5832,7 +5861,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   function plStop() { if (PL.timer) { clearTimeout(PL.timer); PL.timer = null; PL.gen = (PL.gen || 0) + 1; PL.btn.textContent = "▶"; PL.btn.setAttribute("aria-label", "تشغيل"); } }
   // the map picture of a slider's card, and a promise for when its shown frame has arrived (16 Dec 2026, Fahad: the time
   // buttons answered late; every step loaded every map of the tab at once, so the map in hand waited behind the others)
-  const mapImg = (r) => { const c = r && r.closest(".card"); return c && c.querySelector(".figwrap img, .ksa-map img"); };
+  const mapImg = (r) => { const c = r && r.closest(".card"); return c && (c.querySelector(".wv-stage img.nxt") || c.querySelector(".figwrap img, .ksa-map img")); };
   function imgReady(img, cap) {
     return new Promise((res) => {
       if (!img || !img.getAttribute("src") || (img.complete && img.naturalWidth)) return res();
