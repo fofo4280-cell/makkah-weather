@@ -994,20 +994,15 @@ def main():
                                day=mapid.when_txt(dt, 15).split("  ·  ")[0], src=mapid.run_txt("GFS", cycle))
         except Exception as e:
             print("wave figure failed", k, e, flush=True)
-        # deepest wave trough next to the Kingdom (a trough axis need not be a closed low)
-        jb, ib = (LAT1 >= 16) & (LAT1 <= 30), (LON1 >= 26) & (LON1 <= 48)
-        sub = zp[np.ix_(jb, ib)]
-        jj, ii = np.unravel_index(int(np.argmin(sub)), sub.shape)
-        trough = [("L", float(LAT1[jb][jj]), float(LON1[ib][ii]), float(sub[jj, ii]))] if sub[jj, ii] <= -15 else []
-        ridge = [m for m in waves.extremes(zp, LAT1, LON1, (10, 35, 46, 70), size=11, minimum=15) if m[0] == "H"]
-        row = {"d": dt.strftime("%Y-%m-%d")}
-        if trough:
-            t = min(trough, key=lambda m: m[3])
-            row["trough"] = {"lat": t[1], "lon": t[2], "v": int(round(t[3])), "area": trough_area(t[1], t[2])}
-        if ridge:
-            r = max(ridge, key=lambda m: m[3])
-            row["ridge"] = {"lat": r[1], "lon": r[2], "v": int(round(r[3]))}
-        wave_rows.append(row)
+        wave_rows.append({"d": dt.strftime("%Y-%m-%d"), **waves.near(zp, LAT1, LON1, trough_area)})
+    # 8b1. the same map every 3 hours of the Makkah day (Fahad, 27 Dec 2026): waveh_KK_HH.webp, rows[k]["hours"]
+    try:
+        import glob
+        for f in glob.glob(os.path.join(out, "fig", "waveh_??_??.webp")):
+            os.remove(f)   # frames of the previous run
+        waves.hourly(gfs_fields, cycle, os.path.join(out, "fig"), wave_rows, LAT1, LON1, Z500, trough_area)
+    except Exception as e:  # noqa: BLE001
+        print("waves hourly failed:", repr(e), flush=True)
 
     # 8b2. northern cold troughs, tracked day by day for 15 days
     trough_tracks = []
