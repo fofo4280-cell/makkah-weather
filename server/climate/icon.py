@@ -29,6 +29,7 @@ CACHE = "/tmp/icon_cache"
 NAME_AR = "الألماني"
 DEADLINE = 180      # seconds for one whole file (normally 1-3 s)
 SLICE = 12          # seconds for one connection: a slower one is dropped and the file goes on from where it stood
+OPEN = (4, 4, 4, 6, 6, 12, 12, 12)   # seconds a new connection gets to answer, try after try (see _http)
 # GFS pattern -> (ICON parameter, level from the pattern or "", scale, offset)
 MAP = [(r":TMP:(\d+) mb:", "T", 1.0, 0.0), (r":RH:(\d+) mb:", "RELHUM", 1.0, 0.0),
        (r":UGRD:(\d+) mb:", "U", 1.0, 0.0), (r":VGRD:(\d+) mb:", "V", 1.0, 0.0),
@@ -68,15 +69,19 @@ def _url(var, run, step, lev=""):
     return f"{BASE}/{mid}/r/{r}/s/PT{step:03d}H00M.grib2"
 
 
-def _http(url, tries=4, head=False):
+def _http(url, tries=len(OPEN), head=False):
     """the whole file. 25 Dec 2026: some DWD connections trickled (minutes for a 3 MB file while a new connection took
     2 s), twice holding the river maps back over an hour; so a connection gets SLICE seconds, then a new one asks for the
-    rest (Range). Only connections that bring nothing count as failed tries"""
+    rest (Range). Only connections that bring nothing count as failed tries.
+    27 Dec 2026: about one new connection in six to DWD never opens, whatever the load, while the others answer in under
+    a second; waiting 12 s and a pause for each made the river part 5 times slower and it ran out of its 20 minutes. A
+    silent connection is now given up after OPEN seconds and the next one starts at once; pauses only from the 4th on"""
     if head:
         err = None
         for k in range(tries):
             try:
-                with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60):
+                with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"),
+                                            timeout=OPEN[min(k, len(OPEN) - 1)]):
                     return b""
             except urllib.error.HTTPError as e:
                 if e.code == 404:
@@ -84,7 +89,7 @@ def _http(url, tries=4, head=False):
                 err = e
             except Exception as e:  # noqa: BLE001
                 err = e
-            time.sleep(2 + 4 * k)
+            time.sleep(0.3 if k < 3 else 2 * k)
         raise RuntimeError(f"{url}: {err!r}")
     raw, tag, want, err, bad, end = b"", None, None, None, 0, time.monotonic() + DEADLINE
     while bad < tries and time.monotonic() < end:
@@ -93,7 +98,8 @@ def _http(url, tries=4, head=False):
             h = {"Range": f"bytes={had}-", "If-Range": tag} if had and tag else {}
             if not h:
                 raw = b""
-            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=SLICE) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h),
+                                        timeout=OPEN[min(bad, len(OPEN) - 1)]) as r:
                 if r.status != 206:      # the whole file from its start (first call, or it was written anew)
                     raw, tag, n = b"", r.headers.get("ETag"), r.headers.get("Content-Length")
                     want = int(n) if n else None
@@ -117,7 +123,7 @@ def _http(url, tries=4, head=False):
         except Exception as e:  # noqa: BLE001
             err = e
         if len(raw) <= had:
-            time.sleep(2 + 4 * bad)
+            time.sleep(0.3 if bad < 3 else 2 * bad)
             bad += 1
     raise RuntimeError(f"{url}: {err!r}")
 
@@ -179,7 +185,7 @@ def run_for(cycle):
     for k in range(3):
         r = (t - timedelta(hours=12 * k)).strftime("%Y%m%d%H")
         try:
-            _http(_url("T_2M", r, 180), tries=2, head=True)
+            _http(_url("T_2M", r, 180), tries=6, head=True)
             off = int((datetime.strptime(cycle, "%Y%m%d%H") - datetime.strptime(r, "%Y%m%d%H")).total_seconds() // 3600)
             _RUNS[cycle] = (r, off)
             return _RUNS[cycle]
