@@ -710,6 +710,10 @@ def _midwave(path, zp, lat, lon, marks, extent, vmax, day, src):
           [cm(np.clip((at[q] + vmax) / (2 * vmax), 0, 1)) for q in nm_], "THE KINGDOM'S CITIES",
           "500 hPa height departure (m): up = ridge, down = trough", fmt=lambda q: f"{q:+.0f}".replace("-", "−"))
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    if path.endswith(".webp"):        # the 3-hourly frames (waves.hourly)
+        fig.savefig(path, facecolor=P["paper"], pil_kwargs={"quality": 78, "method": 4})
+        plt.close(fig)
+        return
     fig.savefig(path, facecolor=P["paper"])
     plt.close(fig)
     D._shrink(path, 256, True)

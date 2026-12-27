@@ -1,4 +1,9 @@
 """Synoptic Rossby waves at 500 hPa: zonal wavenumbers 4-8 and the Plumb (1985) wave-activity flux."""
+import os
+import time
+from datetime import date, datetime, timedelta
+from multiprocessing import get_context
+
 import numpy as np
 
 A, OMEGA, G = 6.371e6, 7.292e-5, 9.80665
@@ -55,3 +60,80 @@ def extremes(zp, lat, lon, box, size=13, minimum=20.0):
             if s <= lat[j] <= n and w <= lon[i] <= e:
                 out.append((kind, float(lat[j]), float(lon[i]), float(zp[j, i])))
     return out
+
+
+def near(zp, lat, lon, area):
+    """the wave trough and ridge nearest the Kingdom: {"trough": {lat, lon, v, area}, "ridge": {lat, lon, v}}, each only
+    when it is there (a trough axis need not be a closed low). area(lat, lon) names the trough's place."""
+    out = {}
+    jb, ib = (lat >= 16) & (lat <= 30), (lon >= 26) & (lon <= 48)
+    sub = zp[np.ix_(jb, ib)]
+    jj, ii = np.unravel_index(int(np.argmin(sub)), sub.shape)
+    if sub[jj, ii] <= -15:
+        la, lo = float(lat[jb][jj]), float(lon[ib][ii])
+        out["trough"] = {"lat": la, "lon": lo, "v": int(round(float(sub[jj, ii]))), "area": area(la, lo)}
+    ridge = [m for m in extremes(zp, lat, lon, (10, 35, 46, 70), size=11, minimum=15) if m[0] == "H"]
+    if ridge:
+        r = max(ridge, key=lambda m: m[3])
+        out["ridge"] = {"lat": r[1], "lon": r[2], "v": int(round(r[3]))}
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Hour by hour (Fahad, 27 Dec 2026: «موجات روسبي في الطبقة الوسطى اجعلها كل 3 ساعات»): the same map every 3 hours of the
+# Makkah day, waveh_KK_HH.webp (KK = the row in mjo.json "waves", HH = Makkah hour 00..21), from the GFS 1 degree 500 hPa
+# heights of the cycle. Rows get "hours": [{h, trough, ridge}] for the line under the map. The daily pictures wave_KK.png
+# and the daily rows (read by the report) are unchanged.
+HOURS = (0, 3, 6, 9, 12, 15, 18, 21)
+_H = {}
+
+
+def _hour_frame(job):
+    """one frame: fetch the GFS step, filter, draw; returns (k, summary) or (k, None)"""
+    k, h, d, fh = job
+    g = _H
+    try:
+        import figures
+        import mapid
+        z = None
+        for t in range(3):
+            try:
+                z = g["gfs_fields"](g["cycle"], fh, fields=[g["z500"]])["z500"]
+                break
+            except Exception:  # noqa: BLE001
+                if t == 2:
+                    raise
+                time.sleep(3 * (t + 1))
+        zp = band(z)
+        lat, lon = g["lat"], g["lon"]
+        marks = extremes(zp, lat, lon, (5, 55, 5, 95))
+        mapid.midwave(os.path.join(g["fig"], f"waveh_{k:02d}_{h:02d}.webp"), zp, lat, lon, marks, figures.WAVE_REGION,
+                      figures.SCALES["wave"]["vmax"], day=mapid.when_txt(date.fromisoformat(d), h),
+                      src=mapid.run_txt("GFS", g["cycle"]))
+        return k, {"h": h, **near(zp, lat, lon, g["area"])}
+    except Exception as e:  # noqa: BLE001
+        print("wave hourly failed", d, h, repr(e)[:160], flush=True)
+        return k, None
+
+
+def hourly(gfs_fields, cycle, out_fig, rows, lat, lon, z500, area, procs=3, log=print):
+    """draws the 3-hourly frames of the days in rows (mjo.json "waves") and adds rows[k]["hours"]"""
+    _H.update(gfs_fields=gfs_fields, cycle=cycle, fig=out_fig, lat=lat, lon=lon, z500=z500, area=area)
+    t0 = datetime.strptime(cycle, "%Y%m%d%H")
+    jobs = []
+    for k, r in enumerate(rows):
+        for h in HOURS:
+            fh = int((datetime.fromisoformat(r["d"]) + timedelta(hours=h - 3) - t0).total_seconds() // 3600)   # Makkah = UTC + 3
+            if 0 <= fh <= 384:
+                jobs.append((k, h, r["d"], fh))
+    ts, n = time.time(), 0
+    res = {}
+    with get_context("fork").Pool(procs) as pool:
+        for k, s in pool.imap_unordered(_hour_frame, jobs):
+            if s:
+                res.setdefault(k, []).append(s)
+                n += 1
+    for k, hs in res.items():
+        rows[k]["hours"] = sorted(hs, key=lambda x: x["h"])
+    log("waves hourly:", n, "of", len(jobs), "frames in", int(time.time() - ts), "s", flush=True)
+    return rows
