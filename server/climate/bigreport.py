@@ -1044,6 +1044,8 @@ def next_wave(st, day0, days, fac, cur_end):
                            f"عمقه {num(dam, 1)} ديكامتر")
         seen = set()
         for d in span("cold"):
+            if d not in cold:      # span() bridges single days without a cold trough of their own
+                continue
             area, depth, arr, centre, dk = cold[d]
             if arr in seen:
                 continue
