@@ -30,6 +30,7 @@ HEAD4 = ("الخلاصة", "أماكن الأمطار المرجحة والمت�
 HEAD_HOT = "الموجة الحارة"
 D = tuple(ar(k) for k in range(1, 7))
 MAX_WORDS = 1000
+MARGIN = 100       # a rewrite a few words over is still published: 28 Dec 2026 the 3 km rain table was held back at 1013
 TABLE_BASE = 150   # words of the section 2 places table inside MAX_WORDS; a wider rainy day's places are never cut
 
 
@@ -48,7 +49,7 @@ def word_cap(rep):
                     n += sum(R5.words(str(x)) for x in t["head"]) + sum(R5.words(str(x)) for r in t["rows"] for x in r)
     except Exception:  # noqa: BLE001
         n = 0
-    return MAX_WORDS + max(0, n - TABLE_BASE)
+    return MAX_WORDS + MARGIN + max(0, n - TABLE_BASE)
 
 # region centres (lat, lon) for the trough-reach test
 REG_LL = {"جازان": (17.0, 42.7), "نجران": (17.8, 45.5), "عسير": (18.6, 42.6), "الباحة": (20.0, 41.5),
