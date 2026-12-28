@@ -16,9 +16,12 @@ levels is not given: q from RELHUM and T (Bolton, over water), as icon_cmp.py.
 The raw files are kept in /tmp/icon_cache for the run (the 3-hourly map workers are separate processes).
 """
 import os
+import http.client
 import re
 import threading
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -48,6 +51,7 @@ _RUNS = {}          # cycle -> (icon run, hours from the run to the cycle) or No
 _IDX = {}           # "idx" -> int32 index of the ICON cell for each 0.25 deg point (721 * 1440)
 _MEM = {}           # (run, var, lev, step) -> 721 x 1440 float32
 _LOCK = threading.Lock()
+_LOCK_P = threading.Lock()
 
 
 class OutOfRange(ValueError):
@@ -69,62 +73,95 @@ def _url(var, run, step, lev=""):
     return f"{BASE}/{mid}/r/{r}/s/PT{step:03d}H00M.grib2"
 
 
+_POOL = {"pid": 0, "idle": []}     # open connections waiting for the next file (this process only)
+
+
+def _connect(url, timeout):
+    """an open connection to the host and whether it was used before: (connection, True/False)"""
+    with _LOCK_P:
+        if _POOL["pid"] != os.getpid():       # a forked worker never shares its parent's sockets
+            _POOL.update(pid=os.getpid(), idle=[])
+        if _POOL["idle"]:
+            c = _POOL["idle"].pop()
+            c.sock.settimeout(timeout)
+            return c, True
+    u = urllib.parse.urlsplit(url)
+    kind = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+    px = None if urllib.request.proxy_bypass(u.hostname) else urllib.request.getproxies().get(u.scheme)
+    if px and u.scheme == "https":
+        q = urllib.parse.urlsplit(px)
+        c = kind(q.hostname, q.port, timeout=timeout)
+        c.set_tunnel(u.hostname, u.port or 443)
+    else:
+        c = kind(u.hostname, u.port, timeout=timeout)
+    return c, False
+
+
+def _release(c, r):
+    """keep the connection for the next file when the answer was read to its end, else close it"""
+    if r is not None and r.isclosed() and not r.will_close and c.sock is not None:
+        with _LOCK_P:
+            if _POOL["pid"] == os.getpid() and len(_POOL["idle"]) < 8:
+                _POOL["idle"].append(c)
+                return
+    c.close()
+
+
 def _http(url, tries=len(OPEN), head=False):
     """the whole file. 25 Dec 2026: some DWD connections trickled (minutes for a 3 MB file while a new connection took
     2 s), twice holding the river maps back over an hour; so a connection gets SLICE seconds, then a new one asks for the
     rest (Range). Only connections that bring nothing count as failed tries.
     27 Dec 2026: about one new connection in six to DWD never opens, whatever the load, while the others answer in under
-    a second; waiting 12 s and a pause for each made the river part 5 times slower and it ran out of its 20 minutes. A
-    silent connection is now given up after OPEN seconds and the next one starts at once; pauses only from the 4th on"""
-    if head:
-        err = None
-        for k in range(tries):
-            try:
-                with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"),
-                                            timeout=OPEN[min(k, len(OPEN) - 1)]):
-                    return b""
-            except urllib.error.HTTPError as e:
-                if e.code == 404:
-                    raise
-                err = e
-            except Exception as e:  # noqa: BLE001
-                err = e
-            time.sleep(0.3 if k < 3 else 2 * k)
-        raise RuntimeError(f"{url}: {err!r}")
+    a second; a silent connection is given up after OPEN seconds and the next one starts at once.
+    28 Dec 2026: the river part asks for over a thousand files, each on a new connection, and ran out of its time again;
+    now a connection that worked is kept for the next file (_POOL), so few new ones are opened at all"""
+    u = urllib.parse.urlsplit(url)
+    path = u.path + ("?" + u.query if u.query else "")
     raw, tag, want, err, bad, end = b"", None, None, None, 0, time.monotonic() + DEADLINE
     while bad < tries and time.monotonic() < end:
-        had = len(raw)
+        had, c, r, used, slow = len(raw), None, None, False, False
         try:
             h = {"Range": f"bytes={had}-", "If-Range": tag} if had and tag else {}
             if not h:
                 raw = b""
-            with urllib.request.urlopen(urllib.request.Request(url, headers=h),
-                                        timeout=OPEN[min(bad, len(OPEN) - 1)]) as r:
-                if r.status != 206:      # the whole file from its start (first call, or it was written anew)
-                    raw, tag, n = b"", r.headers.get("ETag"), r.headers.get("Content-Length")
-                    want = int(n) if n else None
-                stop = time.monotonic() + SLICE
-                while True:
-                    b = r.read1(1 << 20)
-                    if not b:
-                        break
-                    raw += b
-                    if time.monotonic() > stop and (want is None or len(raw) < want):
-                        raise TimeoutError(f"slow: {len(raw)} of {want} bytes")
-            if want is None or len(raw) == want:
+            c, used = _connect(url, OPEN[min(bad, len(OPEN) - 1)])
+            c.request("HEAD" if head else "GET", path, headers=h)
+            r = c.getresponse()
+            if r.status not in (200, 206):
+                r.read()
+                raise urllib.error.HTTPError(url, r.status, r.reason, r.headers, None)
+            if head:
+                r.read()
+                return b""
+            if r.status != 206:      # the whole file from its start (first call, or it was written anew)
+                raw, tag, n = b"", r.headers.get("ETag"), r.headers.get("Content-Length")
+                want = int(n) if n else None
+            stop = time.monotonic() + SLICE
+            while True:
+                b = r.read1(1 << 20)
+                if not b:
+                    break
+                raw += b
+                if time.monotonic() > stop and (want is None or len(raw) < want):
+                    slow = True
+                    break
+            if not slow and raw and (want is None or len(raw) == want):
                 return raw
-            raise OSError(f"{len(raw)} of {want} bytes")
+            err = f"{len(raw)} of {want} bytes"
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 raise
             if e.code == 416:
                 raw, tag = b"", None
-            err = e
+            err, used = e, False
         except Exception as e:  # noqa: BLE001
             err = e
-        if len(raw) <= had:
-            time.sleep(0.3 if bad < 3 else 2 * bad)
+        finally:
+            if c is not None:
+                _release(c, r)
+        if len(raw) <= had and not used:     # an old connection the server closed meanwhile is not a failed try
             bad += 1
+            time.sleep(0.3 if bad < 4 else 2 * bad)
     raise RuntimeError(f"{url}: {err!r}")
 
 
