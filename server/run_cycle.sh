@@ -170,6 +170,8 @@ run_real() {
   mpirun --bind-to none -np "$NPROC" ./real.exe > real.out 2>&1
   grep -q "SUCCESS COMPLETE REAL_EM" rsl.out.0000 || { tail -n 40 rsl.error.0000; return 1; }
   mkdir -p real_logs && mv rsl.* real_logs/
+  # TEST ONLY: finer sea temperature (NOAA CRW 5 km, 26 Dec 2026) in place of the GFS one
+  "$PY" "$HERE/sst_patch.py" "$HERE/sst_crw_20261226.npz" wrfinput_d0*
 }
 step real run_real || fail "فشلت تهيئة النموذج"
 publish; hook
