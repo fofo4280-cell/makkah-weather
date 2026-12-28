@@ -1,0 +1,60 @@
+{
+ "phase": "idle",
+ "steps": [
+  {
+   "id": "gfs",
+   "label": "تنزيل بيانات جي إف إس",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-28T14:10:43Z",
+   "ended": "2026-12-28T14:13:16Z"
+  },
+  {
+   "id": "wps",
+   "label": "المعالجة المسبقة",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-28T14:13:16Z",
+   "ended": "2026-12-28T14:13:29Z"
+  },
+  {
+   "id": "real",
+   "label": "التهيئة",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-28T14:13:29Z",
+   "ended": "2026-12-28T14:13:39Z"
+  },
+  {
+   "id": "wrf",
+   "label": "تشغيل النموذج",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-28T14:13:40Z",
+   "note": "الساعة 21 من 21",
+   "ended": "2026-12-28T16:30:20Z"
+  },
+  {
+   "id": "post",
+   "label": "الخرائط والنشر",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2026-12-28T16:30:20Z",
+   "ended": "2026-12-28T16:30:21Z"
+  }
+ ],
+ "history": [
+  {
+   "cycle": "2026122700",
+   "ok": 1,
+   "minutes": 139,
+   "cores": 4,
+   "finished": "2026-12-28T16:30Z"
+  }
+ ],
+ "cycle": "2026122700",
+ "message": "اكتملت آخر دورة في 139 دقيقة",
+ "started": "2026-12-28T14:10:41Z",
+ "updated": "2026-12-28T16:30:21Z",
+ "finished": "2026-12-28T16:30:21Z"
+}

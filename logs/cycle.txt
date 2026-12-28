@@ -1,0 +1,15 @@
+[2026-12-28T14:10:41Z] cycle 2026122700 on 4 cores
+[2026-12-28T14:10:43Z] === step gfs: start
+[2026-12-28T14:13:16Z] === step gfs: done
+[2026-12-28T14:13:16Z] === step wps: start
+[2026-12-28T14:13:29Z] === step wps: done
+[2026-12-28T14:13:29Z] === step real: start
+[2026-12-28T14:13:29Z] metgrid levels: 34, soil levels: 4
+wrfinput_d01: sea temperature changed at 4306 points, mean +0.96 K, range -0.28 to +3.21
+wrfinput_d02: sea temperature changed at 11532 points, mean +1.04 K, range -0.04 to +2.63
+[2026-12-28T14:13:39Z] === step real: done
+[2026-12-28T14:13:40Z] === step wrf: start
+[2026-12-28T16:30:20Z] === step wrf: done
+[2026-12-28T16:30:20Z] === step post: start
+[2026-12-28T16:30:21Z] === step post: done
+[2026-12-28T16:30:21Z] cycle 2026122700 finished in 139 min
