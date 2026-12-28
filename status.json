@@ -1,0 +1,46 @@
+{
+ "phase": "cycle",
+ "steps": [
+  {
+   "id": "gfs",
+   "label": "تنزيل بيانات جي إف إس",
+   "state": "running",
+   "state_prev": "pending",
+   "started": "2026-12-28T17:20:16Z"
+  },
+  {
+   "id": "wps",
+   "label": "المعالجة المسبقة",
+   "state": "pending"
+  },
+  {
+   "id": "real",
+   "label": "التهيئة",
+   "state": "pending"
+  },
+  {
+   "id": "wrf",
+   "label": "تشغيل النموذج",
+   "state": "pending"
+  },
+  {
+   "id": "post",
+   "label": "الخرائط والنشر",
+   "state": "pending"
+  }
+ ],
+ "history": [
+  {
+   "cycle": "2026122700",
+   "ok": 1,
+   "minutes": 115,
+   "cores": 4,
+   "finished": "2026-12-28T16:03Z"
+  }
+ ],
+ "cycle": "2026122800",
+ "message": "الدورة قيد التشغيل",
+ "started": "2026-12-28T17:20:14Z",
+ "updated": "2026-12-28T17:20:16Z",
+ "finished": "2026-12-28T17:20:12Z"
+}
