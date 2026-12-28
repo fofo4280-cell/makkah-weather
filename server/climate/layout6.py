@@ -105,6 +105,19 @@ def _rate(r):
     return (m.group(1), m.group(2)) if m else None
 
 
+def _grades(r):
+    """[(grade word, places)] of a row our model alone calls, strongest first; None when all its places share one grade"""
+    import report8 as R8
+    g = R8.GRADES.get(r[0]) or {}
+    by = {}
+    for x in [x.strip() for x in re.split(r"،|\sو(?=\S)", str(r[1])) if x.strip()]:
+        x = x if x in g else x.removeprefix("و")
+        if x in g:
+            by.setdefault(g[x][0].split()[-1], []).append(x)
+    by = [(w, by[w]) for w in ("غزيرة", "متوسطة", "خفيفة") if w in by]
+    return by if len(by) > 1 else None
+
+
 def tidy_rows(rows):
     """rows sorted south-west first, a governorate kept only in its own region's row"""
     rows = sorted([list(r) for r in rows or []], key=lambda r: ORDER.index(r[0]) if r[0] in ORDER else 99)
@@ -150,7 +163,10 @@ def s_today(X):
             k = "مطر خفيف متقطع" if all("خفيف" in r[3] for r in strat) else "مطر"
             parts.append(f"{k} على {jl([r[0] for r in strat])} من سحب طبقية")
         for r in other:
-            parts.append(f"{_level(r[3])[0]} على {r[0]}، {CAUSE.get(_mech_class(r[4]), 'سببها ' + _mech_class(r[4]))}")
+            gr = _grades(r)
+            kind = (f"أمطار متفاوتة على {r[0]}، {gr[0][0]} على {jl(gr[0][1])} و{gr[-1][0]} على {jl(gr[-1][1])}" if gr
+                    else f"{_level(r[3])[0]} على {r[0]}")
+            parts.append(f"{kind}، {CAUSE.get(_mech_class(r[4]), 'سببها ' + _mech_class(r[4]))}")
         if parts:
             now += " " + "، و".join(parts) + "."
     if X.get("cw"):
@@ -234,12 +250,16 @@ def s_table(X):
     body, rates = [], {}
     for r in rows:
         kind, lv = _level(r[3])
+        gr, places = _grades(r), r[1]
+        if gr:       # each place with its own grade
+            kind = f"أمطار {gr[-1][0]} إلى {gr[0][0]}"
+            places = "، و".join(f"{jl(ps)} ({w})" for w, ps in gr)
         cell = f"{kind}، {_agree(kind, lv)}" if lv else kind
         sh = _share(r)
         if sh is not None and src == "ours":
             cell += f" على {ar(sh)}٪ من المنطقة"
         cell += "؛ " + CAUSE.get(_mech_class(r[4]), _mech_class(r[4]))
-        body.append([r[0], r[1], r[2], cell])
+        body.append([r[0], places, r[2], cell])
         rt = _rate(r)
         if rt:
             rates.setdefault(rt, []).append(r[0])

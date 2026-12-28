@@ -319,8 +319,12 @@ def _town(nm, rec, d0, rows):
             parts.append(f"{w} {when}")
         sky = "، ثم ".join(parts)
     # rain: our 3 km model's table first (the report's own rows), then ECMWF
-    rain = None
+    import report8
+    tg = report8.town_grade(nm)       # the town's own grade, never the strongest one of its region
+    rain = f"و{tg[0]} {tg[1]} {tg[2]}" if tg else None
     for r in rows or []:
+        if rain:
+            break
         toks = [x.strip() for x in str(r[1]).replace(" و", "،").split("،")]
         # «هضبة الطائف» counts for Taif (17 Dec 2026: the table gave the plateau showers, Taif's line had none)
         if any(x in (nm, nm.replace("مكة المكرمة", "مكة")) or x.endswith(" " + nm) for x in toks):
@@ -380,9 +384,13 @@ def _peak(nm, rec, d0, rows):
 
     said = []
     # rain: our own table first, then ECMWF
-    rain = None
+    import report8
+    tg = report8.town_grade(nm)
+    rain = f"{tg[0]} {tg[1]} {tg[2]}" if tg else None
     short = nm.replace("السيل الكبير", "السيل")
     for r in rows or []:
+        if rain:
+            break
         if short in str(r[1]):
             rain = f"{r[3]} {r[2]}"
             break

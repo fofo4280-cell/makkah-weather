@@ -133,6 +133,10 @@ def verified_rows(C):
 NO_TOWN = "حيث يُظهر نموذجنا المطر"      # the place cell of a rainy region without a named town (any number of rows)
 GATE, HIGH = 0.005, 0.05          # share of the region wet: named / «متوقعة»
 OBS_WET = 0.02                    # observed: 2 % of the region wet with 1 mm or more (report7's areal criterion)
+# the grade of each place where our model alone calls the rain: region -> {place: (kind, level, time)}. A region's row
+# carries its strongest grade, and that is not every town's: 28 Dec 2026 Al-Jumum (0.8 mm) was given the «أمطار غزيرة» of
+# Al-Fawwarah, 23 mm in the same region
+GRADES = {}
 RAIN_SEC = [None]                 # the rain section of our model (rainreport) when the rewrite passes it in
 BINS = ((GATE, HIGH), (HIGH, 2.0))
 
@@ -190,6 +194,7 @@ def _strip_level(t):
 def joint_rows(C):
     """today's rows from our model and the ingredients together; rows are [region, places, timing, kind+grade,
     mechanism, verified rate]. None when no model day is known (then the ingredients rows stand alone)"""
+    GRADES.clear()
     src, M = model_day(C)
     if M is None:
         return None, None
@@ -225,10 +230,20 @@ def joint_rows(C):
             kind = ("أمطار غزيرة" if any(t["heavy"] for t in T) else "أمطار متوسطة" if any(t["moderate"] for t in T)
                     else "أمطار خفيفة")
             mech = "يُظهره نموذجنا دون إسناد واضح من المكونات"
+            g = GRADES[reg] = {}
+            for key, word in (("heavy", "أمطار غزيرة"), ("moderate", "أمطار متوسطة"), ("light", "أمطار خفيفة")):
+                for t in T:
+                    for p in t[key]:
+                        g.setdefault(p, (word, lvl, t["window"]))
         share = f"{ar(round(100 * c))}٪" if c >= 0.01 else "أقل من ١٪"
         out.append([reg, places, timing, f"{kind} {lvl}", mech,
                     f"يبلل {share} من المنطقة{why}؛ تحقق مثله {_rate(cb, c)}"])
     return src, out
+
+
+def town_grade(nm):
+    """(kind, level, time) of our model's rain on this very town, None when its region's row is not our model's alone"""
+    return next((g[nm] for g in GRADES.values() if nm in g), None)
 
 
 # ------------------------------------------------------------------ glimpses
@@ -239,7 +254,7 @@ def glimpses(C):
     import engine as E
     d0, out = C["day0"], []
     for x in C.get("wall") or []:
-        if not x.get("glimpse") or _d(x["start"]) < d0:
+        if not x.get("glimpse") or _d(x["start"]) < d0 or _d(x["end"]) <= d0:    # today itself is section 2's table
             continue
         cv = (x.get("cover") or 0) * 100
         regs = list(dict.fromkeys((x.get("regions") or []) + (x.get("land") or [])))[:3]
