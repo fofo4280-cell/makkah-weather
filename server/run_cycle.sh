@@ -170,6 +170,8 @@ run_real() {
   mpirun --bind-to none -np "$NPROC" ./real.exe > real.out 2>&1
   grep -q "SUCCESS COMPLETE REAL_EM" rsl.out.0000 || { tail -n 40 rsl.error.0000; return 1; }
   mkdir -p real_logs && mv rsl.* real_logs/
+  # GFS starts with too cold a sea: take the satellite one (on any problem the files stay as they are)
+  if [ "${SWRF_IC:-gfs}" = gfs ]; then timeout 600 "$PY" "$HERE/sea_temp.py" "$CYC" wrfinput_d0* || true; fi
 }
 step real run_real || fail "فشلت تهيئة النموذج"
 publish; hook
