@@ -612,11 +612,13 @@ def main():
         try:
             i0 = tw["days"].index(t0.date().isoformat())
             rng = [i for i in range(i0 - 7, len(tw["days"])) if i >= 0]
+            # drawn to 60 N (Fahad, 29 Dec 2026); every latitude is filtered by itself, so 40 S-40 N stays as in wk
+            wn, wnla, _ = wkfilt.run(ser, LAT1, band=(-40, 60))
             for fam, kd in (("ros", "twr"), ("kel", "twk")):
-                vecs = {i: sphere.divergent_wind(wk[fam][i], wla) for i in rng}
-                ref = figures.wave_vec_ref(list(vecs.values()), wla)
+                vecs = {i: sphere.divergent_wind(wn[fam][i], wnla) for i in rng}
+                ref = figures.wave_vec_ref(list(vecs.values()), wnla)
                 for k, i in enumerate(rng):
-                    figures.draw_wave(os.path.join(out, "fig", f"{kd}_{k:02d}.png"), wk[fam][i] / 1e6, wla, LON1, kd,
+                    figures.draw_wave(os.path.join(out, "fig", f"{kd}_{k:02d}.png"), wn[fam][i] / 1e6, wnla, LON1, kd,
                                       vecs[i], ref, day=tw["days"][i])
             twf = {"days": [tw["days"][i] for i in rng], "t0": rng.index(i0)}
             print("wave frames:", len(rng), flush=True)
