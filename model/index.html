@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261224lap1">
+<link rel="stylesheet" href="style.css?v=20261229tw1">
 </head>
 <body>
 <div class="app">
@@ -213,16 +213,26 @@
           <p class="hint">الشريط خط الاستواء من أفريقيا إلى الأمريكتين. الأزرق حيث يدعم قلب التذبذب أمطار المملكة، والرمادي حيث لا يدعمها. النقطة البيضاء القلب اليوم، والسهم اتجاه حركته من راصد حركة القلب. النقاط الكهرمانية موضعه المتوقع كل ثلاثة أيام حتى خمسة عشر يومًا، والحلقة المتقطعة يوم يضعف فيه بلا موضع واضح. من مؤشرنا المداري.</p>
         </div>
         <div data-sec="src" class="card mw" id="twCard" hidden>
-          <h3>موجات كلفن وعائلة روسبي عند ٢٠٠ هكتوباسكال</h3>
+          <h3>عائلة روسبي عند ٢٠٠ هكتوباسكال</h3>
           <div class="figwrap tw-scroll" dir="ltr">
-            <div class="tw-panel"><h4>عائلة روسبي، متجهة غربًا</h4><div class="tw-stage" data-k="twr"><img loading="lazy" alt="عائلة روسبي"><img loading="lazy" alt=""></div></div>
-            <div class="tw-panel"><h4>موجات كلفن، متجهة شرقًا</h4><div class="tw-stage" data-k="twk"><img loading="lazy" alt="موجات كلفن"><img loading="lazy" alt=""></div></div>
+            <div class="tw-panel"><div class="tw-stage" data-k="twr"><img loading="lazy" alt="عائلة روسبي عند ٢٠٠ هكتوباسكال"><img loading="lazy" alt=""></div></div>
           </div>
           <div class="mjo-time">
-            <input type="range" id="twDay" min="0" max="22" value="7" dir="ltr" aria-label="اليوم">
+            <input type="range" id="twDay" data-own min="0" max="22" value="7" dir="ltr" aria-label="اليوم">
             <span id="twDayLabel"></span>
           </div>
-          <p class="hint">المرجاني فوق المملكة يساعد على الأمطار (تباعد في الأعلى)، والفيروزي يكبتها. روسبي تتحرك غربًا وكلفن شرقًا، فحرّك الشريط لترى متى يصل المرجاني. والبطاقات أعلى الخريطة حال المملكة وأقوى دعم وأقوى كبت على الحزام الاستوائي، والأعمدة تحتها كل قطاع منه. آخر الأيام أقل ثقة.</p>
+          <p class="hint">المرجاني فوق المملكة يساعد على الأمطار (تباعد في الأعلى)، والفيروزي يكبتها. روسبي تتحرك غربًا، فحرّك الشريط لترى متى يصل المرجاني. والبطاقات أعلى الخريطة حال المملكة وأقوى دعم وأقوى كبت على الحزام الاستوائي، والأعمدة تحتها كل قطاع منه. آخر الأيام أقل ثقة.</p>
+        </div>
+        <div data-sec="src" class="card mw" id="keCard" hidden>
+          <h3>موجات كلفن عند ٢٠٠ هكتوباسكال</h3>
+          <div class="figwrap tw-scroll" dir="ltr">
+            <div class="tw-panel"><div class="tw-stage" data-k="twk"><img loading="lazy" alt="موجات كلفن عند ٢٠٠ هكتوباسكال"><img loading="lazy" alt=""></div></div>
+          </div>
+          <div class="mjo-time">
+            <input type="range" id="keDay" data-own min="0" max="22" value="7" dir="ltr" aria-label="اليوم">
+            <span id="keDayLabel"></span>
+          </div>
+          <p class="hint">المرجاني فوق المملكة يساعد على الأمطار (تباعد في الأعلى)، والفيروزي يكبتها. كلفن تتحرك شرقًا، فحرّك الشريط لترى متى يصل المرجاني. والبطاقات أعلى الخريطة حال المملكة وأقوى دعم وأقوى كبت على الحزام الاستوائي، والأعمدة تحتها كل قطاع منه. آخر الأيام أقل ثقة.</p>
         </div>
         <div data-sec="river" class="card mw" id="rivCard" hidden>
           <h3>النهر الجوي من بحر العرب</h3>
@@ -515,8 +525,8 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261227ros1"></script>
-<script src="mapvideo.js?v=20261220ic1"></script>
-<script src="compmaps.js?v=20261220ic2"></script>
+<script src="app.js?v=20261229tw1"></script>
+<script src="mapvideo.js?v=20261229tw1"></script>
+<script src="compmaps.js?v=20261229tw1"></script>
 </body>
 </html>
