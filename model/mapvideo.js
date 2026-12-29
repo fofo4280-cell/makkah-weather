@@ -155,7 +155,7 @@
   const EN = {
     "الحمل الحراري المداري ومركز التذبذب": "Tropical convection and the oscillation centre",
     "مخطط أطوار التذبذب": "Oscillation phase diagram",
-    "موجات كلفن وعائلة روسبي عند ٢٠٠ هكتوباسكال": "Kelvin and Rossby waves at 200 hPa",
+    "عائلة روسبي عند ٢٠٠ هكتوباسكال": "Rossby family at 200 hPa", "موجات كلفن عند ٢٠٠ هكتوباسكال": "Kelvin waves at 200 hPa",
     "اللوحة الاستوائية الشاملة": "Tropical belt overview",
     "الحدث الدافئ والبارد قرب الأرض": "Low-level warm and cold event",
     "طاقة الحمل في الحدث": "Convective energy in the event",

@@ -3123,7 +3123,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     return true;
   }
   // the time the tab's maps show (the first visible slider of the tab), and moving them all to a time
-  const tabSl = (sec) => [...document.querySelectorAll(`#p-mjo [data-sec="${sec}"] input[type=range]`)].filter((o) => o._tOf && !o.closest("[hidden]"));
+  const tabSl = (sec) => [...document.querySelectorAll(`#p-mjo [data-sec="${sec}"] input[type=range]`)].filter((o) => o._tOf && !("own" in o.dataset) && !o.closest("[hidden]"));
   function tabTime(sec) {
     if (TBUS.t && TBUS.t[sec]) return TBUS.t[sec];          // the time the person last moved the tab to
     const r = tabSl(sec)[0];
@@ -3234,7 +3234,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     // tabs follow Dr. Khalid's chain (Fahad 11 Dec 2026): src -> resp -> river -> fert, Kingdom tools in "local"
     if (k === "report") [txClock.st, txHum.st].forEach((bs) => { if (bs && bs.draw) setTimeout(bs.draw, 120); });   // the boards' cursor: the maps' time
     // four tabs (Fahad's own split, 11 Dec 2026 4:28 PM): src, river, resp (+ fertility), report (+ Kingdom details)
-    const nb = k === "src" ? ["twDay"] : k === "resp" ? ["waveDay"] : [];
+    const nb = k === "src" ? ["twDay", "keDay"] : k === "resp" ? ["waveDay"] : [];
     nb.forEach((id) => { const el = $(id); if (el && el.oninput) el.dispatchEvent(new Event("input")); });  // neighbours of the shown day
   }
   if ($("mjoTabs")) $("mjoTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-s]"); if (b) mjoSec(b.dataset.s); });
@@ -3715,7 +3715,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     ? `الرياح فيها من النموذج الألماني والطاقة من ${r.src === "gfs" ? "الأمريكي" : "الأوروبي"}`
     : `من ${r && r.src === "gfs" ? "النموذج الأمريكي" : "النموذج الأوروبي"}`;
   const MAP_BOX = {
-    twDayLabel: () => ["موجات كلفن وعائلة روسبي عند ٢٠٠ هكتوباسكال — النموذج الأمريكي", "المرجاني فوق المملكة يدعم الأمطار، والفيروزي يكبتها"],
+    twDayLabel: () => ["عائلة روسبي عند ٢٠٠ هكتوباسكال — النموذج الأمريكي", "المرجاني فوق المملكة يدعم الأمطار، والفيروزي يكبتها"],
+    keDayLabel: () => ["موجات كلفن عند ٢٠٠ هكتوباسكال — النموذج الأمريكي", "المرجاني فوق المملكة يدعم الأمطار، والفيروزي يكبتها"],
     beltDayLabel: () => ["اللوحة الاستوائية الشاملة — النموذج الأمريكي", "حول الأرض من ٣٥ جنوبًا إلى ٣٥ شمالًا، والخطوط مراكز الموجات"],
     mjofDayLabel: () => [($("mjofLayer").querySelector(".on") || {}).dataset?.l === "mjop"
       ? "الأمطار المرتبطة بالتذبذب — النموذج الأمريكي" : "مكوّن التذبذب المعزول عند ٨٠٠ هكتوباسكال — النموذج الأمريكي",
@@ -5425,30 +5426,32 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   }
   // the Kelvin and Rossby maps as in Dr Khalid's charts: a week of analyses and the forecast, one frame a day,
   // each new frame faded in over the last so the waves move on smoothly
-  function twCard() {
-    const st = M.st, t = st.twf;
-    $("twCard").hidden = !t;
+  // two cards since 29 Dec 2026 (Fahad: «افصل كل واحدة لحالها، بحيث أن خريطة روسبي تتحرك لوحدها وكلفن لوحدها»): their
+  // sliders carry data-own, so the tab's shared time neither moves them nor follows them
+  function twCard() { twOne("twCard", "twDay", "twr"); twOne("keCard", "keDay", "twk"); }
+  function twOne(card, sl, kind) {
+    const st = M.st, t = st.twf, r = $(sl);
+    $(card).hidden = !t;
     if (!t) return;
-    const n = t.days.length, kinds = ["twr", "twk"];
-    const url = (kd, k) => `${CL}fig/${kd}_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
+    const n = t.days.length;
+    const url = (k) => `${CL}fig/${kind}_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
     const show = () => {
-      const k = +$("twDay").value || 0, d = t.days[k];
-      document.querySelectorAll("#twCard .tw-stage").forEach((sg) => {
-        const [a, b] = sg.querySelectorAll("img"), front = a.classList.contains("on") ? a : b.classList.contains("on") ? b : null;
-        const back = front === a ? b : a, u = url(sg.dataset.k, k);
-        if (front && front.dataset.u === u) return;
+      const k = +r.value || 0, d = t.days[k], sg = $(card).querySelector(".tw-stage");
+      const [a, b] = sg.querySelectorAll("img"), front = a.classList.contains("on") ? a : b.classList.contains("on") ? b : null;
+      const back = front === a ? b : a, u = url(k);
+      if (!front || front.dataset.u !== u) {
         back.onload = () => { if (back.naturalWidth) sg.style.aspectRatio = `${back.naturalWidth} / ${back.naturalHeight}`; back.classList.add("on"); if (front) front.classList.remove("on"); };  // the stage takes the picture's own shape, so no empty strip at the side
         back.dataset.u = u; back.src = u;
-      });
-      nearby(kinds.flatMap((kd) => [k - 1, k + 1].filter((i) => i >= 0 && i < n).map((i) => url(kd, i))), $("twCard"));
+      }
+      nearby([k - 1, k + 1].filter((i) => i >= 0 && i < n).map(url), $(card));
       const dd = d ? dayDiff(d) : 0;
       const lab = k <= t.t0 ? "تحليل" : dd === 0 ? "اليوم" : "توقع";   // t0 is the evening analysis of yesterday
-      $("twDayLabel").textContent = d ? `${lab}: ${fmtDayD.format(dOf(d))}` : "";
+      $(sl + "Label").textContent = d ? `${lab}: ${fmtDayD.format(dOf(d))}` : "";
     };
-    $("twDay").max = n - 1;
-    if (!twCard.done) { const ti = t.days.indexOf(todayISO()); $("twDay").value = ti >= 0 ? ti : t.t0; twCard.done = true; }
-    $("twDay").oninput = show;
-    $("twDay")._tOf = (i) => t.days[i] && t.days[i] + "T12";
+    r.max = n - 1;
+    if (!r._set) { const ti = t.days.indexOf(todayISO()); r.value = ti >= 0 ? ti : t.t0; r._set = true; }
+    r.oninput = show;
+    r._tOf = (i) => t.days[i] && t.days[i] + "T12";
     show();
   }
   function beltCard() {
@@ -5597,6 +5600,14 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     return "في الصورة الكبرى: " + (out.length ? out.join("، و") + (w ? "، " + w : "") : w.replace(/^وهذا اليوم /, "هذا اليوم ")) + ".";
   }
   const twWord = (x, ref) => x <= -ref ? "داعمة بقوة" : x <= -ref / 3 ? "داعمة" : x < ref / 3 ? "محايدة" : x < ref ? "كابحة" : "كابحة بقوة";
+  // one wave family over the Kingdom on day d (its own card since 29 Dec 2026)
+  function twRead(d, key, nm) {
+    const T = M.st.tw, i = T && T.days ? T.days.indexOf(d) : -1; if (i < 0) return null;
+    const x = T[key + "_ksa"][i], ref = T[key + "_ref"] || 1; if (x == null) return null;
+    const tone = x <= -ref / 3 ? "wet" : x >= ref / 3 ? "dry" : "mid";
+    return { tone, t: `فوق المملكة في هذا اليوم: ${nm} ${twWord(x, ref)}`
+      + (tone === "wet" ? "، فالأعلى يساعد الصعود إن وُجدت معه رطوبة وأخدود." : tone === "dry" ? "، فالأعلى يكبت الصعود." : "، فلا أثر واضح منها.") };
+  }
   const maxBy = (xs, f) => xs.reduce((a, b) => (a == null || f(b) > f(a) ? b : a), null);
   // the 3-hourly frames of a day in a card's rows (o.hours [{h, ...}])
   const dayRow = (R, d) => R && R.rows ? R.rows.find((r) => r.d === d) : null;
@@ -5663,17 +5674,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         return { tone, t: t + ".", x: x ? x + "." : "" };
       } },
     twCard: { sl: "twDay",
-      how: "انظر إلى لون المملكة في اللوحتين وحرّك الأيام: المرجاني تباعد في الأعلى يساعد الهواء على الصعود، والفيروزي يكبته. روسبي تتحرك غربًا وكلفن شرقًا، فتابع متى يصل المرجاني إلينا. وهي عامل مساعد لا يكفي وحده للمطر.",
-      read(d) {
-        const T = M.st.tw, i = T && T.days ? T.days.indexOf(d) : -1; if (i < 0) return null;
-        const ro = T.ros_ksa[i], ke = T.kel_ksa[i], rr = T.ros_ref || 1, kr = T.kel_ref || 1;
-        if (ro == null || ke == null) return null;
-        const s = (x, r) => x <= -r / 3 ? 1 : x >= r / 3 ? -1 : 0, a = s(ro, rr), b = s(ke, kr);
-        const tone = a + b > 0 && a >= 0 && b >= 0 ? "wet" : a + b < 0 && a <= 0 && b <= 0 ? "dry" : "mid";
-        const t = `فوق المملكة في هذا اليوم: روسبي ${twWord(ro, rr)}، وكلفن ${twWord(ke, kr)}`
-          + (tone === "wet" ? "، فالأعلى يساعد الصعود إن وُجدت معه رطوبة وأخدود" : tone === "dry" ? "، فالأعلى يكبت الصعود" : "، فلا أثر واضح منهما");
-        return { tone, t: t + "." };
-      } },
+      how: "انظر إلى لون المملكة وحرّك الأيام: المرجاني تباعد في الأعلى يساعد الهواء على الصعود، والفيروزي يكبته. روسبي تتحرك غربًا، فتابع متى يصل المرجاني إلينا. وهي عامل مساعد لا يكفي وحده للمطر.",
+      read(d) { return twRead(d, "ros", "روسبي"); } },
+    keCard: { sl: "keDay",
+      how: "انظر إلى لون المملكة وحرّك الأيام: المرجاني تباعد في الأعلى يساعد الهواء على الصعود، والفيروزي يكبته. كلفن تتحرك شرقًا، فتابع متى يصل المرجاني إلينا. وهي عامل مساعد لا يكفي وحده للمطر.",
+      read(d) { return twRead(d, "kel", "كلفن"); } },
     rivCard: { sl: "rivDay", wheel: false,
       how: "ابدأ بخريطة خط الاستواء: كم يدخل النهر إلى بحر العرب، ثم انتقل إلى «السعودية» لترى إلى أي بوابة يمتد على ساحل البحر الأحمر (الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى حقل). والشريط تحت الخريطة يقول متى يلتقي النهر بالحدث الدافئ وإشارة MJO؛ فاليوم المؤطر بالمرجاني هو يوم اجتماع الثلاثة.",
       read(d) {
@@ -5892,7 +5897,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   }
   $("p-mjo").addEventListener("input", (e) => {
     const r = e.target;
-    if (TBUS.busy || !r || r.type !== "range" || !r._tOf) return;
+    if (TBUS.busy || !r || r.type !== "range" || !r._tOf || "own" in r.dataset) return;
     const sec = r.closest("[data-sec]"), t = r._tOf(+r.value);
     r._pend = null;
     if (!sec || !t) return;
@@ -5904,7 +5909,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     // the ones out of sight keep the time and move when they scroll into view (no downloads for unseen maps)
     const gen = TBUS.gen = (TBUS.gen || 0) + 1, near = [];
     document.querySelectorAll(`#p-mjo [data-sec="${sec.dataset.sec}"] input[type=range]`).forEach((o) => {
-      if (o === r || !o._tOf || o.closest("[hidden]")) return;
+      if (o === r || !o._tOf || "own" in o.dataset || o.closest("[hidden]")) return;
       o._pend = t;
       if (onScreen(o.closest(".card"), 150)) near.push(o);
     });

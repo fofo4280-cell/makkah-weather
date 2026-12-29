@@ -586,8 +586,8 @@ body.zoom-on { overflow: hidden; }
 /* Kelvin and Rossby maps in the dark style (3 Dec 2026): orange holds rain back */
 .wv-key .ln.red { border-color: #ef7a2c; }
 /* Dr. Khalid's light paper look (11 Dec 2026): the whole belt fits the card width, no sideways scroll */
-#twCard .tw-panel { width: 100%; }
-#twCard .tw-stage { height: auto; width: 100%; aspect-ratio: 2400 / 830; background: #faf8f3; border-radius: 10px; overflow: hidden; }
+#twCard .tw-panel, #keCard .tw-panel { width: 100%; }
+#twCard .tw-stage, #keCard .tw-stage { height: auto; width: 100%; aspect-ratio: 1960 / 1016; background: #f6f4ef; border-radius: 10px; overflow: hidden; }
 .tp-now { margin-bottom: 8px; }
 .tp-now.mapv-box { padding: 7px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: .88rem; line-height: 1.6; }
 
@@ -677,7 +677,7 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
   .mw > .mjo-time { order: 1; margin-bottom: 8px; }
   .mw > .fold-btn { justify-self: start; }
   .mw > .figwrap, .mw > .ksa-map, #phCard > #mjoPhase { grid-column: 2; grid-row: 1 / 15; order: 0; position: sticky; top: 76px; width: 100%; }
-  #ocCard { --ar: 1.49; } #poolCard { --ar: 1.77; } #coreCard { --ar: 1.78; } #twCard { --ar: 1.3; }
+  #ocCard { --ar: 1.49; } #poolCard { --ar: 1.77; } #coreCard { --ar: 1.78; } #twCard, #keCard { --ar: 1.9; }
   #hovCard { --ar: 1.17; } #rivCard { --ar: 1.25; } #waveCard { --ar: 1.18; } #jetCard { --ar: 1.03; }
   #rstCard { --ar: .89; } #rsCard { --ar: .86; } #tpCard, #ksaCard, #ktCard, #kwCard, #tcCard { --ar: .91; } #phCard { --ar: .95; }
   #hovCard > .figwrap { top: 0; }
