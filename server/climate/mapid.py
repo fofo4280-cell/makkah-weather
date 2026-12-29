@@ -563,7 +563,9 @@ def _belt(path, field, lat, lon, kind, vectors, vec_ref, day, src):
     vmax = sc["vmax"]
     o_ = np.argsort(lat)[::-1]
     la, f = lat[o_], field[o_]
-    j = (la <= 40) & (la >= -40)
+    # the map reaches as far north as the field given (60 N since 29 Dec 2026, Fahad: «وسع الخريطة للأعلى»)
+    top = min(60, int(round(float(la.max()))))
+    j = (la <= top) & (la >= -40)
     la, f = la[j], f[j]
     u, v = vectors[0][o_][j], vectors[1][o_][j]
     lo = np.asarray(lon) % 360
@@ -583,14 +585,14 @@ def _belt(path, field, lat, lon, kind, vectors, vec_ref, day, src):
     sub = (f"{day}   ·   " if day else "") + f"{src}   ·   chi 200 hPa, " + ("Kelvin family 2-30 d, eastward" if kind == "twk"
                                                                                else "Rossby family 5-90 d, westward")
     width_in, hdr_in, bot_in = 14.0, 1.3, 2.0
-    map_w = .96
-    map_h_in = width_in * map_w * 80 / 360
+    map_w = .98
+    map_h_in = width_in * map_w * (top + 40) / 360
     H = hdr_in + map_h_in + bot_in + .15
     fig = plt.figure(figsize=(width_in, H), dpi=140, facecolor=P["paper"])
     D.header(fig, 18, f"{fam} FAMILY  ·  UPPER DIVERGENCE", sub, cards, hdr_in / H)
     pc, pc180 = ccrs.PlateCarree(), ccrs.PlateCarree(central_longitude=180)
     ax = fig.add_axes([(1 - map_w) / 2, (bot_in + .05) / H, map_w, map_h_in / H], projection=pc180)
-    ax.set_extent([-180, 179.99, -40, 40], crs=pc180)
+    ax.set_extent([-180, 179.99, -40, top], crs=pc180)
     _geo_ground(ax, pc, None, "110m")
     cm = ramp(DIV_SUPPORT)
     fw = np.hstack([f, f[:, :1]])
