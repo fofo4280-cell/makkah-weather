@@ -182,7 +182,7 @@ jobs:
           for t in 1 2 3 4 5 6; do
             cd /home/runner; rm -rf latest pub; cp -a out pub; rm -rf pub/.git
             OLD=""
-            if git clone -q --depth 1 --branch "$T" "$URL" latest; then
+            if timeout -k 10 180 git clone -q --depth 1 --branch "$T" "$URL" latest; then
               OLD=$(git -C latest rev-parse HEAD)
               python3 code_dir/server/climate/pubmaps.py keep pub latest || { echo "keep failed: the night run is published as it is"; rm -rf pub; cp -a out pub; rm -rf pub/.git; }
             fi
