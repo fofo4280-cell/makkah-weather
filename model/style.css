@@ -169,6 +169,8 @@ a { color: var(--sea); }
 .z-lt6 .map-name-p, .z-lt6 .map-name-c.small, .z-ge8 .map-name-c, .z-ge8 .map-name-s { display: none; }
 /* the light and detailed maps name places themselves: the page's names would double them */
 .light-map:not(.sat-map) .map-name { display: none; }
+/* the light map of the teaching video (Fahad, 30 Dec 2026): no place names on it */
+.paper-map #map { background: #d3e1e6; }
 .leaflet-control-layers, .leaflet-bar a { background: var(--glass); color: var(--glass-ink); border-color: var(--glass-line); }
 .leaflet-control-layers-toggle { filter: invert(1) brightness(1.4); }
 .leaflet-control-layers-expanded { color: var(--glass-ink); padding: 8px 10px; border-radius: 12px; }
@@ -476,6 +478,7 @@ a { color: var(--sea); }
 .wmark { position: absolute; right: 10px; bottom: 96px; z-index: 450; pointer-events: none; display: flex; align-items: center;
   gap: 6px; font: 400 12px/1 "IBM Plex Sans Arabic", system-ui, sans-serif; color: rgba(255,255,255,.88);
   text-shadow: 0 1px 2px rgba(0,0,0,.45); letter-spacing: .3px; }
+.paper-map:not(.sat-live) .wmark { color: rgba(36,52,59,.85); text-shadow: none; }
 .wmark img { width: 20px; height: 20px; border-radius: 50%; opacity: .95; }
 /* live satellite clouds: the two looks (Fahad 29 Nov 2026) */
 .sat-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }

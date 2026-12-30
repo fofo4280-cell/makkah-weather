@@ -159,7 +159,58 @@
   ];
   const names = L.layerGroup(NAMES.map(([k, t, la, lo]) => L.marker([la, lo], { pane: "labels", interactive: false, keyboard: false,
     icon: L.divIcon({ className: "map-name map-name-" + k.split(" ")[0] + " " + k.split(" ").slice(1).join(" "), html: `<span>${t}</span>`, iconSize: [0, 0] }) })));
-  const bases = { "تضاريس (صور فضائية)": sat, "داكنة": dark };   // «فاتحة» and «تفصيلية» removed from the menu (Fahad 11 Dec 2026); light, osm kept
+  // the light map of the teaching video (Fahad, 30 Dec 2026): cream land, pale sea and a thin grey coast, drawn by the
+  // page from Natural Earth (land.json: 1:10m around Arabia, 1:50m elsewhere), so it needs no tile service. No names on it (Fahad, same day), only the borders and the dashed region lines
+  const PAPER = { land: "#f1ebdf", sea: "#d3e1e6", line: "#77807f", rings: null, p: null };
+  const paperRings = () => PAPER.p || (PAPER.p = fetch("land.json?v=1").then((r) => { if (!r.ok) throw new Error("land " + r.status); return r.json(); }).then((j) => {
+    const [w, s, e, n] = j.box, R = Math.PI / 180, out = [];
+    for (const [near, g] of [[false, j.far], [true, j.near]]) for (const q of g.r) {
+      const m = q.length / 2, X = new Float64Array(m), Y = new Float64Array(m), cut = new Uint8Array(m);
+      const bb = [9, 9, -9, -9]; let x = 0, y = 0;
+      for (let i = 0; i < m; i++) {
+        x += q[2 * i]; y += q[2 * i + 1];
+        const lo = x / g.k, la = Math.max(-85.05, Math.min(85.05, y / g.k));
+        // points on the frame between the two sources and on the date line: filled, never outlined
+        cut[i] = (Math.abs(lo - w) < .03 ? 1 : 0) | (Math.abs(lo - e) < .03 ? 2 : 0) | (Math.abs(la - s) < .03 ? 4 : 0) | (Math.abs(la - n) < .03 ? 8 : 0) | (Math.abs(lo) > 179.9 ? 16 : 0) | (la < -85 ? 32 : 0);
+        X[i] = lo / 360 + .5; Y[i] = .5 - Math.log(Math.tan(Math.PI / 4 + la * R / 2)) / (2 * Math.PI);
+        bb[0] = Math.min(bb[0], X[i]); bb[1] = Math.min(bb[1], Y[i]); bb[2] = Math.max(bb[2], X[i]); bb[3] = Math.max(bb[3], Y[i]);
+      }
+      out.push({ near, X, Y, cut, bb });
+    }
+    PAPER.rings = out;
+  }).catch((e) => { PAPER.p = null; throw e; }));
+  const PaperTiles = L.GridLayer.extend({
+    createTile(c, done) {
+      const sz = this.getTileSize().x, d = Math.min(3, window.devicePixelRatio || 1), cv = document.createElement("canvas");
+      cv.width = cv.height = Math.round(sz * d);
+      const cx = cv.getContext("2d");
+      cx.fillStyle = PAPER.sea; cx.fillRect(0, 0, cv.width, cv.height);
+      paperRings().then(() => {
+        const n = 2 ** c.z, k = cv.width * n, ox = (((c.x % n) + n) % n) * cv.width, oy = c.y * cv.width, pad = 3 / k;
+        const x0 = ox / k - pad, y0 = oy / k - pad, x1 = (ox + cv.width) / k + pad, y1 = (oy + cv.width) / k + pad;
+        for (const near of [false, true]) {   // one path per source, even-odd, so the lakes stay water
+          const fill = new Path2D(), line = new Path2D();
+          for (const r of PAPER.rings) {
+            if (r.near !== near || r.bb[0] > x1 || r.bb[2] < x0 || r.bb[1] > y1 || r.bb[3] < y0) continue;
+            const m = r.X.length;
+            for (let i = 0; i < m; i++) { const X = r.X[i] * k - ox, Y = r.Y[i] * k - oy; if (i) fill.lineTo(X, Y); else fill.moveTo(X, Y); }
+            fill.closePath();
+            for (let i = 0; i < m; i++) {
+              const j = (i + 1) % m;
+              if ((r.cut[i] & r.cut[j]) || Math.max(r.X[i], r.X[j]) < x0 || Math.min(r.X[i], r.X[j]) > x1 || Math.max(r.Y[i], r.Y[j]) < y0 || Math.min(r.Y[i], r.Y[j]) > y1) continue;
+              line.moveTo(r.X[i] * k - ox, r.Y[i] * k - oy); line.lineTo(r.X[j] * k - ox, r.Y[j] * k - oy);
+            }
+          }
+          cx.fillStyle = PAPER.land; cx.fill(fill, "evenodd");
+          cx.strokeStyle = PAPER.line; cx.lineWidth = 0.9 * d; cx.lineCap = "round"; cx.stroke(line);
+        }
+        done(null, cv);
+      }).catch((e) => done(e, cv));
+      return cv;
+    },
+  });
+  const paper = new PaperTiles({ maxZoom: 19, className: "paper-base", attribution: "Natural Earth" });
+  const bases = { "تضاريس (صور فضائية)": sat, "داكنة": dark, "فاتحة": paper };   // the old tile «فاتحة» and «تفصيلية» left the menu 11 Dec 2026 (Fahad); light, osm kept
   const DARK_BASES = new Set(["داكنة"]);
   const baseKey = bases[store.get("base3")] ? store.get("base3") : "تضاريس (صور فضائية)";
   bases[baseKey].addTo(map);
@@ -169,6 +220,9 @@
   map.createPane("regions"); map.getPane("regions").style.zIndex = 630; map.getPane("regions").style.pointerEvents = "none";
   const regionStyle = (f) => {
     const darkMap = !document.body.classList.contains("light-map");
+    if (document.body.classList.contains("paper-map")) return f && (f.properties.k === "border" || f.properties.k === "country")
+      ? { color: "#59635f", weight: 1.1, opacity: 1, fill: false, interactive: false }
+      : { color: "#68726f", weight: 0.9, opacity: 0.9, dashArray: "4 4", fill: false, interactive: false };
     const col = darkMap ? "rgba(235,238,242,0.62)" : "rgba(14,16,20,0.78)";
     return f && (f.properties.k === "border" || f.properties.k === "country") ? { color: col, weight: 1.2, opacity: 1, fill: false, interactive: false }
       : { color: col, weight: 0.8, opacity: 0.8, dashArray: "4 4", fill: false, interactive: false };
@@ -184,6 +238,7 @@
   const setMapKind = (name) => {
     document.body.classList.toggle("light-map", !DARK_BASES.has(name));
     document.body.classList.toggle("sat-map", name === "تضاريس (صور فضائية)");
+    document.body.classList.toggle("paper-map", name === "فاتحة");
   };
   map.on("baselayerchange", (e) => { store.set("base3", e.name); setMapKind(e.name); regions.setStyle(regionStyle); });
   setMapKind(baseKey);
@@ -574,6 +629,11 @@
     rh700: { tf: "lin", stops: [[40, "#a6e39a", 0], [50, "#7fd36f", 120], [60, "#4fc052", 170], [70, "#25a843", 205], [80, "#138c39", 225], [90, "#086e2e", 238], [100, "#044a1f", 245]] },
     cape: { tf: "sqrt", stops: [[100, "#ffe680", 0], [250, "#ffd75a", 110], [500, "#ffbb38", 160], [1000, "#ff8a1c", 195], [1500, "#f2551c", 215], [2000, "#d62b3e", 228], [2500, "#b3187a", 236], [3000, "#7f22aa", 242], [4000, "#4c1a86", 248]] },
   };
+  // the rain maps in the colours of the teaching video (Fahad, 30 Dec 2026): light greens, blue, sand, coral, then
+  // wine for the extreme amounts. The steps in mm are unchanged (server/post/products.py RAIN and RAINACC); runs drawn
+  // in the older colours are read back with their own scale (srcLegend) and painted with this one.
+  const RAINPAL = [["#bfe3dc", 160], ["#9ddccf", 205], ["#6cc8ba", 225], ["#38a9a3", 235], ["#1f7a91", 242],
+    ["#eca67c", 248], ["#fa765a", 252], ["#d8433f", 255], ["#9c2748", 255], ["#5d1a3f", 255]];
   const tfv = (v, tf) => (tf === "sqrt" ? Math.sqrt(Math.max(v, 0)) : v);
   function newLegend(k) {
     const P = NEWPAL[k], t0 = tfv(P.stops[0][0], P.tf), t1 = tfv(P.stops[P.stops.length - 1][0], P.tf);
@@ -728,15 +788,15 @@
     }
     return V;
   }
-  function blendValues(geo, imgs, lg, tmp, tc) {
-    const { W, H } = geo, N = W * H, L2 = legendLUT(lg), memo = new Map();
+  function blendValues(geo, imgs, lg, tmp, tc, src) {   // src: the scale the pictures were drawn with, when it is not the one shown
+    const { W, H } = geo, N = W * H, L2 = legendLUT(lg), SC = src ? legendLUT(src).cols : L2.cols, memo = new Map();
     const BELOW = -40;   // a clear pixel (below the scale): pulls a neighbour's value down where the grids disagree, so a dry grid beside a wet one does not spread light rain
     const place = (r, g, b) => {
       const key = (r << 16) | (g << 8) | b;
       let v = memo.get(key);
       if (v === undefined) {
         let bd = 1e9; v = 0;
-        for (const c of L2.cols) { const d = (r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - c[2]) ** 2; if (d < bd) { bd = d; v = c[3]; } }
+        for (const c of SC) { const d = (r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - c[2]) ** 2; if (d < bd) { bd = d; v = c[3]; } }
         memo.set(key, v);
       }
       return v;
@@ -826,7 +886,7 @@
       const lg = S.man && S.man.products[prod] && S.man.products[prod].oldLegend;
       if (NEWPAL[prod] && lg && lg.bands) return paintValues(geo, imgs, lg, prod, tmp, tc);
       const cur = S.man && S.man.products[prod] && S.man.products[prod].legend;
-      if (cur && cur.stops && cur.stops.length > 1 && cur.vmax != null) return blendValues(geo, imgs, cur, tmp, tc);
+      if (cur && cur.stops && cur.stops.length > 1 && cur.vmax != null) return blendValues(geo, imgs, cur, tmp, tc, S.man.products[prod].srcLegend);
       geo.doms.forEach((g, k) => {
         const im = imgs[k];
         if (!im || !g.rw || !g.rh) return;
@@ -1723,6 +1783,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       if (im.closest(".sat-dark")) tone = true;
       jobs.push(satImg(im.src).then((b) => { if (b) ctx.drawImage(b, (r.left - mr.left) * sc, (r.top - mr.top) * sc, r.width * sc, r.height * sc); }));
     }
+    for (const c of map.getPane("tilePane").querySelectorAll(".paper-base canvas.leaflet-tile-loaded")) {   // the light map: drawn by the page
+      const r = c.getBoundingClientRect(), cont = c.closest(".leaflet-tile-container");
+      if (!r.width || (cont && +getComputedStyle(cont).opacity < 0.05)) continue;
+      ctx.drawImage(c, (r.left - mr.left) * sc, (r.top - mr.top) * sc, r.width * sc + 0.5, r.height * sc + 0.5);
+    }
     await Promise.all(jobs);
     if (tone) { try { const d = ctx.getImageData(0, 0, cv.width, cv.height); satvTone(d.data); ctx.putImageData(d, 0, 0); } catch (e) { /* unreadable */ } }
     return cv;
@@ -1900,11 +1965,12 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const tone = lay.classList.contains("sat-dark");
       const lc = document.createElement("canvas"); lc.width = cv.width; lc.height = cv.height;
       const lx = lc.getContext("2d", { willReadFrequently: true }), jobs = [];
-      for (const im of lay.querySelectorAll("img.leaflet-tile-loaded")) {
+      for (const im of lay.querySelectorAll(lay.classList.contains("paper-base") ? "canvas.leaflet-tile-loaded" : "img.leaflet-tile-loaded")) {
         const r = im.getBoundingClientRect();
         if (!r.width || r.right < mr.left || r.left > mr.right || r.bottom < mr.top || r.top > mr.bottom) continue;
         const cont = im.closest(".leaflet-tile-container");
         if (cont && +getComputedStyle(cont).opacity < 0.05) continue;
+        if (!im.src) { lx.drawImage(im, (r.left - mr.left) * sc, (r.top - mr.top) * sc, r.width * sc + 0.5, r.height * sc + 0.5); continue; }
         jobs.push(satImg(im.src).then((b) => { if (b) lx.drawImage(b, (r.left - mr.left) * sc, (r.top - mr.top) * sc, r.width * sc + 0.5, r.height * sc + 0.5); }));
       }
       await Promise.all(jobs);
@@ -1964,7 +2030,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
     const fam = getComputedStyle(document.body).fontFamily || "sans-serif", px = Math.round(Math.max(w, h) * 0.045);
     ctx.font = `500 ${px}px ${fam}`; ctx.direction = "ltr"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(255,255,255,.055)";
+    ctx.fillStyle = document.body.classList.contains("paper-map") && !LX.on ? "rgba(36,52,59,.06)" : "rgba(255,255,255,.055)";
     ctx.translate(x0 + w / 2, y0 + h / 2); ctx.rotate(-Math.PI / 7);
     const step = ctx.measureText("Fahad AlEissa").width * 1.9, row = px * 5.2, R = Math.hypot(w, h) / 2 + step;
     for (let y = -R, k = 0; y <= R; y += row, k++) for (let x = -R + (k % 2) * step / 2; x <= R; x += step) ctx.fillText("Fahad AlEissa", x, y);
@@ -2642,6 +2708,12 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (S.man) for (const k of Object.keys(NEWPAL)) {   // old banded humidity/instability runs: show the new scale
       const p = S.man.products[k];
       if (p && p.legend && p.legend.bands) { p.oldLegend = p.legend; p.legend = newLegend(k); }
+    }
+    if (S.man) for (const k of ["rain1h", "rain24"]) {
+      const p = S.man.products[k], st = p && p.legend && p.legend.bands && p.legend.stops;
+      if (!st || st.length !== RAINPAL.length || st.every((x, i) => x.c === RAINPAL[i][0])) continue;
+      p.srcLegend = p.legend;
+      p.legend = { ...p.legend, stops: st.map((x, i) => ({ ...x, c: RAINPAL[i][0], a: RAINPAL[i][1] })) };
     }
     if (S.man) for (const p of Object.values(S.man.products)) {
       if (Array.isArray(p.legend)) {  // runs made before the gradient colours
