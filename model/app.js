@@ -4718,7 +4718,15 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       return { k, n: V.names[k], p: ENV_T[row(D[ENV_N.has(k) ? "n" : "c"])][ENV_PE.filter((e) => v >= e).length] };
     }).sort((a, b) => b.p - a.p);
     const A = R.filter((x) => x.p >= 40).map((x) => x.n), B = R.filter((x) => x.p >= 23 && x.p < 40).map((x) => x.n);
-    const some = (a) => a.length > 7 ? a.slice(0, 6).join("، ") + "، وغيرها" : arList(a);
+    // every region is named (30 Dec 2026: «وغيرها» hid Makkah on its own ready day); coast and inland of one region join
+    const some = (a) => {
+      const o = a.slice();
+      [["مكة", "mk"], ["المدينة", "md"]].forEach(([n, q]) => {
+        const i = o.indexOf(V.names[q + "_coast"]), j = o.indexOf(V.names[q + "_in"]);
+        if (i >= 0 && j >= 0) { o[Math.min(i, j)] = `منطقة ${n} ساحلها وداخلها`; o.splice(Math.max(i, j), 1); }
+      });
+      return arList(o);
+    };
     const x = [B.length && A.length ? `ومهيأة جزئيًا فوق ${some(B)}: أمطرت في مثلها نحو ٣ مرات من كل ١٠.` : "", lead > 5 ? "والثقة أقل لأن اليوم بعيد." : ""].filter(Boolean).join(" ");
     if (A.length) return { tone: "wet", t: `البيئة مهيأة فوق ${some(A)}: في أيام مثلها خلال ٢٠ موسمًا أمطرت المنطقة في نحو نصف المرات. فاليوم يستحق المتابعة، والمطر يحتاج معها إلى رفع.`, x };
     if (B.length) return { tone: "mid", t: `البيئة مهيأة جزئيًا فوق ${some(B)}: في أيام مثلها خلال ٢٠ موسمًا أمطرت المنطقة نحو ٣ مرات من كل ١٠.`, x };
