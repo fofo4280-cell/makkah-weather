@@ -61,6 +61,9 @@ FIELDS = [("cape", r":CAPE:surface:"), ("cin", r":CIN:surface:"),
           ("u700", r":UGRD:700 mb:"), ("u500", r":UGRD:500 mb:"), ("v700", r":VGRD:700 mb:"), ("v500", r":VGRD:500 mb:"), ("rh700", r":RH:700 mb:"), ("land", r":LAND:surface:")]
 # test of 26 Nov 2026 (1 Oct-24 Nov 2026 nights, GFS 12 UTC +6..+18 h, PERSIANN-PDIR-Now >= 1 mm on 15 % of the
 # stretch or its sea strip): index < 0.25 -> 3 % of nights wet, 0.25-0.65 -> 18 %, >= 0.65 -> 56 % (all 8 %)
+# test of 30 Dec 2026 (70 nights, 20 Oct-28 Dec, against the microwave-checked rain, coast 2 % wet, Red Sea stretches):
+# to 30 Nov 4 / 34 / 65 % wet by level, 80 % of the wet nights caught; in December the index reached 0.25 on 9 of 308 and
+# caught 9 % of the wet nights (none off Jeddah, Thuwal and Rabigh): an autumn index, so no public line in winter
 LEVELS = (0.25, 0.65)
 WORD = {0: "زخات عابرة ممكنة", 1: "محتملة", 2: "مرجحة", 3: "مرجحة وقد تكون غزيرة"}
 STRONG_STEER = 8.0   # m/s onshore 700-500 hPa wind with an index >= 0.65 -> level 3 (see the docstring)
