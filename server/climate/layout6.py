@@ -441,10 +441,11 @@ def s_window(X):
     if why:
         B.append({"p": "لماذا:"})
         B.append({"ul": why})
-    core = next((s for s in S if "قلب التذبذب" in s), None)
+    # the warm event's core, named as in the box at the top; the MJO core is another reading (30 Dec 2026: 148W vs 168W)
+    core = next((s for s in S if "قلب الحدث الدافئ عند خط" in s), None)
     if core:
         # today's place is the run's forecast; the box at the top gives the last analysed day (22 Dec 2026: 142 vs 118)
-        B.append({"p": "حركة القلب: " + core.removeprefix("و").replace("قلب التذبذب عند خط", "قلب التذبذب متوقع اليوم عند خط", 1)})
+        B.append({"p": "حركة القلب: " + core.removeprefix("و").replace("قلب الحدث الدافئ عند خط", "قلب الحدث الدافئ متوقع اليوم عند خط", 1)})
     try:   # the measured timing rule (wheel.timing; Fahad 18 Dec 2026 «نعم اضفها»): once, unless it already set the answer
         import wheel as WH
         tm = WH.timing(X.get("st"), X["d0"]) if X.get("st") else None
