@@ -4700,22 +4700,29 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // region's vapour in % of its normal, f: the upper wind [direction it comes from, m/s] over the north and the centre}
   const ENV_N = new Set(["tabuk", "jouf", "nb", "hail", "qassim"]);
   const envDir = (a) => "من " + ["الشمال", "الشمال الشرقي", "الشرق", "الجنوب الشرقي", "الجنوب", "الجنوب الغربي", "الغرب", "الشمال الغربي"][Math.round(a / 45) % 8];
-  const envSW = (a) => a >= 170 && a <= 247;   // the same edge as the words of envDir
+  // how often a region was wet (1 mm or more on a tenth of it, PERSIANN-CDR) on days like this one: ERA5, October to May
+  // 2002-2022, 72,975 region-days (docs/PROJECT.md, 30 Dec 2026). Rows: the upper air from S-SW, W, W-NW, elsewhere;
+  // columns: the vapour in % of the region's normal, edges ENV_PE
+  const ENV_PE = [80, 100, 120, 150, 180];
+  const ENV_T = [[4, 10, 22, 43, 66, 78], [5, 8, 16, 31, 50, 64], [4, 7, 14, 24, 35, 45], [3, 7, 14, 28, 36, 54]];
   function envRead(d) {
     const V = M.st.env, r = dayRow(V, d); if (!r || !(r.hours || []).length) return null;
-    // 3 AM and 3 PM Makkah: the two hours the rule was tested on
-    const two = r.hours.filter((o) => o.h === 3 || o.h === 15), H = two.length ? two : r.hours;
-    const pct = {}, moist = [], ready = [];
-    Object.keys(V.names).forEach((k) => { pct[k] = Math.max(...H.map((o) => o.p[k] || 0)); });
-    const part = (k) => ENV_N.has(k) ? "n" : "c", sw = { n: H.some((o) => envSW(o.f.n[0])), c: H.some((o) => envSW(o.f.c[0])) };
-    Object.keys(pct).sort((a, b) => pct[b] - pct[a]).forEach((k) => { if (pct[k] >= 120) (sw[part(k)] ? ready : moist).push(V.names[k]); });
-    const from = (q) => arList([...new Set(H.map((o) => envDir(o.f[q][0])))]);
-    const some = (a) => a.length > 6 ? a.slice(0, 5).join("، ") + "، وغيرها" : arList(a);
-    const far = dayDiff(d) > 7 ? "وهذا اليوم بعيد، فالخريطة فيه إشارة عامة قد تتبدل من تشغيل إلى آخر." : "";
-    if (ready.length) return { tone: "wet", t: `البيئة مهيأة فوق ${some(ready)}: رطوبة أعلى من المعتاد، وهواء علوي من الجنوب أو الجنوب الغربي يسوقها. فاليوم يستحق المتابعة، والمطر يحتاج معها إلى رفع.`,
-      x: [moist.length ? `والرطوبة أعلى من المعتاد أيضًا فوق ${some(moist)}، لكن الهواء العلوي فوقها ${from(sw.n ? "c" : "n")}.` : "", far].filter(Boolean).join(" ") };
-    if (moist.length) return { tone: "mid", t: `الرطوبة أعلى من المعتاد فوق ${some(moist)}، لكن الهواء العلوي ${from(moist.some((n) => !ENV_N.has(Object.keys(V.names).find((k) => V.names[k] === n))) ? "c" : "n")} لا من الجنوب الغربي، فالبيئة غير مكتملة.`, x: far };
-    return { tone: "dry", t: "البيئة غير مهيأة: الرطوبة قريبة من المعتاد أو دونه فوق كل المناطق" + (sw.n || sw.c ? "، مع أن الهواء العلوي من الجنوب أو الجنوب الغربي." : "."), x: far };
+    const lead = Math.round((Date.parse(d) - Date.parse(V.days[0])) / 864e5);
+    // tested on ECMWF's own forecasts: the verdict holds to day 5, weakens to day 7 and no longer beats the usual rate at day 10 (8 and 9 not tested)
+    if (lead > 7) return { tone: "mid", t: "لا حكم على هذا اليوم لبعده: في اختبار توقعات النموذج بقي الحكم مفيدًا حتى اليوم السابع، وعند اليوم العاشر لم يتفوق على المعدل المعتاد. فخذ من الخريطة الاتجاه العام فقط." };
+    const two = r.hours.filter((o) => o.h === 3 || o.h === 15), H = two.length ? two : r.hours;   // the two hours tested
+    const dir = (q) => { let x = 0, y = 0; H.forEach((o) => { const a = o.f[q][0] * Math.PI / 180; x += Math.sin(a); y += Math.cos(a); }); return (Math.atan2(x, y) * 180 / Math.PI + 360) % 360; };
+    const D = { n: dir("n"), c: dir("c") }, row = (a) => a >= 170 && a < 247 ? 0 : a >= 247 && a < 270 ? 1 : a >= 270 && a < 315 ? 2 : 3;
+    const R = Object.keys(V.names).map((k) => {
+      const v = Math.max(...H.map((o) => o.p[k] || 0));
+      return { k, n: V.names[k], p: ENV_T[row(D[ENV_N.has(k) ? "n" : "c"])][ENV_PE.filter((e) => v >= e).length] };
+    }).sort((a, b) => b.p - a.p);
+    const A = R.filter((x) => x.p >= 40).map((x) => x.n), B = R.filter((x) => x.p >= 23 && x.p < 40).map((x) => x.n);
+    const some = (a) => a.length > 7 ? a.slice(0, 6).join("، ") + "، وغيرها" : arList(a);
+    const x = [B.length && A.length ? `ومهيأة جزئيًا فوق ${some(B)}: أمطرت في مثلها نحو ٣ مرات من كل ١٠.` : "", lead > 5 ? "والثقة أقل لأن اليوم بعيد." : ""].filter(Boolean).join(" ");
+    if (A.length) return { tone: "wet", t: `البيئة مهيأة فوق ${some(A)}: في أيام مثلها خلال ٢٠ موسمًا أمطرت المنطقة في نحو نصف المرات. فاليوم يستحق المتابعة، والمطر يحتاج معها إلى رفع.`, x };
+    if (B.length) return { tone: "mid", t: `البيئة مهيأة جزئيًا فوق ${some(B)}: في أيام مثلها خلال ٢٠ موسمًا أمطرت المنطقة نحو ٣ مرات من كل ١٠.`, x };
+    return { tone: "dry", t: "البيئة غير مهيأة فوق كل المناطق: في أيام مثلها خلال ٢٠ موسمًا أمطرت المنطقة نحو مرة من كل ١٠.", x };
   }
   function envCard() {
     const st = M.st, V = st.env, rows = V && V.rows ? V.rows : [];
