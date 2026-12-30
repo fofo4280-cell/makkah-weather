@@ -1,0 +1,559 @@
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 12205 -> 8444
+cmorph2 south of Madinah: max 0.8 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 18317 -> 10890
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 16989 -> 9308
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 20772 -> 12684
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 17731 -> 7993
+cmorph2 south of Madinah: max 26.9 mm, cells >= 1 mm 31/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 26169 -> 16855
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 12205 -> 8444
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 16989 -> 9308
+cmorph2 south of Madinah: max 0.8 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 18317 -> 10890
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 17731 -> 7993
+2026-10-20 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.047, 'jeddah': 0.024, 'south': 0.058, 'qunf': 0.063, 'birk': 0.068, 'jazan': 0.121, 'gulf': 0.079}
+2026-10-21 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.127, 'jeddah': 0.073, 'south': 0.071, 'qunf': 0.045, 'birk': 0.094, 'jazan': 0.075, 'gulf': 0.024}
+2026-10-22 None None True {'duba': 0.042, 'wajh': 0.06, 'umluj': 0.0, 'yanbu': 0.059, 'rais': 0.101, 'north': 0.106, 'jeddah': 0.045, 'south': 0.052, 'qunf': 0.041, 'birk': 0.043, 'jazan': 0.091, 'gulf': 0.081}
+2026-10-23 None None True {'duba': 0.055, 'wajh': 0.05, 'umluj': 0.057, 'yanbu': 0.063, 'rais': 0.036, 'north': 0.054, 'jeddah': 0.07, 'south': 0.057, 'qunf': 0.03, 'birk': 0.073, 'jazan': 0.349, 'gulf': 0.057}
+cmorph2 south of Madinah: max 26.9 mm, cells >= 1 mm 31/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 26169 -> 16855
+2026-10-24 None None True {'duba': 0.089, 'wajh': 0.098, 'umluj': 0.225, 'yanbu': 0.343, 'rais': 0.768, 'north': 0.713, 'jeddah': 0.628, 'south': 0.369, 'qunf': 0.335, 'birk': 0.301, 'jazan': 0.38, 'gulf': 0.078}
+cmorph2 south of Madinah: max 22.6 mm, cells >= 1 mm 43/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 43039 -> 21092
+2026-10-25 None None True {'duba': 0.126, 'wajh': 0.315, 'umluj': 0.976, 'yanbu': 1.0, 'rais': 0.938, 'north': 0.732, 'jeddah': 0.636, 'south': 0.442, 'qunf': 0.259, 'birk': 0.427, 'jazan': 0.603, 'gulf': 0.064}
+cmorph2 south of Madinah: max 2.2 mm, cells >= 1 mm 5/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 17946 -> 9784
+cmorph2 south of Madinah: max 7.6 mm, cells >= 1 mm 16/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 30402 -> 20848
+cmorph2 south of Madinah: max 3.7 mm, cells >= 1 mm 3/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 3064 -> 2125
+cmorph2 south of Madinah: max 22.6 mm, cells >= 1 mm 43/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 43039 -> 21092
+cmorph2 south of Madinah: max 3.3 mm, cells >= 1 mm 13/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 34758 -> 21713
+cmorph2 south of Madinah: max 10.7 mm, cells >= 1 mm 13/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 27605 -> 16409
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 27337 -> 19847
+cmorph2 south of Madinah: max 3.3 mm, cells >= 1 mm 13/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 34758 -> 21713
+cmorph2 south of Madinah: max 10.7 mm, cells >= 1 mm 13/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 27605 -> 16409
+cmorph2 south of Madinah: max 7.6 mm, cells >= 1 mm 16/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 30402 -> 20848
+2026-10-26 None None True {'duba': 0.592, 'wajh': 1.0, 'umluj': 0.883, 'yanbu': 0.767, 'rais': 0.666, 'north': 0.688, 'jeddah': 0.561, 'south': 0.48, 'qunf': 0.44, 'birk': 0.312, 'jazan': 0.241, 'gulf': 0.135}
+2026-10-27 None None True {'duba': 0.391, 'wajh': 0.661, 'umluj': 1.0, 'yanbu': 0.95, 'rais': 0.701, 'north': 0.576, 'jeddah': 0.41, 'south': 0.354, 'qunf': 0.348, 'birk': 0.198, 'jazan': 0.082, 'gulf': 0.072}
+2026-10-28 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.026, 'yanbu': 0.33, 'rais': 0.809, 'north': 0.622, 'jeddah': 0.493, 'south': 0.493, 'qunf': 0.2, 'birk': 0.092, 'jazan': 0.049, 'gulf': 0.076}
+cmorph2 2026-11-02 21:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 south of Madinah: max 2.2 mm, cells >= 1 mm 5/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 17946 -> 9784
+cmorph2 2026-11-02 21:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 22:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 22:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 23:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 23:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-03 00:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-03 00:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-03 01:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-03 01:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-03 02:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 27337 -> 19847
+cmorph2 2026-11-02 15:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 16:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 16:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 17:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 17:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 18:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 18:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 19:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 19:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 20:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 20:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 37/48 half hours: rain pixels 16173 -> 2934
+cmorph2 2026-11-02 21:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 21:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 22:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 22:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 23:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 23:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-03 00:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-03 00:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-03 01:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-03 01:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-03 02:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 37/48 half hours: rain pixels 8500 -> 3442
+cmorph2 south of Madinah: max 3.7 mm, cells >= 1 mm 3/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 3064 -> 2125
+2026-10-29 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.024, 'jeddah': 0.034, 'south': 0.392, 'qunf': 0.194, 'birk': 0.06, 'jazan': 0.045, 'gulf': 0.062}
+2026-10-30 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.003, 'jeddah': 0.014, 'south': 0.133, 'qunf': 0.053, 'birk': 0.057, 'jazan': 0.029, 'gulf': 0.111}
+2026-10-31 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.022, 'jeddah': 0.023, 'south': 0.048, 'qunf': 0.034, 'birk': 0.035, 'jazan': 0.089, 'gulf': 0.091}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 18036 -> 9246
+cmorph2 2026-11-02 15:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 16:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 16:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 17:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 37/48 half hours: rain pixels 8500 -> 3442
+cmorph2 2026-11-02 17:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 18:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 18:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 19:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 19:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 20:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-11-02 20:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 37/48 half hours: rain pixels 16173 -> 2934
+2026-11-01 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.016, 'jeddah': 0.019, 'south': 0.03, 'qunf': 0.07, 'birk': 0.155, 'jazan': 0.043, 'gulf': 0.17}
+2026-11-02 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.024, 'rais': 0.017, 'north': 0.027, 'jeddah': 0.028, 'south': 0.093, 'qunf': 0.052, 'birk': 0.083, 'jazan': 0.014, 'gulf': 0.135}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 40258 -> 21077
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 18036 -> 9246
+2026-11-03 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.04, 'yanbu': 0.068, 'rais': 0.031, 'north': 0.025, 'jeddah': 0.022, 'south': 0.153, 'qunf': 0.081, 'birk': 0.038, 'jazan': 0.003, 'gulf': 0.059}
+2026-11-04 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.02, 'yanbu': 0.07, 'rais': 0.048, 'north': 0.023, 'jeddah': 0.021, 'south': 0.059, 'qunf': 0.02, 'birk': 0.052, 'jazan': 0.034, 'gulf': 0.044}
+cmorph2 south of Madinah: max 1.5 mm, cells >= 1 mm 2/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 38792 -> 25704
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 40258 -> 21077
+cmorph2 south of Madinah: max 19.3 mm, cells >= 1 mm 44/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 47471 -> 33672
+cmorph2 south of Madinah: max 15.5 mm, cells >= 1 mm 48/60
+cmorph2 Riyadh: max 13.2 mm, cells >= 1 mm 41/70
+cmorph2 48/48 half hours: rain pixels 50361 -> 42659
+cmorph2 south of Madinah: max 19.3 mm, cells >= 1 mm 44/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 47471 -> 33672
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.9 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 10722 -> 7375
+cmorph2 south of Madinah: max 1.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 6.3 mm, cells >= 1 mm 16/70
+cmorph2 48/48 half hours: rain pixels 32347 -> 28339
+cmorph2 south of Madinah: max 1.5 mm, cells >= 1 mm 2/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 38792 -> 25704
+2026-11-05 None None True {'duba': 0.034, 'wajh': 0.02, 'umluj': 0.115, 'yanbu': 0.179, 'rais': 0.246, 'north': 0.156, 'jeddah': 0.161, 'south': 0.106, 'qunf': 0.065, 'birk': 0.101, 'jazan': 0.05, 'gulf': 0.069}
+2026-11-06 None None True {'duba': 0.001, 'wajh': 0.008, 'umluj': 0.072, 'yanbu': 0.331, 'rais': 0.812, 'north': 1.0, 'jeddah': 0.958, 'south': 0.95, 'qunf': 0.386, 'birk': 0.127, 'jazan': 0.101, 'gulf': 0.092}
+cmorph2 south of Madinah: max 1.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 6.3 mm, cells >= 1 mm 16/70
+cmorph2 48/48 half hours: rain pixels 32347 -> 28339
+2026-11-07 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.369, 'jeddah': 0.474, 'south': 0.852, 'qunf': 0.523, 'birk': 0.378, 'jazan': 0.228, 'gulf': 0.065}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.9 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 10722 -> 7375
+2026-11-08 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.042, 'qunf': 0.64, 'birk': 0.41, 'jazan': 0.192, 'gulf': 0.2}
+cmorph2 south of Madinah: max 4.3 mm, cells >= 1 mm 26/60
+cmorph2 Riyadh: max 21.9 mm, cells >= 1 mm 70/70
+cmorph2 48/48 half hours: rain pixels 77729 -> 61867
+cmorph2 south of Madinah: max 4.3 mm, cells >= 1 mm 26/60
+cmorph2 Riyadh: max 21.9 mm, cells >= 1 mm 70/70
+cmorph2 48/48 half hours: rain pixels 77729 -> 61867
+cmorph2 south of Madinah: max 15.5 mm, cells >= 1 mm 48/60
+cmorph2 Riyadh: max 13.2 mm, cells >= 1 mm 41/70
+cmorph2 48/48 half hours: rain pixels 50361 -> 42659
+2026-11-09 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.313, 'qunf': 0.526, 'birk': 0.286, 'jazan': 0.217, 'gulf': 0.022}
+2026-11-10 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.001, 'south': 0.361, 'qunf': 0.787, 'birk': 0.771, 'jazan': 0.567, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 1.2 mm, cells >= 1 mm 3/70
+cmorph2 48/48 half hours: rain pixels 16595 -> 3087
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 1.2 mm, cells >= 1 mm 3/70
+cmorph2 48/48 half hours: rain pixels 16595 -> 3087
+2026-11-11 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.001, 'south': 0.022, 'qunf': 0.372, 'birk': 0.485, 'jazan': 0.566, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 1841 -> 1028
+cmorph2 south of Madinah: max 0.3 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 1094 -> 629
+cmorph2 south of Madinah: max 4.1 mm, cells >= 1 mm 9/60
+cmorph2 Riyadh: max 0.2 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 3225 -> 1637
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 1596 -> 1141
+cmorph2 south of Madinah: max 4.1 mm, cells >= 1 mm 9/60
+cmorph2 Riyadh: max 0.2 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 3225 -> 1637
+2026-11-12 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.001, 'rais': 0.0, 'north': 0.007, 'jeddah': 0.008, 'south': 0.158, 'qunf': 0.312, 'birk': 0.299, 'jazan': 0.406, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 2257 -> 147
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 1841 -> 1028
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 2257 -> 147
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 1596 -> 1141
+cmorph2 south of Madinah: max 0.3 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 1094 -> 629
+2026-11-13 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.006, 'yanbu': 0.037, 'rais': 0.16, 'north': 0.119, 'jeddah': 0.127, 'south': 0.28, 'qunf': 0.391, 'birk': 0.23, 'jazan': 0.332, 'gulf': 0.0}
+2026-11-14 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.006, 'yanbu': 0.012, 'rais': 0.038, 'north': 0.043, 'jeddah': 0.036, 'south': 0.111, 'qunf': 0.255, 'birk': 0.354, 'jazan': 0.373, 'gulf': 0.0}
+2026-11-15 None None True {'duba': 0.0, 'wajh': 0.001, 'umluj': 0.003, 'yanbu': 0.003, 'rais': 0.029, 'north': 0.051, 'jeddah': 0.032, 'south': 0.062, 'qunf': 0.178, 'birk': 0.229, 'jazan': 0.265, 'gulf': 0.0}
+2026-11-16 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.002, 'rais': 0.019, 'north': 0.119, 'jeddah': 0.131, 'south': 0.225, 'qunf': 0.28, 'birk': 0.234, 'jazan': 0.23, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.6 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 12734 -> 5271
+cmorph2 south of Madinah: max 0.6 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 12734 -> 5271
+2026-11-17 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.001, 'yanbu': 0.028, 'rais': 0.159, 'north': 0.176, 'jeddah': 0.309, 'south': 0.404, 'qunf': 0.384, 'birk': 0.336, 'jazan': 0.306, 'gulf': 0.0}
+cmorph2 south of Madinah: max 9.1 mm, cells >= 1 mm 26/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 7896 -> 2728
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 1336 -> 61
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 2522 -> 7
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 1336 -> 61
+cmorph2 south of Madinah: max 9.1 mm, cells >= 1 mm 26/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 7896 -> 2728
+2026-11-18 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.031, 'rais': 0.255, 'north': 0.379, 'jeddah': 0.391, 'south': 0.448, 'qunf': 0.662, 'birk': 0.678, 'jazan': 0.534, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 2522 -> 7
+2026-11-19 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.024, 'north': 0.046, 'jeddah': 0.041, 'south': 0.191, 'qunf': 0.565, 'birk': 0.406, 'jazan': 0.506, 'gulf': 0.0}
+2026-11-20 None None True {'duba': 0.0, 'wajh': 0.012, 'umluj': 0.012, 'yanbu': 0.032, 'rais': 0.039, 'north': 0.04, 'jeddah': 0.031, 'south': 0.083, 'qunf': 0.154, 'birk': 0.199, 'jazan': 0.11, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 4295 -> 135
+2026-11-21 None None True {'duba': 0.002, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.019, 'jeddah': 0.025, 'south': 0.063, 'qunf': 0.118, 'birk': 0.07, 'jazan': 0.024, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 4295 -> 135
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 2171 -> 136
+cmorph2 south of Madinah: max 0.8 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 512 -> 204
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 447 -> 254
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 9201 -> 537
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 3551 -> 629
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 2171 -> 136
+2026-11-22 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.015, 'south': 0.028, 'qunf': 0.013, 'birk': 0.019, 'jazan': 0.039, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.8 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 512 -> 204
+2026-11-23 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.035, 'qunf': 0.04, 'birk': 0.063, 'jazan': 0.078, 'gulf': 0.004}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.4 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 22804 -> 1847
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 447 -> 254
+2026-11-24 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.004, 'jeddah': 0.013, 'south': 0.06, 'qunf': 0.129, 'birk': 0.182, 'jazan': 0.165, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 3551 -> 629
+2026-11-25 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.001, 'yanbu': 0.004, 'rais': 0.005, 'north': 0.021, 'jeddah': 0.022, 'south': 0.095, 'qunf': 0.152, 'birk': 0.196, 'jazan': 0.219, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.4 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 22804 -> 1847
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 9201 -> 537
+2026-11-26 None None True {'duba': 0.0, 'wajh': 0.002, 'umluj': 0.009, 'yanbu': 0.044, 'rais': 0.039, 'north': 0.076, 'jeddah': 0.072, 'south': 0.198, 'qunf': 0.508, 'birk': 0.404, 'jazan': 0.288, 'gulf': 0.0}
+2026-11-27 None None True {'duba': 0.0, 'wajh': 0.003, 'umluj': 0.014, 'yanbu': 0.033, 'rais': 0.056, 'north': 0.1, 'jeddah': 0.107, 'south': 0.326, 'qunf': 0.294, 'birk': 0.504, 'jazan': 0.298, 'gulf': 0.0}
+cmorph2 south of Madinah: max 58.8 mm, cells >= 1 mm 60/60
+cmorph2 Riyadh: max 7.5 mm, cells >= 1 mm 38/70
+cmorph2 48/48 half hours: rain pixels 80322 -> 53700
+cmorph2 south of Madinah: max 2.7 mm, cells >= 1 mm 34/60
+cmorph2 Riyadh: max 1.9 mm, cells >= 1 mm 6/70
+cmorph2 48/48 half hours: rain pixels 82805 -> 40067
+cmorph2 south of Madinah: max 31.4 mm, cells >= 1 mm 60/60
+cmorph2 Riyadh: max 0.2 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 68602 -> 47916
+cmorph2 south of Madinah: max 2.7 mm, cells >= 1 mm 34/60
+cmorph2 Riyadh: max 1.9 mm, cells >= 1 mm 6/70
+cmorph2 48/48 half hours: rain pixels 82805 -> 40067
+2026-11-28 None None True {'duba': 0.131, 'wajh': 0.468, 'umluj': 0.466, 'yanbu': 0.637, 'rais': 0.336, 'north': 0.442, 'jeddah': 0.314, 'south': 0.532, 'qunf': 0.761, 'birk': 0.351, 'jazan': 0.165, 'gulf': 0.0}
+cmorph2 south of Madinah: max 2.7 mm, cells >= 1 mm 13/60
+cmorph2 Riyadh: max 1.8 mm, cells >= 1 mm 4/70
+cmorph2 48/48 half hours: rain pixels 58505 -> 28883
+cmorph2 south of Madinah: max 0.7 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 1.6 mm, cells >= 1 mm 14/70
+cmorph2 48/48 half hours: rain pixels 45901 -> 28988
+cmorph2 south of Madinah: max 31.4 mm, cells >= 1 mm 60/60
+cmorph2 Riyadh: max 0.2 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 68602 -> 47916
+cmorph2 south of Madinah: max 2.2 mm, cells >= 1 mm 4/60
+cmorph2 Riyadh: max 0.6 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 51031 -> 15920
+cmorph2 south of Madinah: max 58.8 mm, cells >= 1 mm 60/60
+cmorph2 Riyadh: max 7.5 mm, cells >= 1 mm 38/70
+cmorph2 48/48 half hours: rain pixels 80322 -> 53700
+2026-11-29 None None True {'duba': 0.0, 'wajh': 0.144, 'umluj': 0.57, 'yanbu': 0.988, 'rais': 0.938, 'north': 0.65, 'jeddah': 0.447, 'south': 0.613, 'qunf': 0.551, 'birk': 0.473, 'jazan': 0.265, 'gulf': 0.0}
+2026-11-30 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.139, 'yanbu': 0.302, 'rais': 0.75, 'north': 0.787, 'jeddah': 0.568, 'south': 0.613, 'qunf': 0.496, 'birk': 0.567, 'jazan': 0.31, 'gulf': 0.0}
+cmorph2 south of Madinah: max 2.7 mm, cells >= 1 mm 13/60
+cmorph2 Riyadh: max 1.8 mm, cells >= 1 mm 4/70
+cmorph2 48/48 half hours: rain pixels 58505 -> 28883
+cmorph2 south of Madinah: max 2.2 mm, cells >= 1 mm 4/60
+cmorph2 Riyadh: max 0.6 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 51031 -> 15920
+cmorph2 south of Madinah: max 0.3 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 28040 -> 9410
+cmorph2 south of Madinah: max 0.7 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 1.6 mm, cells >= 1 mm 14/70
+cmorph2 48/48 half hours: rain pixels 45901 -> 28988
+2026-12-01 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.027, 'jeddah': 0.219, 'south': 0.506, 'qunf': 0.484, 'birk': 0.586, 'jazan': 0.359, 'gulf': 0.075}
+2026-12-02 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.174, 'qunf': 0.253, 'birk': 0.274, 'jazan': 0.266, 'gulf': 0.092}
+2026-12-03 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.019, 'birk': 0.054, 'jazan': 0.093, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.1 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.3 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 28382 -> 9412
+cmorph2 south of Madinah: max 0.3 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 28040 -> 9410
+2026-12-04 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.037, 'birk': 0.064, 'jazan': 0.059, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.1 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.1 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 12904 -> 4275
+cmorph2 south of Madinah: max 0.1 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.3 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 28382 -> 9412
+2026-12-05 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.065, 'qunf': 0.164, 'birk': 0.209, 'jazan': 0.097, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.6 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.2 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 12654 -> 4537
+cmorph2 south of Madinah: max 1.1 mm, cells >= 1 mm 1/60
+cmorph2 Riyadh: max 1.0 mm, cells >= 1 mm 1/70
+cmorph2 48/48 half hours: rain pixels 9268 -> 2731
+cmorph2 2026-12-10 21:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-10 21:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-10 22:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-10 22:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-10 23:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-10 23:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 00:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 00:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 01:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 01:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 02:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 02:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 03:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 03:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.1 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 6174 -> 339
+cmorph2: only 34 of 48 half hours; no check
+cmorph2 2026-12-09 06:30:00 URLError(ConnectionRefusedError(111, 'Connection refused'))
+cmorph2 south of Madinah: max 0.6 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.2 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 12654 -> 4537
+2026-12-06 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.003, 'qunf': 0.32, 'birk': 0.243, 'jazan': 0.17, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.1 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.1 mm, cells >= 1 mm 0/70
+cmorph2 47/48 half hours: rain pixels 12904 -> 4270
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.1 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 6174 -> 339
+cmorph2 south of Madinah: max 1.1 mm, cells >= 1 mm 1/60
+cmorph2 Riyadh: max 1.0 mm, cells >= 1 mm 1/70
+cmorph2 48/48 half hours: rain pixels 9268 -> 2731
+2026-12-07 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.0, 'birk': 0.048, 'jazan': 0.014, 'gulf': 0.0}
+2026-12-08 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.0, 'birk': 0.0, 'jazan': 0.098, 'gulf': 0.0}
+2026-12-09 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.0, 'birk': 0.0, 'jazan': 0.0, 'gulf': 0.0}
+cmorph2 2026-12-10 21:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-10 21:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-10 22:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-10 22:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-10 23:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-10 23:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 00:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 00:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 01:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 01:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 02:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 02:30:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 03:00:00 <HTTPError 404: 'Not Found'>
+cmorph2 2026-12-11 03:30:00 <HTTPError 404: 'Not Found'>
+cmorph2: only 34 of 48 half hours; no check
+2026-12-10 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.0, 'birk': 0.0, 'jazan': 0.0, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 16595 -> 2774
+2026-12-11 None None False {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.0, 'birk': 0.001, 'jazan': 0.003, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 4812 -> 120
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 21929 -> 19132
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 16595 -> 2774
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.2 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 12987 -> 12293
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 16071 -> 9491
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 16071 -> 9491
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 30373 -> 13367
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 21929 -> 19132
+2026-12-12 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.018, 'qunf': 0.046, 'birk': 0.019, 'jazan': 0.016, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.2 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 12987 -> 12293
+2026-12-13 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.005, 'south': 0.071, 'qunf': 0.032, 'birk': 0.011, 'jazan': 0.001, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 30373 -> 13367
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 12862 -> 6248
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 4812 -> 120
+2026-12-14 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.004, 'birk': 0.053, 'jazan': 0.0, 'gulf': 0.0}
+2026-12-15 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.0, 'birk': 0.0, 'jazan': 0.0, 'gulf': 0.0}
+2026-12-16 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.0, 'birk': 0.0, 'jazan': 0.058, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 4405 -> 3072
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 3887 -> 235
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 12862 -> 6248
+2026-12-17 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.0, 'birk': 0.0, 'jazan': 0.042, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 1902 -> 4
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 3878 -> 595
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 4405 -> 3072
+2026-12-18 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.0, 'birk': 0.0, 'jazan': 0.0, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 3887 -> 235
+2026-12-19 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.0, 'birk': 0.0, 'jazan': 0.0, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 1902 -> 4
+2026-12-20 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.055, 'birk': 0.093, 'jazan': 0.098, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.1 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 4679 -> 1489
+cmorph2 south of Madinah: max 0.1 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 4679 -> 1489
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 9803 -> 85
+cmorph2 south of Madinah: max 10.8 mm, cells >= 1 mm 19/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 16134 -> 5119
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 3878 -> 595
+2026-12-21 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.041, 'qunf': 0.155, 'birk': 0.141, 'jazan': 0.05, 'gulf': 0.0}
+2026-12-22 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.029, 'qunf': 0.107, 'birk': 0.039, 'jazan': 0.0, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.1 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 37200 -> 2948
+cmorph2 south of Madinah: max 10.8 mm, cells >= 1 mm 19/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 16134 -> 5119
+2026-12-23 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.005, 'south': 0.032, 'qunf': 0.05, 'birk': 0.04, 'jazan': 0.0, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.1 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 37200 -> 2948
+cmorph2 south of Madinah: max 0.3 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.4 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 52862 -> 1449
+cmorph2 south of Madinah: max 0.3 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.4 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 52862 -> 1449
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.0 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 9803 -> 85
+2026-12-24 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.019, 'jeddah': 0.022, 'south': 0.03, 'qunf': 0.004, 'birk': 0.001, 'jazan': 0.0, 'gulf': 0.0}
+2026-12-25 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.034, 'jeddah': 0.056, 'south': 0.044, 'qunf': 0.002, 'birk': 0.0, 'jazan': 0.0, 'gulf': 0.0}
+2026-12-26 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.094, 'north': 0.238, 'jeddah': 0.2, 'south': 0.137, 'qunf': 0.0, 'birk': 0.0, 'jazan': 0.0, 'gulf': 0.0}
+cmorph2 south of Madinah: max 1.4 mm, cells >= 1 mm 1/60
+cmorph2 Riyadh: max 0.3 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 82150 -> 21975
+cmorph2 south of Madinah: max 1.4 mm, cells >= 1 mm 1/60
+cmorph2 Riyadh: max 0.3 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 82150 -> 21975
+2026-12-27 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.095, 'north': 0.335, 'jeddah': 0.241, 'south': 0.192, 'qunf': 0.0, 'birk': 0.0, 'jazan': 0.0, 'gulf': 0.0}
+cmorph2 south of Madinah: max 0.0 mm, cells >= 1 mm 0/60
+cmorph2 Riyadh: max 0.3 mm, cells >= 1 mm 0/70
+cmorph2 48/48 half hours: rain pixels 41311 -> 8534
+2026-12-28 None None True {'duba': 0.0, 'wajh': 0.0, 'umluj': 0.0, 'yanbu': 0.0, 'rais': 0.0, 'north': 0.0, 'jeddah': 0.0, 'south': 0.0, 'qunf': 0.0, 'birk': 0.0, 'jazan': 0.0, 'gulf': 0.0}
