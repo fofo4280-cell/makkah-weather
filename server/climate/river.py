@@ -196,6 +196,36 @@ def whole_step(cycle, fh, every=2, field=None):
     return mag.astype(np.float32), qu.astype(np.float32), qv.astype(np.float32), lat, lon
 
 
+GLOBE_STEP = 6                    # hours between the frames of the turning globe
+GLOBE_TOP = 1020.0                # kg/m/s at the last grey (4 a step)
+
+
+def globe_frames(cycle, t0, fhs, gms, out_fig, use_icon, log=print):
+    """the whole-globe transport every 6 hours from the first map's hour to the last one's, for the page's turning
+    globe (globedata.py); the maps' own hours are already read (gms). A step that fails is left out"""
+    import globedata
+    have = {fhs[k]: g[0] for k, g in gms.items()}
+    F = {}
+    for fh in sorted(set(range(fhs[0], fhs[-1] + 1, GLOBE_STEP)) | set(have)):
+        try:
+            if fh in have:
+                F[fh] = have[fh]
+            elif use_icon:
+                icon_prefetch(cycle, fh)
+                F[fh] = whole_step(cycle, fh, field=icon_field)[0]
+            else:
+                fetch_step(cycle, fh)           # its files, read in parallel, stay in ecmwf's cache for the globe
+                F[fh] = whole_step(cycle, fh)[0]
+        except Exception as e:  # noqa: BLE001
+            log("river globe: no frame at", fh, "h", repr(e)[:120], flush=True)
+    if len(F) < 5:
+        return None
+    g = globedata.save(os.path.join(out_fig, "rvg.webp"), [F[k] for k in sorted(F)],
+                       [t0 + timedelta(hours=k) for k in sorted(F)], 0.0, GLOBE_TOP, sigma=0.7, quality=86)
+    log("river globe:", len(F), "frames", flush=True)
+    return g
+
+
 # ---------------------------------------------------------------- the gates
 def gate_masks(lat, lon, land, hgt):
     LA, LO = np.meshgrid(lat, lon, indexing="ij")
@@ -783,10 +813,15 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
     for r, t in zip(rows, texts):
         r["text"] = t
     storm_days = sum(p is not None for p in probs)
+    globe = None
+    try:
+        globe = globe_frames(cycle, t0, fhs, gms, out_fig, use_icon, log)
+    except Exception as e:  # noqa: BLE001
+        log("river globe failed:", repr(e)[:160], flush=True)
     return {"days": [r["d"] for r in rows], "rows": rows, "first": first, "first_text": first_line(first, d0),
             "extent": list(GLOBE if gms and gland[0] is not None else DARK_EXTENT if DARK_RIV else EXTENT),
             "extent_z": list(DARK_EXTENT), "sa": True, "extent_sa": list(SA_EXTENT), "gate": GATE_IVT, "model": "icon" if use_icon else "ecmwf", "storm_days": storm_days,
-            "storm_box": list(RS.STORM_BOX), "storm_hrs": hrs, "anom": any(z is not None for z in zs)}
+            "storm_box": list(RS.STORM_BOX), "storm_hrs": hrs, "globe": globe, "anom": any(z is not None for z in zs)}
 
 
 def static_from(cycle, lat, lon, gfs_fields=None):

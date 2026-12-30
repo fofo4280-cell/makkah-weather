@@ -172,11 +172,6 @@ def run(gfs_fields, cycle, days, fig_dir, log=print, state=None):
             hw = wheel.hov_window(wh, gfs_fields, cycle, _d(days[0]), fig_dir, log)
             if hw:
                 wh["hov"] = hw
-                try:   # the doctor's combined picture, one per day (Fahad 12 Dec 2026), first card of the tab
-                    import composite
-                    pool["oc"] = composite.run(LAST, hw, wh, fig_dir, log)
-                except Exception as e:  # noqa: BLE001
-                    log("combined picture failed:", repr(e))
     except Exception as e:  # noqa: BLE001
         log("hov window failed:", repr(e))
     return {"days": out_days, "low": box, "high": hbox, "regions": regs, "energy": True,   # energy: lwe maps exist
@@ -366,9 +361,6 @@ def chi_class(we):
     return None if we is None else "sup" if we >= CHI_SUP else "supr" if we <= CHI_SUPR else "mid"
 
 
-LAST = {}
-
-
 def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, today=None, GF=None, NI=None):
     UP = UP or {}
     G = G or {}
@@ -387,7 +379,6 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
         except Exception as e:  # noqa: BLE001
             log("lowwarm chi800", x, "failed:", repr(e))
     WE = {x: s_["W1"] + s_["W2"] - s_["E1"] - s_["E2"] for x, s_ in SEC.items()}
-    LAST.clear(); LAST.update(CH=CH, G=G, days=list(days), NI=NI)     # kept for the combined picture (composite.py)
     rows = []
     for k, d in enumerate(days):
         c = week_change(B, d)
@@ -406,21 +397,15 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
         # the maps: pole to pole when the whole-globe index is there (G), else the 45 N .. 45 S band
         FX = {x: g[0] for x, g in G.items()} if d in G else IF
         guv = G[d][1:3] if d in G else uv
-        y1, y7 = d - timedelta(days=1), d - timedelta(days=7)
         if d in NI:          # the published index (wcevent.py, 16 Dec 2026), its changes, sqrt(CAPE) x it
             cp = G[d][3] if d in G else None
-            jobs = [("lwG", NI[d]), ("lwGd", NI[d] - NI[y1] if y1 in NI else None),
-                    ("lwg", NI[d] - NI[y7] if y7 in NI else None),
-                    ("lwc", np.sqrt(np.maximum(cp, 0)) * NI[d] if cp is not None else None)]
+            jobs = [("lwG", NI[d]), ("lwc", np.sqrt(np.maximum(cp, 0)) * NI[d] if cp is not None else None)]
         elif d in CH:        # the low-level convergence potential alone (until 16 Dec 2026)
             cz = CH[d] / max(float(CH[d][45:136].std()), 1e-6)
             cp = G[d][3]
-            jobs = [("lwG", CH[d]), ("lwGd", CH[d] - CH[y1] if y1 in CH else None),
-                    ("lwg", CH[d] - CH[y7] if y7 in CH else None),
-                    ("lwc", np.sqrt(np.maximum(cp, 0)) * cz if cp is not None else None)]
+            jobs = [("lwG", CH[d]), ("lwc", np.sqrt(np.maximum(cp, 0)) * cz if cp is not None else None)]
         else:
-            jobs = [("lwG", FX.get(d)), ("lwGd", FX[d] - FX[y1] if d in FX and y1 in FX else None),
-                    ("lwg", FX[d] - FX[y7] if d in FX and y7 in FX else None)]
+            jobs = [("lwG", FX.get(d))]
         for kind, fld in jobs:
             if fld is None:
                 continue
@@ -438,6 +423,15 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
                 rows[-1]["st"]["up"] = round(100 * float((ww * (dd > 0)).sum() / ww.sum()))
         if d in UP:
             rows[-1]["u"] = UP[d]
+    globe = None
+    try:              # the turning globe of the core (Fahad 30 Dec 2026, in place of the two change maps)
+        gd = [d for d in days if d in NI]
+        if fig_dir and len(gd) > 3:
+            import globedata
+            globe = globedata.save(os.path.join(fig_dir, "wcg.webp"), [NI[d] for d in gd],
+                                   [datetime(d.year, d.month, d.day, 12) for d in gd], -40.0, 40.0, sigma=1.5)
+    except Exception as e:  # noqa: BLE001
+        log("lowwarm globe failed:", repr(e))
     try:              # the early path (Fahad 19 Dec 2026 «نعم»): the 7-day change pushing east + the event west-heavy
         early_path(rows, NI)
     except Exception as e:  # noqa: BLE001
@@ -445,6 +439,8 @@ def pool_week(IF, UV, days, fig_dir, log=print, UP=None, G=None, state=None, tod
     U = dict(UP)            # the 850 hPa Indian Ocean wind: U_PAST analyses + the run's days
     out = {"rows": rows, "box": list(POOL_BOX), "cool": POOL_COOL, "warm": POOL_WARM,
            "u": [[d.isoformat(), round(x, 2)] for d, x in sorted(U.items())], "u_east": U_EAST, "u_west": U_WEST, "u_lev": 850}
+    if globe:
+        out["globe"] = globe
     for r in rows:
         r["uch"] = week_change(U, _d(r["d"]))
     for k, r in enumerate(rows):
