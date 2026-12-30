@@ -5,8 +5,8 @@ verif.json in the published data folder (climate-data) keeps
   fc[day]  = {"cycle", "regions": {region: level}}  the report's ingredients judgement for each of the 13 regions
              (a region missing = no rain read), recorded every night;
   obs[day] = {"regions": {region: wet1}}            the share of the region with 1 mm or more in the observed day
-             (PERSIANN-PDIR-Now daily, UTC day, i.e. 3 AM to 3 AM Makkah; satellite infrared, it underestimates small
-             mountain storms), fetched two days or more after the day.
+             (Makkah day; PERSIANN-PDIR-Now 3-hourly kept only where the microwave blend CMORPH2 has rain, obsday.py;
+             src "mw"), fetched two days or more after the day. Days without src "mw" are left out of the scores.
 The event: forecast «rain» = level «متوسطة» or stronger; observed «rain» = 2 % of the region or more with 1 mm. Scores
 (probability of detection, false alarm ratio, critical success index) are given only from MIN_EVENTS events (forecast or
 observed rain) up; below that the report says the sample is too small.
@@ -45,26 +45,51 @@ def record(log, day, cycle, rows):
     log["fc"][day.isoformat()] = {"cycle": cycle, "regions": {r["name"]: r["level"] for r in rows if not r.get("vague")}}
 
 
-def fill_obs(log, today, n=3):
-    import obs_rain
+def region_obs(day):
+    """the observed rain of a Makkah day by region, the same reading as the picture «أمطار أمس» (obsday.grid): the
+    satellite rain kept only where the microwave blend has rain too; None unless all 8 frames and the check are there"""
+    import numpy as np
+    import obsday
     import sa_geo as G
-    regs = None
+    g = obsday.grid(day)
+    if g is None:
+        return None
+    a, lat, lon, _t0, _t1, n, chk = g
+    if n < 8 or not chk.get("used"):
+        return None
+    regs = G.regions()
+    LA, LO = np.meshgrid(lat, lon, indexing="ij")
+    ri = G.region_of_points(regs, LA.ravel(), LO.ravel()).reshape(a.shape)
+    v = np.nan_to_num(a)
+    return {"src": "mw", "regions": {r["name"].removeprefix("منطقة "): round(float((v[ri == k] >= 1).mean()), 4)
+                                     for k, r in enumerate(regs) if (ri == k).any()},
+            "ksa1": round(float((v[ri >= 0] >= 1).mean()), 4)}
+
+
+def fill_obs(log, today, n=2):
+    """up to n past days that have no microwave-checked observation yet. Until 30 Dec 2026 the truth was the raw
+    infrared product, which paints rain under cold high cloud (28 Dec, Madinah: 42 % of the region against 1.8 %)"""
+    seed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "verif_mw.json")
+    try:   # the past days read again with the check (sea_test.py on 30 Dec 2026)
+        for d, v in json.load(open(seed)).items():
+            if d in log["fc"] and (log["obs"].get(d) or {}).get("src") != "mw":
+                log["obs"][d] = v
+    except Exception as e:  # noqa: BLE001
+        print("verif: seed not read", repr(e)[:120], flush=True)
     got = 0
     for d in sorted(log["fc"], reverse=True):
         dd = date.fromisoformat(d)
-        if d in log["obs"] or dd > today - timedelta(days=2) or dd < today - timedelta(days=30) or got >= n:
+        if (log["obs"].get(d) or {}).get("src") == "mw" or dd > today - timedelta(days=2) \
+                or dd < today - timedelta(days=30) or got >= n:
             continue
+        got += 1
         try:
-            a = obs_rain.pdir_day(dd)
+            r = region_obs(dd)
         except Exception as e:  # noqa: BLE001
             print("verif: observed rain failed", d, repr(e)[:120], flush=True)
             continue
-        if a is None:
-            continue
-        regs = regs or G.regions()
-        s = obs_rain.summarise(a, regs)
-        log["obs"][d] = {"regions": {k: v["wet1"] for k, v in s["regions"].items()}, "ksa1": s["ksa1"]}
-        got += 1
+        if r:
+            log["obs"][d] = r
 
 
 def table(log):
@@ -73,7 +98,7 @@ def table(log):
     days = 0
     for d, o in log.get("obs", {}).items():
         f = log["fc"].get(d)
-        if not f:
+        if not f or o.get("src") != "mw":
             continue
         days += 1
         for reg, wet in o["regions"].items():
@@ -93,7 +118,7 @@ def words(log, day0):
     first = date.fromisoformat(min(log["fc"]))
     a, b, c, d_, days = table(log)
     t = (f"سجل التحقق بعد الحالة: يُحفظ حكم كل ليلة على المناطق الثلاث عشرة منذ {ar_date(first, weekday=False)}، ويُقارن بأمطار "
-         "الأقمار الصناعية (بيرسيان الآني، بالأشعة تحت الحمراء، وهي تقلل من عواصف الجبال الصغيرة) بعد يومين من كل يوم. "
+         "الأقمار الصناعية (الأشعة تحت الحمراء مصححة برصد الموجات الدقيقة، وهي تقلل من عواصف الجبال الصغيرة) بعد يومين من كل يوم. "
          "والحدث: حكم «متوسطة» فأكثر، ورصد ملم فأكثر على ٢٪ من مساحة المنطقة فأكثر. ")
     n = a + b + c
     if days == 0:

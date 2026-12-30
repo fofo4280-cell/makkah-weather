@@ -16,6 +16,8 @@ Four sections:
   ٤ الموجات الباردة  (Nov-Apr; heat waves May-Sep): report7's section 8 plus the dry trough signs read as cold pushes:
                       where the push comes from, the polar trough behind it, the cooling by region, northern rain.
 """
+import json
+import os
 import re
 from datetime import date, timedelta
 
@@ -1048,7 +1050,17 @@ def layout6_ctx(C, rows, S, out_dir):
         X["glimpses"] = glimpses(C)
     except Exception as e:  # noqa: BLE001
         print("report8: glimpses failed:", repr(e), flush=True)
-    nw = NW.read(st, d0, C)
+    try:   # the coming case (nextcase.py); the ECMWF river lives on the published page (maps.yml, job ecriver)
+        import nextcase
+        sc = st
+        if not st.get("river_ec") and out_dir and os.path.exists(os.path.join(out_dir, "mjo.json")):
+            pub = json.load(open(os.path.join(out_dir, "mjo.json")))
+            sc = {**st, "river_ec": pub.get("river_ec"), "ecriv_cycle": pub.get("ecriv_cycle")}
+        X["case"] = nextcase.read(sc, d0)
+    except Exception as e:  # noqa: BLE001
+        print("report8: the coming case not read:", repr(e), flush=True)
+        X["case"] = None
+    nw = NW.read(st, d0, C, X["case"])
     st["nextwin"] = {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in nw.items()}
     X["nw"] = st["nextwin"]
     cold = cold_parts(C, out_dir)
