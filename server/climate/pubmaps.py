@@ -6,9 +6,10 @@ The page data (climate-data: mjo.json + pictures) has three groups of maps, each
   river  German ICON alone: river, storms on it, 2 m temperature, river timetable        icon_cycle
   winds  ICON winds with GFS CAPE: wind collision   (icon_w_cycle, icon_w_gfs)
   ecriv  the river and the storms on it from ECMWF alone, to compare with the German ones      ecriv_cycle
+  env    the environment map (envmap.py): column water vapour and 500 hPa heights from ECMWF    env_cycle
 A publisher clones the LATEST page data and lays its groups on it, each only when it is newer than the published one:
   python3 pubmaps.py lay SRC DST [START]   SRC: a run's out folder with maps.json (maps.yml), icon.json (icon-maps.yml)
-                                           or ecriver.json (maps.yml, job ecriver);
+                                           or ecriver.json / env.json (maps.yml, jobs ecriver and envmap);
                                            only pictures newer than the file START are taken for the main group
   python3 pubmaps.py keep PUB LATEST       the night run (climate.yml) before it replaces the branch by its own folder
                                            PUB: a group the page already has from newer runs is carried over
@@ -27,6 +28,7 @@ RIVER_F = re.compile(r"^(riv|rsa|rst)_\d\d\.png$|^rsth_\d\d_\d\d\.webp$")
 KT2_F = re.compile(r"^kt2_\d\d\.png$|^kt2h_\d\d_\d\d\.webp$")
 WINDS_F = re.compile(r"^(tconv|tcape)_\d\d_\d\d\.png$|^tconv_line\.png$|^tconvh_\d\d_\d\d\.webp$")
 ECRIV_F = re.compile(r"^ec(riv|rsa|rst)_\d\d\.png$|^ecrsth_\d\d_\d\d\.webp$")
+ENV_F = re.compile(r"^env_\d\d_\d\d\.webp$")
 TT_F = "rivtt.png"
 # the night report's own pictures: never part of a maps group
 REPORT_F = re.compile(r"^(coldmap|convclock|fertility|humcol|obsrain|refwave|yesterday|rivtt)\.png$|^(thmap|wmap)_\d+\.png$")
@@ -37,7 +39,7 @@ NOT_MAIN = ("river", "river_ec") + WINDS_K
 
 def own_group(f):
     """a picture of another group than main"""
-    return any(x.match(f) for x in (RIVER_F, WINDS_F, KT2_F, ECRIV_F, REPORT_F))
+    return any(x.match(f) for x in (RIVER_F, WINDS_F, KT2_F, ECRIV_F, ENV_F, REPORT_F))
 
 
 def now():
@@ -68,6 +70,8 @@ def stamp(b, group):
         return (b.get("icon_cycle") or "",)
     if group == "ecriv":
         return (b.get("ecriv_cycle") or "",)
+    if group == "env":
+        return (b.get("env_cycle") or "",)
     return (b.get("icon_w_cycle") or "", b.get("icon_w_gfs") or "")
 
 
@@ -222,8 +226,14 @@ def take_ecriv(a, src, b, dst):
     return n
 
 
-GROUPS = ("river", "winds", "ecriv")
-TAKE = {"river": take_river, "winds": take_winds, "ecriv": take_ecriv}
+def take_env(a, src, b, dst):
+    n = _swap(src, dst, ENV_F)
+    b["env"], b["env_cycle"] = a["env"], a["env_cycle"]
+    return n
+
+
+GROUPS = ("river", "winds", "ecriv", "env")
+TAKE = {"river": take_river, "winds": take_winds, "ecriv": take_ecriv, "env": take_env}
 
 
 def has(a, group):
@@ -231,12 +241,14 @@ def has(a, group):
         return bool(a.get("maps_cycle"))
     if group == "ecriv":
         return bool(a.get("ecriv_cycle") and a.get("river_ec"))
+    if group == "env":
+        return bool(a.get("env_cycle") and a.get("env"))
     return bool(a.get("icon_cycle") and a.get("river")) if group == "river" else bool(a.get("icon_w_cycle") and a.get("taifc"))
 
 
 def lay(src, dst, start=None):
     """the groups of a maps run or of an ICON run onto the latest page data; the names of those laid"""
-    name = next(n for n in ("maps.json", "icon.json", "ecriver.json") if os.path.exists(os.path.join(src, n)))
+    name = next(n for n in ("maps.json", "icon.json", "ecriver.json", "env.json") if os.path.exists(os.path.join(src, n)))
     a, b = load(src, name), load(dst)
     done = []
     if has(a, "main"):
