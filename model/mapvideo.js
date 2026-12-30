@@ -291,9 +291,9 @@
     });
   }
 
-  async function avcConfig(W, H) {
+  async function avcConfig(W, H, fps = FPS) {
     for (const codec of ["avc1.640028", "avc1.4d0028", "avc1.42002a"]) {
-      const c = { codec, width: W, height: H, bitrate: Math.min(3.5e6, W * H * 3), framerate: FPS, latencyMode: "quality", avc: { format: "avc" } };
+      const c = { codec, width: W, height: H, bitrate: Math.min(3.5e6, W * H * 3), framerate: fps, latencyMode: "quality", avc: { format: "avc" } };
       try { const r = await VideoEncoder.isConfigSupported(c); if (r.supported) return c; } catch (e) {}
     }
     return null;
@@ -329,25 +329,25 @@
     let i = 0, cv = null;
     while (i < frames && !(cv = await onFrame(i))) i++;
     if (!cv) throw new Error("no frames");
-    const cfg = await avcConfig(size.W, size.H);
+    const fps = size.fps || FPS, cfg = await avcConfig(size.W, size.H, fps);
     if (!cfg) { size.first = i; return null; }
     const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: "avc", width: size.W, height: size.H }, fastStart: "in-memory" });
     let err = null;
     const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { err = e; } });
     enc.configure(cfg);
     let n = 0;
-    const step = 1e6 / FPS;
+    const step = 1e6 / fps;
     for (; i < frames; i++) {
       if (!cv) cv = await onFrame(i);
       if (!cv) continue;
-      const reps = (i === frames - 1 ? 2 : 1) * (size.per || SEC_PER_DAY * FPS);   // the last day stays a little longer
+      const reps = size.live ? 1 : (i === frames - 1 ? 2 : 1) * (size.per || SEC_PER_DAY * FPS);   // the last day stays a little longer
       let yuv = null;
       try { yuv = i420(cv); } catch (e) {}
       for (let k = 0; k < reps; k++) {
         const vf = yuv
           ? new VideoFrame(yuv, { format: "I420", codedWidth: size.W, codedHeight: size.H, colorSpace: CS, timestamp: Math.round(n * step), duration: Math.round(step) })
           : new VideoFrame(cv, { timestamp: Math.round(n * step), duration: Math.round(step) });
-        enc.encode(vf, { keyFrame: k === 0 });
+        enc.encode(vf, { keyFrame: size.live ? n % fps === 0 : k === 0 });
         vf.close(); n++;
         if (err) throw err;
       }
@@ -366,7 +366,8 @@
     const mime = ["video/mp4;codecs=avc1", "video/mp4"].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
     if (!mime) return null;
     const pics = [];
-    for (let i = 0; i < frames; i++) {
+    if (size.live) pics.push(await onFrame(0));       // drawn as they are recorded, never all kept
+    else for (let i = 0; i < frames; i++) {
       const cv = await onFrame(i);
       if (cv) pics.push(await createImageBitmap(cv));
     }
@@ -374,13 +375,16 @@
     const out = document.createElement("canvas"); out.width = size.W; out.height = size.H;
     const ctx = out.getContext("2d");
     ctx.drawImage(pics[0], 0, 0);
-    const st = out.captureStream(FPS);
+    const fps = size.fps || FPS, st = out.captureStream(fps);
     const rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 3.5e6 });
     const parts = [];
     rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
     const done = new Promise((r) => { rec.onstop = r; });
     rec.start(250);
-    for (let i = 0; i < pics.length; i++) {
+    if (size.live) for (let i = 0; i < frames; i++) {
+      const t0 = performance.now(); ctx.drawImage(await onFrame(i), 0, 0);
+      await wait(Math.max(0, 1000 / fps - (performance.now() - t0)));
+    } else for (let i = 0; i < pics.length; i++) {
       const t0 = performance.now(), dur = (i === pics.length - 1 ? 2 : 1) * (size.per ? size.per * 1000 / FPS : SEC_PER_DAY * 1000);
       while (performance.now() - t0 < dur) { ctx.drawImage(pics[i], 0, 0); await wait(1000 / FPS); }
     }
@@ -405,10 +409,17 @@
     const head = card.querySelector(".map-head small");
     const title = [en(h3), segs.map(en).filter(Boolean).join(", "), head ? en(head.textContent) : ""].filter(Boolean).join(" — ");
     await logoReady;
-    const size = {};
-    const frames = b - a + 1;
+    // the turning globe moves between the days too: 30 pictures a second drawn on request, its own day and name on them
+    const gb = card._globe && card._globe.on() ? card._globe : null, days = b - a + 1, GF = 30;
+    const tOf = (v) => { r.value = v; r.dispatchEvent(new Event("input")); return card._globe.goal(); };
+    const gA = gb ? tOf(a) : 0, gB = gb ? tOf(b) : 0;
+    const size = gb ? { W: gb.cv.width, H: gb.cv.height, per: 1, fps: GF, live: true } : {};
+    const frames = gb ? Math.max(1, days - 1) * GF + GF : days;
     let skipped = 0;
-    const onFrame = async (i) => {
+    const onFrame = gb ? async (i) => {
+      if (i % GF === 0) msg(`جارٍ تجهيز اليوم ${AR(Math.min(days, i / GF + 1))} من ${AR(days)}…`);
+      return gb.at(gA + (gB - gA) * Math.min(1, i / (Math.max(1, days - 1) * GF)));
+    } : async (i) => {
       msg(`جارٍ تجهيز اليوم ${AR(i + 1)} من ${AR(frames)}…`);
       r.value = a + i; r.dispatchEvent(new Event("input"));
       await settled(root);
@@ -440,8 +451,8 @@
       <a class="vid-act ${canShare ? "alt" : ""}" href="${url}" download="${name.replace(/"/g, "")}">تنزيل الفيديو</a></div>
       <p class="vid-msg vid-tip">للإرسال في واتساب بأعلى جودة: نزّل الفيديو، ثم في المحادثة اختر «＋» ثم «مستند» واختر الملف، فيصل كما هو دون ضغط. وإن أرسلته فيديو عاديًا فاختر الجودة العالية قبل الإرسال.</p>`;
     if (canShare) out.querySelector(".vid-share").onclick = () => navigator.share({ files: [file], title: name.replace(/\.mp4$/, "") }).catch(() => {});
-    const mb = blob.size / 1048576;
-    msg(`جاهز: ${AR(frames - skipped)} ${frames - skipped > 10 ? "يومًا" : "أيام"} في ${AR(Math.round((frames - skipped + 1) * SEC_PER_DAY))} ${Math.round((frames - skipped + 1) * SEC_PER_DAY) > 10 ? "ثانية" : "ثوانٍ"}، الحجم ${AR(mb < 10 ? mb.toFixed(1).replace(".", "٫") : Math.round(mb))} ميغابايت.${skipped ? ` تعذّر تحميل ${AR(skipped)} من الأيام فتُركت.` : ""}`);
+    const mb = blob.size / 1048576, nd = gb ? days : frames - skipped;
+    msg(`جاهز: ${AR(nd)} ${nd > 10 ? "يومًا" : "أيام"} في ${AR(Math.round((nd + (gb ? 0 : 1)) * SEC_PER_DAY))} ${Math.round((nd + (gb ? 0 : 1)) * SEC_PER_DAY) > 10 ? "ثانية" : "ثوانٍ"}، الحجم ${AR(mb < 10 ? mb.toFixed(1).replace(".", "٫") : Math.round(mb))} ميغابايت.${skipped ? ` تعذّر تحميل ${AR(skipped)} من الأيام فتُركت.` : ""}`);
   }
 
   // for the live map of the model page (the satellite loop, Fahad 2 Dec 2026: «ابي احفظها فيديو وعليها شعاري»):

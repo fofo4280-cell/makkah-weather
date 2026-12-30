@@ -3288,7 +3288,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); ocCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
     setTimeout(dvAll, 0);
     // the daily report alone in the first tab, and the page opens on it (Fahad 16 Dec 2026: «اعزل التقرير في تبويب لوحده
     // وضعه في اول صفحة التذبذب»)
@@ -4704,6 +4704,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const hasZ = !!R.sa;
     $("rivMode").hidden = !hasZ;
     const zm = () => hasZ && (rivCard.mode || "r") === "k";
+    const hasG = () => !!(R.globe && R.globe.t && R.globe.t.length > 1 && window.SWRF_GLOBE && SWRF_GLOBE.ok);   // the turning globe (Fahad, 30 Dec 2026)
+    $("rivMode").querySelector('[data-m="r"]').textContent = hasG() ? "الكرة الأرضية" : "النهر الجوي على خط الاستواء";
     const url = (k) => `${CL}fig/${RIV_PRE()}${zm() ? "rsa" : "riv"}_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated + (R.ver || ""))}`;   // ver: a hand redraw
     const AR = (t) => String(t).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[c]).replace(".", "٫");
     const zLine = (r) => {
@@ -4719,9 +4721,15 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const k = +$("rivDay").value || 0, r = rows[k] || {};
       $("rivHintZ").hidden = !zm(); $("rivHint").hidden = zm();
       // a day whose Kingdom picture is missing (its ECMWF read failed) falls back to the equator map
+      const glb = hasG() && !zm();
+      $("rivFig").hidden = glb; $("rivFig").style.display = glb ? "none" : "block"; $("rivCard").classList.toggle("gl-on", glb);
+      if (GL.riv && !glb) GL.riv.hide(true);
       $("rivFig").onerror = zm() ? () => { $("rivFig").onerror = null; $("rivFig").src = url(k).replace("rsa_", "riv_"); } : null;
-      $("rivFig").src = url(k);
-      if (rows[k + 1]) { const n = new Image(); n.src = url(k + 1); }
+      if (glb) glRiver(R, st, r);
+      else {
+        $("rivFig").src = url(k);
+        if (rows[k + 1]) { const n = new Image(); n.src = url(k + 1); }
+      }
       $("rivDayLabel").textContent = r.d ? dayLab(r.d) : "";
       txRivAt(r.d);
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
@@ -4934,12 +4942,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
 
   // the warm pool around the globe (Fahad, 11 Dec 2026, after Dr. Khalid's two SCORPION maps: the warm/cold event index
   // at 2 m / 800 hPa over 45 N-45 S with the MJO sectors, its change, and the equatorial Indian Ocean wind at 800 hPa).
-  // Maps fig/lwG_KK (index), lwGd_KK (24 h change), lwg_KK (7-day change); the tested reading st.lowwarm.pool.read
+  // Maps fig/lwG_KK (index), wce_KK (core), lwc_KK (energy) and the turning globe of the core (fig/wcg.webp, globe.js); the tested reading st.lowwarm.pool.read
   const POOL_HINT = {
     lwG: "مؤشر الحدث الدافئ والبارد: التقاء الهواء عند ٨٠٠ مضروبًا في دفء الهواء ورطوبته قرب الأرض. المرجاني حيث يلتقي الهواء الدافئ الرطب ويصعد فتتكون السحب العميقة، والفيروزي حيث يهبط فيكبتها. حين يقوى المرجاني في القطاعين الغربيين (المحيط الهادئ والأمريكتين) يكون الأسبوع بعد ٣ إلى ٥ أيام أكثر مطرًا عندنا (٥١٪ مقابل ٢٦٪ في اختبار خمسة مواسم).",
     wce: "الحدث حول قلب التذبذب: الدائرة البيضاء مركز القلب، والخط النبيذي المتقطع طاقة الحمل المقترنة بالحدث، والأسهم رياح ٨٠٠، والمرجاني حدث دافئ والفيروزي بارد. وعلى اليمين المؤشر على خط الاستواء لأيام التوقع، والخط الكحلي مسار القلب: يبقى القلب في غلافه حتى يصير غلاف آخر أقوى منه بمرتين. القلب فوق المحيط الهندي والقارة البحرية والتذبذب كابح: الأسبوع بعد ٣ إلى ٧ أيام ممطر عندنا في ٢٣٪ إلى ٢٦٪ من المرات فقط، وحين يعبر شرق ١٤٠ شرقًا ترتفع إلى ٣١٪ إلى ٣٩٪، ومع تذبذب داعم إلى ٥٣٪ إلى ٥٨٪.",
-    lwGd: "تغير الحدث خلال ٢٤ ساعة: المرجاني اشتداد، والفيروزي ضعف. العبرة بانتقاله بين القطاعات خلال أيام لا بتغير يوم واحد.",
-    lwg: "تغير الحدث خلال أسبوع: يظهر انتقال الدفء شرقًا، وهو يسبق موجات المطر عندنا بنحو أسبوع.",
+    gl: "قلب الحدث الدافئ على الكرة الأرضية كما في مقاطعنا: المرجاني حدث دافئ يصعد فيه الهواء وتنشط السحب الماطرة، والفيروزي بارد يكبتها. الدائرة المرجانية مركز القلب، والنقاط خلفها مواضعه في الأيام السابقة، والخط الأبيض المتقطع خط الطول ١٦٠ شرقًا: عبوره شرقًا إشارة بداية أثر القلب على المملكة. وحين يختفي القلب من موضع ويظهر في آخر فقد انتقل إلى غلاف أقوى، وقد يخلو يوم من قلب واضح. اضغط ▶ لتتبعه الكرة يومًا بعد يوم، واسحبها بإصبعك لتديرها، والمس أي موضع لترى خطي الطول والعرض وقيمة المؤشر فيه. من النموذج الأمريكي.",
     lwc: "طاقة الحمل تحت الحدث: المرجاني طاقة تتحول إلى سحب عميقة، والفيروزي طاقة مكبوتة.",
   };
   const P = { layer: "lwG" };
@@ -5030,6 +5037,97 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       note: "الرياح الاستوائية عند ٨٥٠ فوق المحيط الهادئ بين خطي عرض ١٠ جنوبًا و١٠ شمالًا، بعد تصفيتها لتبقى تذبذبات ما دون الموسم وحدها (بين ١٠ و١٠٠ يوم). الأحمر فوق الصفر رياح غربية، والأزرق تحته شرقية. ذروة الغربيات تعني أن قلب التذبذب عبر إلى الهادئ، وانهيارها يعني أنه غادره نحو نصف الكرة الغربي ثم أفريقيا، وهذا يسبق عادة عودة الدعم إلى الجزيرة العربية. هذا المخطط يقول متى يقترب الدعم، ومخطط الهندي فوقه يقول متى ينتهي الكبح." });
   }
 
+  // ---------- the turning globes (globe.js; Fahad, 30 Dec 2026) ----------
+  const GL = { pool: null, riv: null };
+  const nearLon = (d) => ((d + 540) % 360 + 360) % 360 - 180;
+  const glUTC = (t) => Date.parse(t + ":00:00Z");
+  const glDay = (t) => { const d = new Date(t + 3 * 3600e3).toISOString().slice(0, 10); return fmtDay.format(dOf(d)).replace("،", "") + (d > todayISO() ? "، توقع" : ""); };
+  // a tap on a globe: the same coordinates line as on the flat maps
+  function glTap(card, read) {
+    return (la, lo) => {
+      let box = card.querySelector(".geo-coord");
+      if (!box) { box = document.createElement("div"); box.className = "ksa-coord geo-coord"; card.insertBefore(box, card.querySelector(".mjo-time")); }
+      const v = read(la, lo);
+      box.hidden = false;
+      box.innerHTML = `<span>خط العرض <b>${num(Math.abs(la), 1)}</b> ${la >= 0 ? "شمالًا" : "جنوبًا"}، خط الطول <b>${num(Math.abs(lo), 1)}</b> ${lo >= 0 ? "شرقًا" : "غربًا"}${v ? " · " + v : ""}</span>`;
+    };
+  }
+  const PLACES_G = ({ lab, dot, K }, big) => {
+    dot(21.42, 39.83, 6, K.coral); lab("مكة", 21.42, 39.83, 30, K.ink, 700, "left", 14, 9);
+    lab("المملكة", 26.3, 45.5, 31, K.ink, 700);
+    (big || []).forEach(([n, y, x, z]) => lab(n, y, x, z || 28, "#d5dedd", 600));
+  };
+  // the core of the warm event, day by day: its centre glides from one day to the next, and fades from one envelope to
+  // the other when the core changes place (a jump of 45 degrees or more) or when a day has none
+  function glCore(pool, st, d) {
+    const GB = pool.globe, W = pool.wce, by = new Map();
+    (W.hist || []).forEach(([q, l]) => by.set(q, l)); W.rows.forEach((r) => by.set(r.d, r.core));
+    const day0 = glUTC(GB.t[0].slice(0, 10) + "T12"), D = 864e5;
+    const lonOf = (n) => { const l = by.get(new Date(day0 + n * D).toISOString().slice(0, 10)); return l == null ? null : l; };
+    const nT = GB.t.length;
+    // the camera follows the core's path smoothed over a few days, never its single-day jumps
+    const pts = []; let u = null;
+    for (let n = -3; n < nT; n++) { const l = lonOf(n); if (l == null) continue; u = u == null ? l : u + nearLon(l - u); pts.push([n, u]); }
+    const cam = (t) => { const x = (t - day0) / D; let a = 0, b = 0; for (const [n, l] of pts) { const w = Math.exp(-((n - x) ** 2) / (2 * 1.7 * 1.7)); a += w * l; b += w; } return b > 1e-9 ? a / b : 160; };
+    const at = (t) => {
+      const x = (t - day0) / D, k = Math.floor(x + 1e-6), f = Math.max(0, x - k), A = lonOf(k), B = f > 1e-3 ? lonOf(k + 1) : A;
+      if (A != null && B != null && Math.abs(nearLon(B - A)) < 45) return [A + nearLon(B - A) * f, 1];
+      if (f < .5) return A == null ? null : [A, 1 - 2 * f];
+      return B == null ? null : [B, 2 * f - 1];
+    };
+    const lt = (l) => { l = Math.round(((l % 360) + 360) % 360); return l > 180 ? `${num(360 - l)} غربًا` : `${num(l)} شرقًا`; };
+    if (!GL.pool) GL.pool = SWRF_GLOBE.make($("poolGlobe"), {
+      label: "كرة أرضية تتبع قلب الحدث الدافئ", back: "عد إلى القلب",
+      stops: [[-30, "#13495a", .82], [-19, "#1f7a80", .82], [-9.6, "#86c6c0", .68], [-2.4, "#d3ebe7", .12], [0, "#f6f4ef", 0], [2.4, "#fbe6cf", .12], [9.6, "#f4a261", .68], [19, "#e05a47", .82], [30, "#8f1d3a", .82]],
+      key: { lo: -30, hi: 30, marks: [[-30, "حدث بارد يكبت السحب", "left"], [30, "حدث دافئ ينشط السحب", "right"]] },
+      tap: glTap($("poolCard"), (la, lo) => { const v = GL.pool.value(la, lo); return v == null ? "" : `المؤشر ${v < 0 ? "−" : "+"}${num(Math.abs(v))}`; }) });
+    $("poolCard")._globe = GL.pool;
+    GL.pool.hide(false);
+    GL.pool.load(GB, `${CL}fig/${GB.f}?v=${encodeURIComponent(st.updated)}`, { cam, model: "النموذج الأمريكي",
+      draw(o) {
+        const { C, K, t, pj, line, lab, ease } = o;
+        line((q) => [-52 + q * 104, 160], 80, "#ffffff", 5.5, [16, 10], 1);
+        lab("خط ١٦٠ شرقًا", 44, 160, 32, K.teal, 700, "right", -12, -8, .12);
+        PLACES_G(o, [["المحيط الهندي", -22, 78], ["إندونيسيا", -19, 118], ["المحيط الهادئ", 25, 190], ["أفريقيا", 4, 20], ["أمريكا الجنوبية", -14, 302]]);
+        const x = (t - day0) / 864e5, c = at(t);
+        for (let n = Math.ceil(x) - 1; n >= x - 6; n--) { const l = lonOf(n); if (l == null) continue; const p = pj(0, l); if (p[2] < .05) continue; C.globalAlpha = .75 * (1 - (x - n) / 6.5); C.fillStyle = K.card; C.beginPath(); C.arc(p[0], p[1], 6, 0, 7); C.fill(); C.globalAlpha = 1; }
+        if (c) {
+          const p = pj(0, c[0]), w = c[1] * ease((p[2] - .02) / .12);
+          if (w > 0) {
+            C.globalAlpha = w; C.fillStyle = K.coral; C.beginPath(); C.arc(p[0], p[1], 20, 0, 7); C.fill(); C.lineWidth = 6; C.strokeStyle = "#fff"; C.stroke();
+            C.lineWidth = 3.5; C.strokeStyle = K.card; C.beginPath(); C.arc(p[0], p[1], 24, 0, 7); C.stroke(); C.globalAlpha = 1;
+            o.halo("قلب الحدث الدافئ", Math.max(150, Math.min(SWRF_GLOBE.W - 150, p[0])), p[1] + 68, 34, K.coral, 700, "center", w);
+          }
+        }
+        const n = lonOf(Math.round(x));
+        return { day: glDay(t), name: n == null ? "" : "موقع القلب", val: n == null ? "لا قلب واضح" : lt(n), col: n == null ? K.mut : K.coral };
+      } });
+    GL.pool.to(glUTC(d + "T12"), true);
+  }
+  // the river around the globe every 6 hours, seen from the Indian Ocean and turning toward Arabia as the days go
+  function glRiver(R, st, r) {
+    const GB = R.globe, a = glUTC(GB.t[0]), b = glUTC(GB.t[GB.t.length - 1]), rows = R.rows;
+    const word = (v) => v >= 480 ? "قوي جدًا" : v >= 370 ? "قوي" : v >= 260 ? "متوسط" : v >= 150 ? "ضعيف" : "بلا نهر";
+    if (!GL.riv) GL.riv = SWRF_GLOBE.make($("rivGlobe"), {
+      label: "كرة أرضية تعرض النهر الجوي", back: "عد إلى الجزيرة العربية",
+      stops: [[0, "#cfe7e3", 0], [105, "#cfe7e3", 0], [150, "#a9d6d1", .62], [260, "#5fb0ac", .84], [370, "#2f8f8f", .9], [480, "#f4a261", .92], [560, "#e05a47", .94], [670, "#8f1d3a", .95], [1020, "#5a1030", .96]],
+      key: { lo: 105, hi: 760, marks: [[150, "ضعيف"], [260, "متوسط"], [370, "قوي"], [480, "قوي جدًا"], [670, "نادر"]] },
+      tap: glTap($("rivCard"), (la, lo) => { const v = GL.riv.value(la, lo); return v == null ? "" : `شدة النهر ${num(v)} (${word(v)})`; }) });
+    $("rivCard")._globe = GL.riv;
+    GL.riv.hide(false);
+    GL.riv.load(GB, `${CL}fig/${GB.f}?v=${encodeURIComponent(st.updated + (R.ver || ""))}`, { cam: (t) => 80 - 32 * SWRF_GLOBE.ease((t - a) / Math.max(1, b - a)), model: RIV_MODEL(),
+      draw(o) {
+        PLACES_G(o, [["بحر العرب", 13.5, 63, 30], ["المحيط الهندي", -14, 76], ["خليج البنغال", 13, 88.5], ["أفريقيا", 4, 22], ["البحر المتوسط", 35, 19]]);
+        // the hour of the nearest frame, Makkah time, and the river entering the Arabian Sea on that day
+        const h = Math.round((o.t - glUTC("2026-01-01T00")) / 216e5) * 216e5 + glUTC("2026-01-01T00"), q = new Date(h + 3 * 3600e3), dd = q.toISOString().slice(0, 10);
+        const w = rows.find((x) => x.d === dd) || rows[rows.length - 1], v = w && w.g ? w.g.as : null;
+        const col = v == null ? null : v >= 480 ? o.K.coral : v >= 260 ? "#eca67c" : o.K.teal;
+        return { day: `${fmtDay.format(dOf(dd)).replace("،", "")}، ${HR_LAB[q.getUTCHours()]}`, name: v == null ? "" : "دخوله بحر العرب", val: v == null ? "" : word(v), col };
+      } });
+    const t = r && r.d ? glUTC(r.d + "T" + String(r.utc == null ? 12 : r.utc).padStart(2, "0")) : b;
+    GL.riv.to(Math.max(a, Math.min(b, t)), true);
+  }
+
   function poolCard() {
     const st = M.st || {}, lw = st.lowwarm, pool = lw && lw.pool;
     const have = !!(pool && pool.rows && pool.rows.length && st.figs && st.figs.lwG);
@@ -5046,12 +5144,22 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("poolDay").oninput = () => show();
     }
     $("poolDay")._tOf = (i) => days[i] && days[i] + "T12";
+    const GB = pool.globe, hasG = !!(GB && GB.t && GB.t.length > 1 && pool.wce && window.SWRF_GLOBE && SWRF_GLOBE.ok);
+    $("poolGl").hidden = !hasG;
+    if (!hasG && P.layer === "gl") { P.layer = "wce"; document.querySelectorAll("#poolLayer button").forEach((x) => x.classList.toggle("on", x.dataset.l === "wce")); }
     $("poolDay").max = Math.max(0, days.length - 1);
     function show() {
       const k = +$("poolDay").value || 0, d = days[k], lay = P.layer;
       const i = pool.rows.findIndex((r) => r.d === d), row = pool.rows[i];
-      const url = `${CL}fig/${lay}_${String(Math.max(0, i)).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
-      $("poolFig").src = url; $("poolFigLink").href = url;
+      const glb = lay === "gl";
+      $("poolFigLink").hidden = glb; $("poolCard").classList.toggle("gl-on", glb);
+      $("poolSwipe").textContent = glb ? "اسحب الكرة بإصبعك لتديرها، واضغط ▶ لتتحرك مع الأيام." : "اضغط الخريطة لتفتح بملء الشاشة مع زر التشغيل، وأدر الهاتف أفقيًا لرؤية أوضح.";
+      if (glb) glCore(pool, st, d);
+      else {
+        if (GL.pool) GL.pool.hide(true);
+        const url = `${CL}fig/${lay}_${String(Math.max(0, i)).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
+        $("poolFig").src = url; $("poolFigLink").href = url;
+      }
       $("poolLegend").hidden = true;   // the picture carries its own colour bar, like Dr. Khalid's maps (11 Dec 2026)
       $("poolDayLabel").textContent = d ? dayLab(d) : "";
       $("poolHint").textContent = POOL_HINT[lay];
@@ -5080,36 +5188,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     }
     show();
     poolWheel(pool.wheel);
-  }
-
-  // the combined picture (Fahad 12 Dec 2026: «صورة نفس صورة الدكتور ... تدمج فيها كل شيء معا»): fig/oc_KK.png per day,
-  // KK = the index in st.lowwarm.days (as lwG_KK); st.lowwarm.pool.oc {days, rows [{d, phase, amp}], read}
-  const OC_WHERE = { 1: "غرب الكرة وأفريقيا", 2: "المحيط الهندي", 3: "المحيط الهندي", 4: "القارة البحرية", 5: "القارة البحرية", 6: "غرب الهادئ", 7: "غرب الهادئ", 8: "غرب الكرة وأفريقيا" };
-  function ocCard() {
-    const st = M.st || {}, lw = st.lowwarm || {}, oc = lw.pool && lw.pool.oc, ld = lw.days || [];
-    const days = (oc && oc.days) || [];
-    $("ocCard").hidden = !days.length;
-    if (!days.length) return;
-    if (!ocCard.init) {
-      ocCard.init = true;
-      $("ocDay").value = Math.max(0, days.indexOf(todayISO()));
-      $("ocDay").oninput = () => show();
-    }
-    $("ocDay")._tOf = (i) => days[i] && days[i] + "T12";
-    $("ocDay").max = days.length - 1;
-    function show() {
-      const k = Math.min(+$("ocDay").value || 0, days.length - 1), d = days[k], i = ld.indexOf(d);
-      const url = `${CL}fig/oc_${String(Math.max(0, i)).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated || "")}`;
-      $("ocFig").src = url; $("ocLink").href = url;
-      $("ocDayLabel").textContent = dayLab(d);
-      const r = (oc.rows || []).find((x) => x.d === d);
-      $("ocLine").hidden = true;   // the verdict box under the picture says it (16 Dec 2026)
-      $("ocLine").textContent = r ? (r.amp < 1 ? `العجلة ضعيفة في هذا اليوم (السعة ${num(r.amp, 2)})، فلا حكم للطور.`
-        : `الطور ${num(r.phase)} (${OC_WHERE[r.phase]}) بسعة ${num(r.amp, 2)}${[7, 8, 1].includes(r.phase) ? "، وهو من الأطوار الداعمة" : [2, 3, 4].includes(r.phase) ? "، وهو من الأطوار الكابحة" : ""}.`) : "";
-      // one wheel (Fahad 16 Dec 2026 «نعم، عجلة واحدة»): the picture now draws the tested wheel, so no second verdict line
-      $("ocRead").hidden = !oc.read; $("ocRead").textContent = oc.read || "";
-    }
-    show();
   }
 
   // the eight-phase wheel from the doctor's own index (Fahad 11 Dec 2026): EOFs of the 15 S-15 N 800 hPa velocity
@@ -5696,16 +5774,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   const dayRow = (R, d) => R && R.rows ? R.rows.find((r) => r.d === d) : null;
   const KW_PTS = [["مكة والطائف", 21.45, 40.1], ["أبها", 18.22, 42.5], ["الرياض", 24.7, 46.7], ["تبوك", 28.4, 36.6]];
   const DV = {
-    ocCard: { sl: "ocDay", wheel: false,
-      how: "حرّك الأيام وراقب موضع اللون المرجاني على خط الاستواء ونقطة العجلة في الأسفل: إذا انتقلا إلى غرب الهادئ ثم أفريقيا (الأطوار ٧ و٨ و١) اقترب دعم أمطارنا، وإذا بقيا فوق المحيط الهندي (٢ و٣ و٤) استمر الكبح.",
-      read(d) {
-        const p = whAt(d); if (!p) return null;
-        const c = wheelCls(p), row = (((M.st.lowwarm || {}).pool || {}).rows || []).find((x) => x.d === d), S = row && row.sec;
-        let t = c === "weak" ? `التذبذب ضعيف في هذا اليوم (السعة ${num(p.amp, 2)})، فلا دعم ولا كبح يُعتمد عليه`
-          : `الطور ${num(p.phase)} فوق ${AR_AREA[p.phase]} بسعة ${num(p.amp, 2)}، ${WCLS_AR[wheelCls(p)]}`;
-        if (S) { const k = maxBy(Object.keys(S), (x) => S[x]); if (S[k] > 0) t += `، وأقوى دفء على خط الاستواء فوق ${SEC_PLACE[k]}`; }
-        return { tone: DV_TONE[c], t: t + "." };
-      } },
     phCard: { sl: "phDay", wheel: false,
       how: "حرّك الشريط ليمشي التوقع يومًا بعد يوم، وانظر أين تقع النقطة الأخيرة: داخل القوس المرجاني (الأطوار ٧ و٨ و١) دعم لأمطارنا، وفي ٢ و٣ و٤ كبح، وداخل الدائرة المتقطعة ضعف لا يُعتمد عليه.",
       read(d) {
@@ -5763,7 +5831,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       how: "انظر إلى لون المملكة وحرّك الأيام: المرجاني تباعد في الأعلى يساعد الهواء على الصعود، والفيروزي يكبته. كلفن تتحرك شرقًا، فتابع متى يصل المرجاني إلينا. وهي عامل مساعد لا يكفي وحده للمطر.",
       read(d) { return twRead(d, "kel", "كلفن"); } },
     rivCard: { sl: "rivDay", wheel: false,
-      how: "ابدأ بخريطة خط الاستواء: كم يدخل النهر إلى بحر العرب، ثم انتقل إلى «السعودية» لترى إلى أي بوابة يمتد على ساحل البحر الأحمر (الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى حقل). والشريط تحت الخريطة يقول متى يلتقي النهر بالحدث الدافئ وإشارة MJO؛ فاليوم المؤطر بالمرجاني هو يوم اجتماع الثلاثة.",
+      how: "ابدأ بالكرة الأرضية واضغط ▶: كم يدخل النهر إلى بحر العرب، ثم انتقل إلى «السعودية» لترى إلى أي بوابة يمتد على ساحل البحر الأحمر (الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى حقل). والشريط تحت خريطة «السعودية» يقول متى يلتقي النهر بالحدث الدافئ وإشارة MJO؛ فاليوم المؤطر بالمرجاني هو يوم اجتماع الثلاثة.",
       read(d) {
         const R = RIV(), r = dayRow(R, d); if (!r || !r.text) return null;
         const g = r.g || {}, G = R.gate || {};
@@ -5951,6 +6019,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // buttons answered late; every step loaded every map of the tab at once, so the map in hand waited behind the others)
   const mapImg = (r) => { const c = r && r.closest(".card"); return c && (c.querySelector(".wv-stage img.nxt") || c.querySelector(".figwrap img, .ksa-map img")); };
   function imgReady(img, cap) {
+    const gb = img && img.closest(".card") && img.closest(".card")._globe;   // a card showing its turning globe waits for that
+    if (gb && img.closest(".card").classList.contains("gl-on")) return Promise.race([gb.ready, new Promise((r) => setTimeout(r, cap))]);
     return new Promise((res) => {
       if (!img || !img.getAttribute("src") || (img.complete && img.naturalWidth)) return res();
       let done = false; const fin = () => { if (done) return; done = true; img.removeEventListener("load", fin); img.removeEventListener("error", fin); res(); };

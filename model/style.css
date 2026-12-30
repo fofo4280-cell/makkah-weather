@@ -661,6 +661,14 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
 .dv-how b { color: #cfd5dc; font-weight: 600; }
 .dv.empty .dv-t { color: var(--muted); font-weight: 400; }
 
+/* the turning globes (globe.js; Fahad, 30 Dec 2026) */
+.globe { position: relative; background: #08222c; border-radius: 12px; overflow: hidden; }
+.globe[hidden], #poolFigLink[hidden] { display: none; }
+.gl-cv { display: block; width: 100%; height: auto; aspect-ratio: 992 / 1152; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
+.gl-cv:active { cursor: grabbing; }
+.gl-back { position: absolute; left: 50%; top: 71%; transform: translateX(-50%); border: 1px solid #5cd0bc; background: rgba(5, 19, 29, .82); color: #f3e7cf; border-radius: 16px; padding: 6px 14px; font: inherit; font-size: .8rem; }
+.gl-wait { position: absolute; inset: 42% 0 auto; text-align: center; margin: 0; color: #f3e7cf; font-size: .9rem; pointer-events: none; }
+
 /* laptop and desktop (Fahad, 24 Dec 2026): the page uses the screen's width; each map stands large on the left with its
    buttons, day slider and verdict beside it. Everything here is behind min-width, so the phone keeps its own layout. */
 @media (min-width: 1000px) {
@@ -694,9 +702,10 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
   .mw > .mjo-time { order: 1; margin-bottom: 8px; }
   .mw > .fold-btn { justify-self: start; }
   .mw > .figwrap, .mw > .ksa-map, #phCard > #mjoPhase { grid-column: 2; grid-row: 1 / 15; order: 0; position: sticky; top: 76px; width: 100%; }
-  #ocCard { --ar: 1.49; } #poolCard { --ar: 1.77; } #twCard, #keCard { --ar: 1.9; }
+  #poolCard { --ar: 1.77; } #twCard, #keCard { --ar: 1.9; }
   #hovCard { --ar: 1.17; } #rivCard { --ar: 1.25; } #waveCard { --ar: 1.18; } #jetCard { --ar: 1.03; }
   #rstCard { --ar: .89; } #rsCard { --ar: .86; } #tpCard, #ksaCard, #ktCard, #kwCard, #tcCard { --ar: .91; } #phCard { --ar: .95; }
+  #poolCard.gl-on, #rivCard.gl-on { --ar: .7; }
   #hovCard > .figwrap { top: 0; }
   #poolCard > #poolWind, #poolCard > #pacWind, #poolCard > #poolWheelBox { grid-column: 1 / -1; margin-top: 18px; }
   .mw .mjo-time > span { font-size: 1rem; }
