@@ -72,7 +72,7 @@
   // ---------- reading the picture addresses of one map ----------
   // the slider is stepped with the picture setter switched off: the card's own code sets the addresses (recorded here),
   // nothing is fetched, then everything is put back as it was
-  const MODEL = { phCard: "GFS", hovCard: "GFS", ocCard: "GFS", poolCard: "GFS", twCard: "GFS", keCard: "GFS", tcCard: "GFS" };   // cards whose explanation names no model
+  const MODEL = { phCard: "GFS", hovCard: "GFS", poolCard: "GFS", twCard: "GFS", keCard: "GFS", tcCard: "GFS" };   // cards whose explanation names no model
   const slotOf = (el) => el.closest(".tw-stage, .wv-stage") || el;
   // the phase chart and the Hovmoller: step the phase chart's slider and keep, for each day, the chart as an SVG
   // picture, or the Hovmoller picture with the place of its day line
@@ -121,6 +121,23 @@
     const r = range(card), root = figRoot(card);
     const v0 = +r.value, frames = [];
     const T = window.SWRF_TBUS || {};
+    // the turning globe (30 Dec 2026) has no picture files: one is taken of it for each day
+    if (card.classList.contains("gl-on") && card._globe) {
+      const g = card._globe; T.busy = true;
+      (s.blobs || []).forEach((u) => URL.revokeObjectURL(u)); s.blobs = [];
+      try {
+        for (let i = +r.min; i <= +r.max; i++) {
+          r.value = i; r.dispatchEvent(new Event("input"));
+          const t = r._tOf(i), cv = t && await g.at(g.goal());
+          const bl = cv && await new Promise((ok) => cv.toBlob(ok, "image/jpeg", .9));
+          if (bl) { const u = URL.createObjectURL(bl); s.blobs.push(u); frames.push({ t, u: [u] }); }
+        }
+      } finally { r.value = v0; r.dispatchEvent(new Event("input")); T.busy = false; }
+      if (segOn && segOn !== s.btn) { segOn.click(); await wait(30); }
+      const hs = [...card.querySelectorAll(".hint")].map((h) => h.textContent).join(" ");
+      s.model = card.id === "poolCard" ? "GFS" : /الألماني وحده/.test(hs) ? "ICON" : "ECMWF"; s.frames = frames;
+      return frames;
+    }
     const D = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
     let rec = null;
     const slots = [];
@@ -186,9 +203,8 @@
 
   // ---------- English words for the picture (the site's pictures carry data in English) ----------
   const EN = {
-    "الصورة الجامعة للتذبذب": "Combined oscillation picture",
     "الحوض الدافئ والتذبذب: الحدث الدافئ والبارد حول الكرة": "Warm / cold event",
-    "الحدث": "Event", "القلب": "Core", "تغير ٢٤ ساعة": "24 h change", "تغير الأسبوع": "7-day change", "طاقة الحمل": "Convective energy",
+    "الحدث": "Event", "القلب": "Core", "القلب على الكرة": "Core on the globe", "طاقة الحمل": "Convective energy",
     "عائلة روسبي عند ٢٠٠ هكتوباسكال": "Rossby family 200 hPa", "موجات كلفن عند ٢٠٠ هكتوباسكال": "Kelvin waves 200 hPa",
     "النهر الجوي من بحر العرب": "Atmospheric river",
     "العواصف الرعدية على مسار النهر": "Thunderstorms on the river path",
