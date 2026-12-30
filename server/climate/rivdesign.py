@@ -430,7 +430,7 @@ def _storm_map(path, p, lat, lon, land, mag, series, now, gate, cycle_txt="", da
         xn = (now - t0).total_seconds() / 86400
         a.axvline(xn, color=P["ink"], lw=1, alpha=.7, zorder=4)
         a.set_xlim(0, xmax)
-        a.set_ylim(0, max(20, math.ceil(top * 1.3 / 10) * 10))
+        a.set_ylim(0, min(100, max(20, math.ceil(top * 1.3 / 10) * 10)))
         days_ = [t0 + timedelta(days=q) for q in range(int(xmax))]
         a.set_xticks([q + .5 for q in range(len(days_))])
         a.set_xticklabels([f"{d.day} {MON[d.month - 1]}" for d in days_], fontsize=7.5, color=P["muted"])

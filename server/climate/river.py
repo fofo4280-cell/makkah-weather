@@ -200,6 +200,9 @@ GLOBE_STEP = 6                    # hours between the frames of the turning glob
 GLOBE_TOP = 1020.0                # kg/m/s at the last grey (4 a step)
 
 
+_GF = {}                          # Makkah hour -> (transport, lat, lon) of the globe's frames, for the moving storms
+
+
 def globe_frames(cycle, t0, fhs, gms, out_fig, use_icon, log=print):
     """the whole-globe transport every 6 hours from the first map's hour to the last one's, for the page's turning
     globe (globedata.py); the maps' own hours are already read (gms). A step that fails is left out"""
@@ -218,6 +221,7 @@ def globe_frames(cycle, t0, fhs, gms, out_fig, use_icon, log=print):
                 F[fh] = whole_step(cycle, fh)[0]
         except Exception as e:  # noqa: BLE001
             log("river globe: no frame at", fh, "h", repr(e)[:120], flush=True)
+    _GF.update({t0 + timedelta(hours=k + 3): (m, np.linspace(90, -90, m.shape[0]), np.arange(m.shape[1]) * 360.0 / m.shape[1]) for k, m in F.items()})
     if len(F) < 5:
         return None
     g = globedata.save(os.path.join(out_fig, "rvg.webp"), [F[k] for k in sorted(F)],
@@ -814,14 +818,25 @@ def _run(cycle, out_fig, log=print, gfs_fields=None, defer=False, use_icon=False
         r["text"] = t
     storm_days = sum(p is not None for p in probs)
     globe = None
+    _GF.clear()
     try:
         globe = globe_frames(cycle, t0, fhs, gms, out_fig, use_icon, log)
     except Exception as e:  # noqa: BLE001
         log("river globe failed:", repr(e)[:160], flush=True)
+    move = None
+    if hrs and RS._H.get("move"):
+        try:   # the moving storms (Fahad, 30 Dec 2026): the chance of every hour and the main storm's path, for the page
+            import stormmove
+            mv = RS._H.pop("move")
+            move = stormmove.save(os.path.join(out_fig, "rstm.webp"), [t for t, _ in mv], [p for _, p in mv], *grid,
+                                  [(t, *_GF[t]) for t in sorted(_GF)])
+            log("moving storms:", len(mv), "hours", flush=True)
+        except Exception as e:  # noqa: BLE001
+            log("moving storms failed:", repr(e)[:160], flush=True)
     return {"days": [r["d"] for r in rows], "rows": rows, "first": first, "first_text": first_line(first, d0),
             "extent": list(GLOBE if gms and gland[0] is not None else DARK_EXTENT if DARK_RIV else EXTENT),
             "extent_z": list(DARK_EXTENT), "sa": True, "extent_sa": list(SA_EXTENT), "gate": GATE_IVT, "model": "icon" if use_icon else "ecmwf", "storm_days": storm_days,
-            "storm_box": list(RS.STORM_BOX), "storm_hrs": hrs, "globe": globe, "anom": any(z is not None for z in zs)}
+            "storm_box": list(RS.STORM_BOX), "storm_hrs": hrs, "globe": globe, "move": move, "anom": any(z is not None for z in zs)}
 
 
 def static_from(cycle, lat, lon, gfs_fields=None):
