@@ -2246,14 +2246,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     [47, 0xe62800], [48, 0xd91b00], [49, 0xcd0d00], [50, 0xc10000], [51, 0xa80000], [52, 0x8f0000], [53, 0x760000], [54, 0x5d0000],
     [55, 0xffaaff], [56, 0xff9fff], [57, 0xff95ff], [58, 0xff8bff], [59, 0xff81ff], [60, 0xff77ff], [61, 0xff6cff], [62, 0xff62ff],
     [63, 0xff58ff], [64, 0xff4eff], [65, 0xffffff]];
-  // the colours Fahad chose (18 Nov 2026, like the Yanbu radar page): light rain green, then blue, purple, pink,
-  // yellow, orange and red for the heaviest cores; blended smoothly between these dBZ points
-  // colours after the Yanbu radar page (Fahad 18 Nov 2026): weak echoes green, then blue, violet, magenta, pink,
-  // yellow cores, orange and red for the strongest; blended smoothly between these dBZ points
-  const RV_PAL = [[5, "#4cae4c"], [9, "#45a845"], [11, "#3a8be0"], [15, "#5367c9"], [17.5, "#8043c9"], [20, "#9c3ab5"], [22.5, "#c23fa4"],
-    [25, "#c95197"], [27.5, "#cb6f98"], [30, "#ca878e"], [32.5, "#d49471"], [35, "#d9a35e"], [37.5, "#eaba57"], [40, "#f6ce56"],
-    [42.5, "#fae144"], [45, "#f9ef3e"], [47.5, "#fbd650"], [50, "#f8b469"], [52, "#fa995d"], [54, "#e87d42"], [56, "#e96b38"],
-    [58, "#e16145"], [60, "#de695f"], [62, "#c79796"], [66, "#c0c7cd"]];   // read off the Yanbu radar legend (Fahad's screenshots, 18 Nov 2026)
+  // the rain maps' colour family on the radar (30 Dec 2026): greens for weak echoes, blue, then sand, coral and wine for
+  // the heavy cores. Most Saudi echoes are weak (10-30 dBZ), so the greens deepen early and stay visible on the light
+  // map; the step from blue to sand is short, so the cores stand out and no muddy mix appears between them.
+  const RV_PAL = [[5, "#86d0c1"], [12, "#72c8b8"], [18, "#4fb8ac"], [25, "#2f9c9b"], [31, "#1f7a91"], [37, "#185f7d"],
+    [38.5, "#eca67c"], [42, "#f39070"], [45, "#fa765a"], [49, "#d8433f"], [54, "#9c2748"], [60, "#5d1a3f"], [66, "#4a1433"]];
   const RV_RGB = RV_PAL.map(([d, c]) => [d, parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
   function rvColor(d) {
     if (d <= RV_RGB[0][0]) return RV_RGB[0];
