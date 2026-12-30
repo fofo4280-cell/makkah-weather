@@ -143,6 +143,17 @@ def kt2_write(b, d, T):
     b["ksa"] = K
 
 
+def case(b, *others):
+    """«تتبع الحالة»: the runs behind the river maps kept with the page (nextcase.py); never stops a publisher"""
+    try:
+        import nextcase
+        nextcase.update(b, *others)
+        return True
+    except Exception as e:  # noqa: BLE001
+        print("case track failed:", repr(e)[:200], flush=True)
+        return False
+
+
 # ------------------------------------------------------------------ one group from (a, src) onto (b, dst)
 def take_river(a, src, b, dst):
     n = 0
@@ -242,6 +253,7 @@ def lay(src, dst, start=None):
         else:
             print(g + ": the page already has", stamp(b, g), "this run", stamp(a, g), flush=True)
     if done:
+        case(b)
         b["updated"] = now()         # the page fetches the new pictures (URLs carry ?v=updated)
         save(b, dst)
     print("laid:", done or "nothing newer than the page", flush=True)
@@ -263,6 +275,7 @@ def keep(pub, latest):
             done.append(f"{g} {stamp(a, g)} {TAKE[g](a, latest, b, pub)} files")
     if done:
         b["updated"] = now()
+    if case(b, a) or done:
         save(b, pub)
     print("kept from the page:", done or "nothing (the night run is the newest)", flush=True)
     return done

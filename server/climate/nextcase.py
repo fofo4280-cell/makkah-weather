@@ -63,7 +63,7 @@ def read(st, d0):
     hit = []
     for d in sorted(set(I) & set(E)):
         lead = (_d(d) - d0).days
-        if not 1 <= lead <= MAX_LEAD:
+        if not 0 <= lead <= MAX_LEAD:
             continue
         i, e = I[d], E[d]
         flow = all(any((x["g"].get(k) or 0) >= GATE for k in KEYS) for x in (i, e))
@@ -78,6 +78,9 @@ def read(st, d0):
             break
         case.append(h)
     a, b = _d(case[0][0]), _d(case[-1][0])
+    if b <= d0:                       # today alone: the first sections of the report have it
+        return None
+    on = a <= d0                      # under way: said as such, no verdict day
     peak, ti, te = max(case, key=lambda h: h[1] + h[2])
     pk = _d(peak)
     # a gate is named when the mean of the two models' best chances over the case reaches LO, strongest first
@@ -90,12 +93,14 @@ def read(st, d0):
     ge = max(KEYS, key=lambda k: max(E[d]["s"].get(k, (0, 0))[0] for d in days))
     where = jl([WHERE[k] for k in gates])
     when = f"يوم {dm(a)}" if a == b else f"من {span(a, b)}"
-    p = f"الحالة القادمة: {when}" + (f"، وذروتها قرابة {dm(pk)}" if a != b else "") + f"، على {where}."
+    p = (f"الحالة القائمة: مستمرة حتى {dm(b)}" if on else f"الحالة القادمة: {when}") + (f"، وذروتها قرابة {dm(pk)}" if a != b else "") + f"، على {where}."
     p += (f" يصل النهر إلى الساحل في النموذجين الألماني والأوروبي، وأعلى احتمال للعواصف في يوم الذروة {ar(int(ti))}٪ في "
           f"الألماني و{ar(int(te))}٪ في الأوروبي.")
     if gi != ge:
         p += f" ويختلفان في المكان: أقواها في الأوروبي على {WHERE[ge]}، وفي الألماني على {WHERE[gi]}."
-    if lead > CONFIRM:
+    if on:
+        state = "on"
+    elif lead > CONFIRM:
         ok = pk - timedelta(days=CONFIRM)
         p += f" وهي حالة نتابعها ولم تتأكد بعد، ويصدر الحكم عليها {dm(ok)} أي قبل ذروتها بثلاثة أيام."
         state = "watch"
@@ -107,3 +112,134 @@ def read(st, d0):
     return {"a": a.isoformat(), "b": b.isoformat(), "peak": pk.isoformat(), "gates": gates, "lead": lead, "state": state,
             "chance": [int(ti), int(te)], "p": p,
             "short": f"وأبرز أيامها {when.removeprefix('يوم ').removeprefix('من ')} على {where}"}
+
+
+# ------------------------------------------------------------------ the case run by run («تتبع الحالة», Fahad 30 Dec 2026)
+# mjo.json carries case_runs = {"icon"|"ec": {cycle: {day: [chance N, M, S, hour of the highest, flow]}}}, one entry per
+# published run (pubmaps.py adds it when it lays a river group), and case_track = the card's text and table.
+MODELS = (("icon", "river", "icon_cycle"), ("ec", "river_ec", "ecriv_cycle"))
+KEEP_RUNS, SHOW = 16, 8
+CITY = {"gn": "المدينة وتبوك", "gm": "جدة ورابغ", "gs": "القنفذة وجازان"}     # the coast of WHERE, short
+
+
+def compact(r):
+    out = {}
+    for d, x in _days(r).items():
+        if not x["s"]:
+            continue
+        top = max(x["s"].values())
+        out[d] = [int(x["s"].get(k, (0, 0))[0]) for k in KEYS] + [top[1], int(max((x["g"].get(k) or 0) for k in KEYS))]
+    return out
+
+
+def add_runs(b, *others):
+    """the runs of page b, of the other copies of the page and of the seed, plus the two runs on b now"""
+    import json
+    import os
+    runs = {m: {} for m, _k, _c in MODELS}
+    src = [b.get("case_runs")] + [o.get("case_runs") for o in others]
+    if not any(src):
+        try:
+            src.append(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "case_runs_seed.json"))))
+        except Exception as e:  # noqa: BLE001
+            print("case runs: no seed", repr(e)[:80], flush=True)
+    for m, k, c in MODELS:
+        for x in src:
+            runs[m].update((x or {}).get(m) or {})
+        if b.get(k) and b.get(c) and (k != "river" or b[k].get("model") == "icon"):
+            runs[m][b[c]] = compact(b[k])
+        runs[m] = {q: runs[m][q] for q in sorted(runs[m])[-KEEP_RUNS:]}
+    b["case_runs"] = runs
+    return runs
+
+
+def _peak(run, a, b, need):
+    """[day, chance, gate, flow] of the run's highest chance from a to b; None: no run; "short": its range ends before
+    the day `need` (the peak), so its own highest day would only be the edge of its range"""
+    if run is None:
+        return None
+    days = [d for d in run if a <= d <= b]
+    if not days or max(run) < need:
+        return "short"
+    d = max(days, key=lambda q: max(run[q][:3]))
+    v = run[d][:3]
+    return [d, max(v), KEYS[v.index(max(v))], run[d][4]]
+
+
+def _trend(R):
+    """one sentence on one model from its last runs, oldest first: [[cycle, peak]]"""
+    if len(R) < 3:
+        return ""
+    days = [p[0] for _c, p in R]
+    n = 1
+    while n < len(days) and days[-1 - n] == days[-1]:
+        n += 1
+    if n >= 3:
+        t = f"ثبتت ذروته على {dm(_d(days[-1]))} في آخر {ar(n)} {'تشغيلات' if n <= 10 else 'تشغيلًا'}"
+    else:
+        # against the last run that had another day
+        o = days[-1 - n]
+        t = f"نقل ذروته من {dm(_d(o))} إلى {dm(_d(days[-1]))}"
+    k = -3                                       # a day earlier: runs come every 12 hours
+    dv = R[-1][1][1] - R[k][1][1]
+    t += (f"، وارتفع احتماله من {ar(R[k][1][1])}٪ إلى {ar(R[-1][1][1])}٪ خلال يوم" if dv >= 10 else
+          f"، وانخفض احتماله من {ar(R[k][1][1])}٪ إلى {ar(R[-1][1][1])}٪ خلال يوم" if dv <= -10 else
+          "، واحتماله ثابت تقريبًا")
+    return t
+
+
+def track(b, d0, prev=None):
+    """the card of page b: {"a", "b", "title", "rows": [{"c", "icon", "ec"}], "read"} or None when no case is followed.
+    prev: the card before this run; its case stays on the card while its days last, so a run that drops it is seen"""
+    d0 = _d(d0)
+    runs = b.get("case_runs") or {}
+    try:
+        c = read(b, d0)
+    except Exception as e:  # noqa: BLE001
+        print("case track:", repr(e), flush=True)
+        c = None
+    old = prev if prev and _d(prev["b"]) >= d0 else None
+    if not c and not old:
+        return None
+    if c:
+        a, z = c["a"], c["b"]
+        need = c["peak"]
+        if old and old["a"] <= z and old["b"] >= a:
+            a = min(a, old["a"])
+    else:
+        a, z, need = old["a"], old["b"], old["peak"]
+    lo, hi = ((_d(a) - timedelta(days=1)).isoformat(), (_d(z) + timedelta(days=1)).isoformat())
+    cyc = sorted({q for m in runs.values() for q in m})[-SHOW:]
+    rows = [{"c": q, **{m: _peak((runs.get(m) or {}).get(q), lo, hi, need) for m, _k, _c in MODELS}} for q in reversed(cyc)]
+    rows = [x for x in rows if any(isinstance(x[m], list) for m, _k, _c in MODELS)]
+    R = {m: [(q, p) for q in sorted(runs.get(m) or {}) for p in [_peak(runs[m][q], lo, hi, need)] if isinstance(p, list)]
+         for m, _k, _c in MODELS}
+    s = []
+    for m, nm in (("ec", "الأوروبي"), ("icon", "الألماني")):
+        t = _trend(R[m])
+        if t:
+            s.append(f"{nm}: {t}.")
+    late = not (_fresh(b.get("icon_cycle"), d0) and _fresh(b.get("ecriv_cycle"), d0))
+    if not c and not late:
+        s.insert(0, "لم يعد النموذجان متفقين على هذه الحالة في آخر تشغيل.")
+    elif not c:
+        s.insert(0, "تأخر آخر تشغيل لأحد النموذجين، فالجدول على ما وصل.")
+    elif R["ec"] and R["icon"]:
+        e, i = R["ec"][-1][1], R["icon"][-1][1]
+        gap = abs((_d(e[0]) - _d(i[0])).days)
+        s.append(("والنموذجان متفقان على يوم الذروة" if gap == 0 else f"وبين ذروتيهما {'يوم واحد' if gap == 1 else ar(gap) + ' أيام'}")
+                 + ("، وعلى المكان." if e[2] == i[2] else "، ويختلفان في المكان."))
+    st = {"watch": "نتابعها ولم تتأكد بعد", "expected": "متوقعة", "split": "النموذجان مختلفان", "on": "قائمة الآن"}.get(
+        (c or {}).get("state"), "تنتظر اكتمال التشغيل" if late else "تراجعت")
+    if c and c["state"] == "watch":
+        st += f"، والحكم {dm(_d(c['peak']) - timedelta(days=CONFIRM))}"
+    return {"a": a, "b": z, "peak": need, "title": f"حالة {span(_d(a), _d(z)) if a != z else dm(_d(a))}", "state": st, "rows": rows,
+            "gates": CITY, "read": " ".join(s)}
+
+
+def update(b, *others):
+    """called by pubmaps.py whenever the page data is saved"""
+    from datetime import datetime, timezone
+    add_runs(b, *others)
+    prev = b.get("case_track") or next((o.get("case_track") for o in others if o.get("case_track")), None)
+    b["case_track"] = track(b, (datetime.now(timezone.utc) + timedelta(hours=3)).date(), prev)
