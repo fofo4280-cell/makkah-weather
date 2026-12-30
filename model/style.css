@@ -669,6 +669,14 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
 .gl-back { position: absolute; left: 50%; top: 71%; transform: translateX(-50%); border: 1px solid #5cd0bc; background: rgba(5, 19, 29, .82); color: #f3e7cf; border-radius: 16px; padding: 6px 14px; font: inherit; font-size: .8rem; }
 .gl-wait { position: absolute; inset: 42% 0 auto; text-align: center; margin: 0; color: #f3e7cf; font-size: .9rem; pointer-events: none; }
 
+/* the moving storms (stormmove.js; Fahad, 30 Dec 2026) */
+.globe.storm-map { background: #f6f4ef; }
+.st-cv { display: block; width: 100%; aspect-ratio: 693 / 744; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.st-key { display: flex; align-items: center; gap: 8px; padding: 8px 14px; color: #5f6b76; font-size: .8rem; white-space: nowrap; }
+.st-key i { flex: 1; min-width: 40px; height: 8px; border-radius: 4px; background: linear-gradient(270deg, #fbe0be, #f4a261 30%, #e05a47 58%, #8f1d3a); }
+.st-key em { width: 16px; height: 10px; border-radius: 3px; background: #c9e4e0; margin-inline-start: 6px; }
+.storm-map .gl-wait { color: #13293d; }
+
 /* laptop and desktop (Fahad, 24 Dec 2026): the page uses the screen's width; each map stands large on the left with its
    buttons, day slider and verdict beside it. Everything here is behind min-width, so the phone keeps its own layout. */
 @media (min-width: 1000px) {
@@ -705,7 +713,7 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
   #poolCard { --ar: 1.77; } #twCard, #keCard { --ar: 1.9; }
   #hovCard { --ar: 1.17; } #rivCard { --ar: 1.25; } #waveCard { --ar: 1.18; } #jetCard { --ar: 1.03; }
   #rstCard { --ar: .89; } #rsCard { --ar: .86; } #tpCard, #ksaCard, #ktCard, #kwCard, #tcCard { --ar: .91; } #phCard { --ar: .95; }
-  #poolCard.gl-on, #rivCard.gl-on { --ar: .7; }
+  #poolCard.gl-on, #rivCard.gl-on { --ar: .7; } #rstCard.gl-on { --ar: .88; }
   #hovCard > .figwrap { top: 0; }
   #poolCard > #poolWind, #poolCard > #pacWind, #poolCard > #poolWheelBox { grid-column: 1 / -1; margin-top: 18px; }
   .mw .mjo-time > span { font-size: 1rem; }

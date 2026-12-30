@@ -4771,12 +4771,30 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const hm = SF.length > 0;
     const v = encodeURIComponent(st.updated + (R.ver || ""));
     const url = (i) => hm ? `${CL}fig/${RIV_PRE()}rsth_${hp(SF[i].k)}_${hp(SF[i].h)}.webp?v=${v}` : `${CL}fig/${RIV_PRE()}rst_${hp(i)}.png?v=${v}`;
+    // the storms move on a light map the page draws itself (stormmove.js; Fahad, 30 Dec 2026); the pictures stay for data without it
+    const mvIx = (i) => { const f = hm ? SF[i] : null; return f && rows[f.k] && R.move && R.move.t ? R.move.t.indexOf(`${rows[f.k].d}T${hp(f.h)}`) : -1; };
+    const hasM = () => !!(window.SWRF_STORM && mvIx(0) >= 0 && R.move.t.length > 1 && GL.rstBad !== R.move);
+    const mvDay = (t) => { const q = new Date(Math.round(t / 108e5) * 108e5); return `${fmtDay.format(dOf(q.toISOString().slice(0, 10))).replace("،", "")}، ${HR_LAB[q.getUTCHours()]}`; };
+    const moving = (i) => {
+      if (!GL.rst) GL.rst = SWRF_STORM.make($("rstMove"), { label: "حركة العواصف الرعدية ومسار مركزها",
+        tap: glTap($("rstCard"), (la, lo) => { const v = GL.rst.value(la, lo); return v == null ? "" : `احتمال العاصفة ${v < 1 ? "دون ١" : num(v)}٪`; }) });
+      $("rstCard")._globe = GL.rst; GL.rst.hide(false);
+      const at = R.move;
+      GL.rst.load(at, `${CL}fig/${at.f}?v=${v}`, { model: RIV_MODEL(), day: mvDay, fail: () => { GL.rstBad = at; rstCard(); } })
+        .then((ok) => { if (ok && RIV() === R) say(); });
+      const j = mvIx(i); if (j >= 0) GL.rst.to(SWRF_STORM.ms(at.t[j]));
+    };
+    const say = () => { const j = mvIx(+$("rstDay").value || 0); $("rstNow").innerHTML = j >= 0 && GL.rst.on() ? `<div><b>${GL.rst.say(j)}.</b></div>` : ""; };
     const show = () => {
+      const mv = hasM();
+      $("rstCard").classList.toggle("gl-on", mv); $("rstFig").hidden = mv; $("rstFig").style.display = mv ? "none" : "block";
+      if (GL.rst && !mv) GL.rst.hide(true);
       const i = +$("rstDay").value || 0, f = hm ? SF[i] || SF[0] : null, k = f ? f.k : i, r = rows[k] || {};
-      $("rstFig").src = url(i);
-      if (i + 1 < (hm ? SF.length : n)) { const im = new Image(); im.src = url(i + 1); }
+      if (mv) moving(i); else $("rstFig").src = url(i);
+      if (!mv && i + 1 < (hm ? SF.length : n)) { const im = new Image(); im.src = url(i + 1); }
       $("rstDayLabel").textContent = r.d ? dayLab(r.d) + (f ? `، ${f.h === 0 ? "" : "الساعة "}${HR_LAB[f.h]}` : "") : "";
       // the three Hijaz coast stretches of the panel (28 Nov 2026; the Arabian Sea core line was removed, Fahad)
+      if (mv) { say(); return; }
       const z = f ? f.z : r.hijaz, s = f ? f.s : r.storm, c = r.core;
       const SECT = ["البوابة الشمالية (من رابغ إلى حقل)", "البوابة الوسطى (من الليث إلى رابغ)", "البوابة الجنوبية (من جازان إلى الليث)"];
       $("rstNow").innerHTML = z ? `<div><b>أعلى احتمال لعاصفة شديدة${f ? " في هذه الساعة" : ""}: ${z.map((v, i) => `${SECT[i]} ${(v || 0) < 1 ? "دون ١٪" : AR(v) + "٪"}`).join("، ")}.</b></div>`
@@ -4802,7 +4820,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("rstDay").max = hm ? SF.length - 1 : n - 1;
     $("rstDay").oninput = show;
     $("rstDay")._tOf = (i) => { const f = hm ? SF[i] : null, r = rows[f ? f.k : i]; return r && r.d && r.d + "T" + (f ? hp(f.h) : "15"); };
-    $("rstHint").textContent = rivHintOf("rstHint");
+    $("rstHint").textContent = hasM() ? rivHintOf("rstHint").replace("الخطوط الزرقاء حدود النهر الجوي.", "الفيروزي الخفيف هو النهر الجوي، والخط الداكن مسار مركز العواصف الرئيسية، ونقاطه مواضعه السابقة. والحركة بين ساعة وأخرى من ساعات النموذج تقدير منا.")
+      .replace(/واللوحة تحت الخريطة تتبع ساحل الحجاز.*?ساحل الحجاز\. (?=دُرّب)/, "") : rivHintOf("rstHint");
     show();
   }
   function tpCard() {
@@ -5038,7 +5057,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   }
 
   // ---------- the turning globes (globe.js; Fahad, 30 Dec 2026) ----------
-  const GL = { pool: null, riv: null };
+  const GL = { pool: null, riv: null, rst: null };
   const nearLon = (d) => ((d + 540) % 360 + 360) % 360 - 180;
   const glUTC = (t) => Date.parse(t + ":00:00Z");
   const glDay = (t) => { const d = new Date(t + 3 * 3600e3).toISOString().slice(0, 10); return fmtDay.format(dOf(d)).replace("،", "") + (d > todayISO() ? "، توقع" : ""); };
@@ -5848,7 +5867,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         return { tone, t: r.text + ".", x: x.join(" ") };
       } },
     rstCard: { sl: "rstDay", move: ["rstNow"], wheel: false,
-      how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات، وانظر إلى الألوان الدافئة على بوابات الساحل الثلاث: كلما اشتد اللون زاد احتمال عاصفة رعدية شديدة في تلك الساعة. الحكم أعلاه لليوم كله، والسطر بعده للساعة المعروضة.",
+      how: "اضغط ▶ لترى حركة العواصف، والخط هو مسار مركزها. وانظر إلى الألوان الدافئة على ساحل البحر الأحمر: كلما اشتد اللون زاد احتمال عاصفة رعدية شديدة في تلك الساعة. الحكم أعلاه لليوم كله، والسطر بعده للساعة المعروضة.",
       read(d) {
         const R = RIV(), k = R && R.rows ? R.rows.findIndex((r) => r.d === d) : -1; if (k < 0) return null;
         const dayMax = (Q, q) => { const h = (Q.storm_hrs || [])[q] || []; return h.length ? [0, 1, 2].map((i) => Math.max(0, ...h.map((x) => (x.z || [])[i] || 0))) : Q.rows[q].hijaz; };

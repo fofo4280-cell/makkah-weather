@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261230gl1">
+<link rel="stylesheet" href="style.css?v=20261230st1">
 </head>
 <body>
 <div class="app">
@@ -225,7 +225,7 @@
         </div>
         <div data-sec="river" class="card mw" id="rstCard" hidden>
           <h3>العواصف الرعدية على مسار النهر</h3>
-          <div class="figwrap" dir="ltr"><img loading="lazy" id="rstFig" alt="العواصف الرعدية على مسار النهر" style="width:100%;display:block;border-radius:12px"></div>
+          <div class="figwrap" dir="ltr"><img loading="lazy" id="rstFig" alt="العواصف الرعدية على مسار النهر" style="width:100%;display:block;border-radius:12px"><div class="globe" id="rstMove" hidden></div></div>
           <div id="rstNow" class="ksa-low"></div>
           <div class="mjo-time">
             <input type="range" id="rstDay" min="0" max="13" value="0" dir="ltr" aria-label="اليوم">
@@ -514,7 +514,8 @@
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="globe.js?v=20261230gl1"></script>
-<script src="app.js?v=20261230gl2"></script>
+<script src="stormmove.js?v=20261230st1"></script>
+<script src="app.js?v=20261230st1"></script>
 <script src="mapvideo.js?v=20261230gl1"></script>
 <script src="compmaps.js?v=20261230gl1"></script>
 </body>
