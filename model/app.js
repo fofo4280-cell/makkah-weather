@@ -3288,7 +3288,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); ocCard(); poolCard(); envCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); ocCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
     setTimeout(dvAll, 0);
     // the daily report alone in the first tab, and the page opens on it (Fahad 16 Dec 2026: «اعزل التقرير في تبويب لوحده
     // وضعه في اول صفحة التذبذب»)
@@ -3806,7 +3806,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     // the river and its storm chance follow the model named in mjo.json (Fahad, 19 Dec 2026: rivers from ICON alone)
     rivDayLabel: () => [`النهر الجوي — ${RIV_MODEL()}`, ""],
     rstDayLabel: () => [`العواصف الرعدية على مسار النهر — ${RIV_MODEL()}`, ""],
-    envDayLabel: () => ["خريطة البيئة — النموذج الأوروبي", ""],
     pwDayLabel: () => [`رطوبة الجزيرة العربية — النموذج ${M.st && M.st.pw_model === "ecmwf" ? "الأوروبي" : "الأمريكي"}`, "الماء القابل للهطول نسبة إلى معدله: الأخضر والأزرق أرطب من المعتاد"],
   };
   function dayBadges() {
@@ -3853,8 +3852,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       if (!img || img.closest(".ksa-map")) return;
       const G = Object.assign({}, (M.st && M.st.geo) || {});
       const RX = M.st && M.st.rsflow && M.st.rsflow.extent;   // the Red Sea flow map fills its picture edge to edge
-      const EX = M.st && M.st.env && M.st.env.geo;
-      if (EX) G["env.png"] = [EX];
       if (RX && !G["rsf.png"]) G["rsf.png"] = [[0, 1, 0, 1, RX[0], RX[1], RX[2], RX[3]]];
       const file = ((img.currentSrc || img.src || "").split("?")[0].split("/").pop() || "").replace(/^ec(?=r(iv|sa|st|sth)_)/, "");
       const pans = G[file.replace(/^waveh(?=_)/, "wave").replace(/(_\d+)+(?=\.(png|webp)$)/, "").replace(/\.webp$/, ".png")];   // the 3-hourly frames too
@@ -4696,55 +4693,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     return t.replace("من النموذج الألماني وحده", "من النموذج الأوروبي وحده")
       .replace("إلى نهاية مداه (نحو أسبوع)", "إلى آخر يوم في خرائط الألماني لتُقارن الأيام نفسها" + (id === "rstHint" ? "، وبعد اليوم السادس كل ٦ ساعات كما يصدرها النموذج" : ""))
       .replace(/المعادلة نفسها دُرّبت على مكونات النموذج الأوروبي، وتُطبَّق.*?القادمة\./, "والمعادلة مدرَّبة على مكونات هذا النموذج نفسه.");
-  }
-  // the environment map (Fahad, 30 Dec 2026, from the teaching video: «جميلة الخريطة واعتقد أننا نحتاجها»): column water
-  // vapour and the 500 hPa heights from ECMWF (server envmap.py, env_KK_HH.webp); st.env.rows[].hours[] = {h, p: each
-  // region's vapour in % of its normal, f: the upper wind [direction it comes from, m/s] over the north and the centre}
-  const ENV_N = new Set(["tabuk", "jouf", "nb", "hail", "qassim"]);
-  const envDir = (a) => "من " + ["الشمال", "الشمال الشرقي", "الشرق", "الجنوب الشرقي", "الجنوب", "الجنوب الغربي", "الغرب", "الشمال الغربي"][Math.round(a / 45) % 8];
-  // how often a region was wet (1 mm or more on a tenth of it, PERSIANN-CDR) on days like this one: ERA5, October to May
-  // 2002-2022, 72,975 region-days (docs/PROJECT.md, 30 Dec 2026). Rows: the upper air from S-SW, W, W-NW, elsewhere;
-  // columns: the vapour in % of the region's normal, edges ENV_PE
-  const ENV_PE = [80, 100, 120, 150, 180];
-  const ENV_T = [[4, 10, 22, 43, 66, 78], [5, 8, 16, 31, 50, 64], [4, 7, 14, 24, 35, 45], [3, 7, 14, 28, 36, 54]];
-  function envRead(d) {
-    const V = M.st.env, r = dayRow(V, d); if (!r || !(r.hours || []).length) return null;
-    const lead = Math.round((Date.parse(d) - Date.parse(V.days[0])) / 864e5);
-    // tested on ECMWF's own forecasts: the verdict holds to day 5, weakens to day 7 and no longer beats the usual rate at day 10 (8 and 9 not tested)
-    if (lead > 7) return { tone: "mid", t: "لا حكم على هذا اليوم لبعده: في اختبار توقعات النموذج بقي الحكم مفيدًا حتى اليوم السابع، وعند اليوم العاشر لم يتفوق على المعدل المعتاد. فخذ من الخريطة الاتجاه العام فقط." };
-    const two = r.hours.filter((o) => o.h === 3 || o.h === 15), H = two.length ? two : r.hours;   // the two hours tested
-    const dir = (q) => { let x = 0, y = 0; H.forEach((o) => { const a = o.f[q][0] * Math.PI / 180; x += Math.sin(a); y += Math.cos(a); }); return (Math.atan2(x, y) * 180 / Math.PI + 360) % 360; };
-    const D = { n: dir("n"), c: dir("c") }, row = (a) => a >= 170 && a < 247 ? 0 : a >= 247 && a < 270 ? 1 : a >= 270 && a < 315 ? 2 : 3;
-    const R = Object.keys(V.names).map((k) => {
-      const v = Math.max(...H.map((o) => o.p[k] || 0));
-      return { k, n: V.names[k], p: ENV_T[row(D[ENV_N.has(k) ? "n" : "c"])][ENV_PE.filter((e) => v >= e).length] };
-    }).sort((a, b) => b.p - a.p);
-    const A = R.filter((x) => x.p >= 40).map((x) => x.n), B = R.filter((x) => x.p >= 23 && x.p < 40).map((x) => x.n);
-    // every region is named (30 Dec 2026: «وغيرها» hid Makkah on its own ready day); coast and inland of one region join
-    const some = (a) => {
-      const o = a.slice();
-      [["مكة", "mk"], ["المدينة", "md"]].forEach(([n, q]) => {
-        const i = o.indexOf(V.names[q + "_coast"]), j = o.indexOf(V.names[q + "_in"]);
-        if (i >= 0 && j >= 0) { o[Math.min(i, j)] = `منطقة ${n} ساحلها وداخلها`; o.splice(Math.max(i, j), 1); }
-      });
-      return arList(o);
-    };
-    const x = [B.length && A.length ? `ومهيأة جزئيًا فوق ${some(B)}: أمطرت في مثلها نحو ٣ مرات من كل ١٠.` : "", lead > 5 ? "والثقة أقل لأن اليوم بعيد." : ""].filter(Boolean).join(" ");
-    if (A.length) return { tone: "wet", t: `البيئة مهيأة فوق ${some(A)}: في أيام مثلها خلال ٢٠ موسمًا أمطرت المنطقة في نحو نصف المرات. فاليوم يستحق المتابعة، والمطر يحتاج معها إلى رفع.`, x };
-    if (B.length) return { tone: "mid", t: `البيئة مهيأة جزئيًا فوق ${some(B)}: في أيام مثلها خلال ٢٠ موسمًا أمطرت المنطقة نحو ٣ مرات من كل ١٠.`, x };
-    return { tone: "dry", t: "البيئة غير مهيأة فوق كل المناطق: في أيام مثلها خلال ٢٠ موسمًا أمطرت المنطقة نحو مرة من كل ١٠.", x };
-  }
-  function envCard() {
-    const st = M.st, V = st.env, rows = V && V.rows ? V.rows : [];
-    $("envCard").hidden = !rows.some((r) => (r.hours || []).length);
-    if ($("envCard").hidden) return;
-    convTimeline("env", "env", V, rows, encodeURIComponent(st.env_cycle || st.updated), (k, r, o) => {
-      if (!o) { $("envNow").innerHTML = "<div>لا تتوفر بيانات لهذا الوقت.</div>"; return; }
-      const top = Object.keys(V.names).filter((q) => o.p[q] != null).sort((a, b) => o.p[b] - o.p[a]).slice(0, 3);
-      const fl = (p) => `${envDir(o.f[p][0])} بسرعة ${num(o.f[p][1])} م/ث`;
-      $("envNow").innerHTML = `<div><b>في هذه الساعة: أعلى رطوبة مقارنة بالمعتاد فوق ${arList(top.map((q) => `${V.names[q]} (${num(o.p[q])}٪)`))}.</b></div>`
-        + `<div>الهواء العلوي فوق الشمال ${fl("n")}، وفوق الوسط والغرب ${fl("c")}.</div>`;
-    });
   }
   function rivCard() {
     const st = M.st, R = RIV(), rows = R && R.rows ? R.rows : [];
@@ -5814,9 +5762,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     keCard: { sl: "keDay",
       how: "انظر إلى لون المملكة وحرّك الأيام: المرجاني تباعد في الأعلى يساعد الهواء على الصعود، والفيروزي يكبته. كلفن تتحرك شرقًا، فتابع متى يصل المرجاني إلينا. وهي عامل مساعد لا يكفي وحده للمطر.",
       read(d) { return twRead(d, "kel", "كلفن"); } },
-    envCard: { sl: "envDay", move: ["envNow"], wheel: false,
-      how: "ابدأ بها قبل خرائط المطر: اضغط ▶ وتابع هل يمتد الأخضر الغامق من البحر الأحمر إلى الداخل، وهل تأتي الخطوط السوداء من الجنوب الغربي فتسوق الرطوبة معها. إذا اجتمعا فالحالة تستحق المتابعة، ثم انظر إلى الرفع والعواصف في الخرائط التالية.",
-      read: envRead },
     rivCard: { sl: "rivDay", wheel: false,
       how: "ابدأ بخريطة خط الاستواء: كم يدخل النهر إلى بحر العرب، ثم انتقل إلى «السعودية» لترى إلى أي بوابة يمتد على ساحل البحر الأحمر (الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى حقل). والشريط تحت الخريطة يقول متى يلتقي النهر بالحدث الدافئ وإشارة MJO؛ فاليوم المؤطر بالمرجاني هو يوم اجتماع الثلاثة.",
       read(d) {

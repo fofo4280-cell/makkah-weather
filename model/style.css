@@ -696,7 +696,7 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
   .mw > .figwrap, .mw > .ksa-map, #phCard > #mjoPhase { grid-column: 2; grid-row: 1 / 15; order: 0; position: sticky; top: 76px; width: 100%; }
   #ocCard { --ar: 1.49; } #poolCard { --ar: 1.77; } #twCard, #keCard { --ar: 1.9; }
   #hovCard { --ar: 1.17; } #rivCard { --ar: 1.25; } #waveCard { --ar: 1.18; } #jetCard { --ar: 1.03; }
-  #rstCard { --ar: .89; } #rsCard { --ar: .86; } #tpCard, #ksaCard, #ktCard, #kwCard, #tcCard, #envCard { --ar: .91; } #phCard { --ar: .95; }
+  #rstCard { --ar: .89; } #rsCard { --ar: .86; } #tpCard, #ksaCard, #ktCard, #kwCard, #tcCard { --ar: .91; } #phCard { --ar: .95; }
   #hovCard > .figwrap { top: 0; }
   #poolCard > #poolWind, #poolCard > #pacWind, #poolCard > #poolWheelBox { grid-column: 1 / -1; margin-top: 18px; }
   .mw .mjo-time > span { font-size: 1rem; }
