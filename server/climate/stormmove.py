@@ -12,11 +12,13 @@ The block in mjo.json: {"f", "nx", "ny", "lat0", "lon0", "t": Makkah hours, "c":
 The movement between two model hours is an estimate (optical flow of the chance itself); the page rests only on model hours.
 """
 import numpy as np
-from scipy.ndimage import gaussian_filter, label, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates
 
-BOX = (15.9, 28.9, 34.1, 47.2)        # south, north, west, east of the page's map, with a margin
-CORE = (16.2, 28.6, 34.4, 43.5)       # the main storm is followed here: the Red Sea, its coast and the west
-KX = 0.9245                           # cos of the map's middle latitude
+BOX = (15.25, 33.0, 33.5, 56.5)       # south, north, west, east of the page's map, with a margin: the whole Kingdom (Fahad,
+                                      # 30 Dec 2026: «خلها على مستوى المملكة كامل»)
+NEAR = 1.8                            # the main storm is followed over the Kingdom and this many degrees around it (its seas)
+WIDE = 2.6                            # degrees around the strongest place that make the storm's body: a band is not one storm
+KX = 0.9135                           # cos of the map's middle latitude
 SEEN = 17.0                           # %: a smoothed chance below this is no storm to follow
 REACH = 2.6                           # degrees the centre may move between two frames and still be the same storm
 
@@ -41,28 +43,48 @@ def flow(a, b, levels=(6, 3, 1.5), it=6):
     return u, v
 
 
+def followed(lat, lon):
+    """where the main storm is looked for: the Kingdom, NEAR degrees around it, and the whole Red Sea; and how far its
+    centre may go before it is left"""
+    import sa_geo
+    LA, LO = np.meshgrid(lat, lon, indexing="ij")
+    k = (sa_geo.region_of_points(sa_geo.regions(), LA.ravel(), LO.ravel()) >= 0).reshape(LA.shape)
+    if not .3 < k.mean() < .7:         # the Kingdom fills about half of the frame
+        raise RuntimeError("the Kingdom's outline was not read")
+    d = distance_transform_edt(~k, sampling=(abs(lat[1] - lat[0]), abs(lon[1] - lon[0]) * KX))
+    sea = (LA >= 15.8) & (LA <= 28.6) & (LO <= 43.2) & (LO >= 34.2 + (28 - LA) * .36)
+    return (d <= NEAR) | sea, (d <= NEAR + 1.4) | sea
+
+
 def centres(P, lat, lon):
     """the centre of the main storm in every frame: the body at half its peak or more, followed frame by frame from its
     strongest hour both ways; what is left is another spell"""
     LA, LO = np.meshgrid(lat, lon, indexing="ij")
-    s_, n_, w_, e_ = CORE
-    inb = (LA >= s_) & (LA <= n_) & (LO >= w_) & (LO <= e_)
-    sm = [np.where(inb, gaussian_filter(p, .9), 0) for p in P]
+    inb, reach = followed(lat, lon)
+    full = [gaussian_filter(p, .9) for p in P]       # the body is read whole, also where it crosses the edge of the area
+    sm = [np.where(inb, q, 0) for q in full]
     out, free = [None] * len(P), [float(q.max()) >= SEEN for q in sm]
 
     def body(i, prev):
         q = sm[i] if prev is None else sm[i] * (np.hypot(LA - prev[1], (LO - prev[0]) * KX) < REACH)
-        if q.max() < SEEN:
-            return None
-        lb, _ = label(sm[i] >= .5 * q.max())
-        m = lb == lb[np.unravel_index(q.argmax(), q.shape)]
-        wt, a = np.where(m, sm[i], 0) ** 2, np.where(m, P[i], 0)
-        j = np.unravel_index(a.argmax(), a.shape)
-        return [float((wt * LO).sum() / wt.sum()), float((wt * LA).sum() / wt.sum()), float(a.max()), float(lon[j[1]]), float(lat[j[0]])]
+        while q.max() >= SEEN:
+            jj, ii = np.unravel_index(q.argmax(), q.shape)
+            lb, _ = label((full[i] >= .5 * q.max()) & (np.hypot(LA - lat[jj], (LO - lon[ii]) * KX) < WIDE))
+            m = lb == lb[jj, ii]
+            wt, a = np.where(m, full[i], 0) ** 2, np.where(m, P[i], 0)
+            c = float((wt * LO).sum() / wt.sum()), float((wt * LA).sum() / wt.sum())
+            if reach[np.abs(lat - c[1]).argmin(), np.abs(lon - c[0]).argmin()]:
+                j = np.unravel_index(a.argmax(), a.shape)
+                return [*c, float(a.max()), float(lon[j[1]]), float(lat[j[0]])]
+            q = np.where(m, 0, q)                    # a neighbour's storm that only touches the area: the next one
+        return None
     n = 0
     while any(free):
         i0 = max((i for i in range(len(P)) if free[i]), key=lambda i: sm[i].max())
-        out[i0], free[i0] = body(i0, None) + [n], False
+        c = body(i0, None)
+        out[i0], free[i0] = c and c + [n], False
+        if c is None:
+            continue
         for d in (1, -1):
             i = i0 + d
             while 0 <= i < len(P) and free[i]:
