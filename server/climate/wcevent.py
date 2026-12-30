@@ -272,7 +272,7 @@ def core_read(rows, d0):
         x = x % 360
         return f"{ar(int(round(x)))} شرقًا" if x <= 180 else f"{ar(int(round(360 - x)))} غربًا"
     mv = [(r["core"] - lon + 180) % 360 - 180 for r in fut]
-    t = f"وقلب التذبذب عند خط {lw(lon)}{_phase_words(lon)}" + (
+    t = f"وقلب الحدث الدافئ عند خط {lw(lon)}{_phase_words(lon)}" + (
         f"، ومتوسط المؤشر فوقه {ar(int(round(r0['mean'])))}" if r0.get("mean") is not None else "")
     first = next((k for k, x in enumerate(mv) if abs(x) >= 12), None)
     if first is None:

@@ -360,11 +360,12 @@ def timing(st, d0):
         c = pick_cross(trig, d0)
         a, b, pk = c + timedelta(days=2), c + timedelta(days=11), c + timedelta(days=8)
         t = (f"وفي التوقيت: {when(c)} قلب الحدث الدافئ خط ١٦٠ شرقًا {'يوم' if c <= d0 else 'قرابة'} {_ard(c)}، وهذه "
-             f"إشارة الإطلاق: تاريخيًا يبدأ أثره علينا بعد يومين ويبلغ ذروته بعد ثمانية أيام، فالنافذة من {_ard(a)} إلى "
+             f"إشارة الإطلاق: تاريخيًا قد تسبق حالات خفيفة بعد يومين، ويبدأ الأثر الواضح بعد أسبوع، وتأتي ذروته من اليوم الثامن، فالنافذة من {_ard(a)} إلى "
              f"{_ard(b)} وذروتها قرابة {_ard(pk)} (يقع يوم ممطر واسع في الأسبوع الذي يبدأ بعد ثلاثة أيام من العبور في ٧٣٪ "
              "من المرات مقابل ٥١٪ معتادًا).")
-        sh = (f"{when(c)} قلب الحدث الدافئ خط ١٦٠ شرقًا {'يوم' if c <= d0 else 'قرابة'} {_ard(c)}، وتاريخيًا يبدأ أثره "
-              f"علينا بعد يومين ويبلغ ذروته بعد ثمانية أيام، أي من {_ard(a)} إلى {_ard(b)}.")
+        sh = (f"{when(c)} قلب الحدث الدافئ خط ١٦٠ شرقًا {'يوم' if c <= d0 else 'قرابة'} {_ard(c)}، وتاريخيًا قد "
+              f"تسبق حالات خفيفة بعد يومين، ويبدأ الأثر الواضح بعد أسبوع، وتأتي ذروته من اليوم الثامن؛ فالنافذة من "
+              f"{_ard(a)} إلى {_ard(b)}.")
         return {"p": t + tail, "short": sh, "kind": "trigger", "a": a.isoformat(), "b": b.isoformat(), "c": c.isoformat()}
     watch = [d for d in _tm_cross(ser, TM_WATCH) if d + timedelta(days=18) >= d0]
     if watch:
@@ -552,9 +553,15 @@ def early(st, d0):
     if w:
         d = date.fromisoformat(w["d"])
         a, b = d + timedelta(days=7), d + timedelta(days=13)
+        try:   # a core already past 160E in the analysed days confirms it (30 Dec 2026: the box said it had crossed)
+            al = alert(st, d0)
+        except Exception:  # noqa: BLE001
+            al = None
+        conf = ("وقد تأكد بعبور القلب خط ١٦٠ شرقًا." if al and al.get("kind") == "alert"
+                else "ويتأكد حين يعبر القلب خط ١٦٠ شرقًا.")
         return (f"{'اليوم' if d == d0 else 'قرابة ' + _ard(d)} يجتمع الشرطان: الحدث الدافئ متركز في الغرب ويندفع شرقًا خلال "
                 f"الأسبوع، وهذا إنذار مبكر؛ تاريخيًا يكون الأسبوع من {_ard(a)} إلى {_ard(b)} ممطرًا في ٥٦٪ من المرات مقابل "
-                "٣٨٪ معتادًا، ويتأكد حين يعبر القلب خط ١٦٠ شرقًا.")
+                "٣٨٪ معتادًا، " + conf)
     p = next((r for r in rr if r.get("epk") == "prep"), None)
     if p:
         d = date.fromisoformat(p["d"])
