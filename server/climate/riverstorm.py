@@ -561,6 +561,7 @@ def hourly(cycle, out_fig, days, grid, land, hgt, mags, C, js, is_, gate=None, p
         got = [r for r in pool.imap(_prob, jobs) if r[1] is not None]
     when = lambda j: t0 + timedelta(hours=j[2] + 3)  # noqa: E731
     _H["series"] = {"t": [when(j) for j, _ in got], "v": [sector_max(p.astype(np.float32), *grid) for _, p in got]}
+    _H["move"] = [(when(j), p) for j, p in got]       # the moving storms of the page (stormmove.py)
     with get_context("fork").Pool(procs) as pool:
         ok = list(pool.imap(_draw, [(j, p, when(j)) for j, p in got]))
     res = {}
