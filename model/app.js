@@ -3314,8 +3314,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     // since 22 Dec 2026 each model's maps are published by themselves; the German run has its own stamp (icon_cycle), and
     // ec_cycle "" = the early pass drew without a complete ECMWF run
     const gc = st.maps_cycle || st.cycle, ec = st.ec_cycle === "" ? "" : st.ec_cycle || st.cycle, ic = st.icon_cycle || "";
-    $("mjoUpdated").textContent = `آخر تحديث للخرائط: ${fmtStamp.format(new Date(st.updated))} · النموذج الأمريكي دورة ${runOf(gc)}${ec ? ` · الأوروبي دورة ${runOf(ec)}` : ""}${ic ? ` · الألماني دورة ${runOf(ic)}` : ""}` +
-      (st.fit ? ` · توافق الإسقاط مع الرصد ${num(st.fit.r1, 2)} و${num(st.fit.r2, 2)}` : "");
+    $("mjoUpdated").textContent = `آخر تحديث للخرائط: ${fmtStamp.format(new Date(st.updated))} · النموذج الأمريكي دورة ${runOf(gc)}${ec ? ` · الأوروبي دورة ${runOf(ec)}` : ""}${ic ? ` · الألماني دورة ${runOf(ic)}` : ""}`;
   }
 
   // RMM phase diagram drawn like the Bureau of Meteorology chart (English labels, white panel)
@@ -4824,11 +4823,13 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (up.length) return mapVerdict("lwV", "dry", `حدث دافئ فوق ${cut(up)}`, dn.length ? `وحدث بارد فوق ${cut(dn)}` : "");
     return mapVerdict("lwV", "wet", `حدث بارد فوق ${cut(dn)}`, "");
   }
+  // a card taken off the page (data-sec="off") loads no picture: since 30 Dec 2026 the nightly run does not draw them
+  const offCard = (id) => $(id).dataset.sec === "off";
   function mjoShow() {
     const st = M.st, k = M.day, lay = M.layer;
     const lw = st.lowwarm && st.lowwarm.days && st.lowwarm.days.length ? st.lowwarm : null;
     $("lwCard").hidden = !lw;
-    if (!lw) return;
+    if (!lw || offCard("lwCard")) return;
     const url = `${CL}fig/${lay}_${lwIdx(st, k)}.png?v=${encodeURIComponent(st.updated)}`;
     $("mjoFig").src = url; $("mjoFigLink").href = url;
     $("mjoHint").textContent = lay === "lwd" ? LWD_HINT : LW_HINT;
@@ -5049,7 +5050,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const lw = st.lowwarm && st.lowwarm.days && st.lowwarm.days.length ? st.lowwarm : null;
     const have = !!(lw && (lw.energy || (st.fig_count && st.fig_count.lwe)));
     $("lweCard").hidden = !have;
-    if (!have) return;
+    if (!have || offCard("lweCard")) return;
     $("lweHint").textContent = LWE_HINT;
     const show = () => {
       const k = +$("lweDay").value || 0;
@@ -5335,7 +5336,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const st = M.st || {};
     const ok = !!st.olr;
     $("olrCard").hidden = !ok;
-    if (!ok) return;
+    if (!ok || offCard("olrCard")) return;
     const days = st.olr.days || [st.olr.t1];
     const mk = (t) => new Date(Date.parse(t) + 3 * 3600e3).toISOString().slice(0, 10);   // Makkah date of the window end
     const show = () => {
@@ -5354,7 +5355,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   function mjofCard() {
     const st = M.st, m = st.mjof;
     $("mjofCard").hidden = !m;
-    if (!m) return;
+    if (!m || offCard("mjofCard")) return;
     // the verdict over the Kingdom on the day shown: the component's mean over the Kingdom against its usual size
     // (z_ref, the spread of the past days), and the rain linked to it
     const mjofVerdict = (k) => {

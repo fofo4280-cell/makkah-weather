@@ -1,9 +1,9 @@
 {
-  "name": "موقع فهد العيسي لمتابعة الأحوال الجوية في محيط مكة المكرمة ومنطقة مكة المكرمة",
-  "short_name": "طقس مكة",
+  "name": "طقس المملكة",
+  "short_name": "طقس المملكة",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./#map",
+  "start_url": "./model/",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0f1417",
