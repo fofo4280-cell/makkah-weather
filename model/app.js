@@ -3528,15 +3528,22 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("hovFig").src = `${CL}fig/hovd.png?v=${encodeURIComponent((M.st || {}).updated || "")}`;
     hovCard.H = H;
   }
-  // the core tool (Fahad 11 Dec 2026 «انشر كل شيء وابني كل شيء بشكل متوافق»): two pictures and the tested verdict
-  function coreCard() {
-    const C = (M.st || {}).core;
-    if (!C || !$("coreCard")) return;
-    $("coreCard").hidden = false;
-    $("coreRead").textContent = C.read || "";
-    const v = encodeURIComponent((M.st || {}).maps_updated || (M.st || {}).updated || "");
-    $("coreFigS").src = `${CL}fig/core_s.png?v=${v}`;
-    $("coreFigP").src = `${CL}fig/core_p.png?v=${v}`;
+  // «تتبع الحالة» (Fahad 30 Dec 2026): the coming case in every published run of the two models, st.case_track
+  // (server nextcase.track, kept by pubmaps.py); model/case_track.json until the first run that carries it
+  async function caseCard() {
+    const st = M.st || {};
+    let T = st.case_track;
+    if (T === undefined) T = await fetch("case_track.json").then((r) => r.ok ? r.json() : null).catch(() => null);
+    const ok = !!(T && T.rows && T.rows.length && T.b >= todayISO());
+    $("caseCard").hidden = !ok;
+    if (!ok) return;
+    $("caseState").textContent = `${T.title}: ${T.state}`;
+    $("caseRead").textContent = T.read;
+    const cell = (x) => !Array.isArray(x) ? `<td class="none">—</td>`
+      : `<td><b>${fmtDMo.format(dOf(x[0]))}</b><span class="case-bar"><i style="width:${x[1]}%"></i></span><span>${num(x[1])}٪ · ${T.gates[x[2]] || ""}</span></td>`;
+    const run = (c) => `<th scope="row">${fmtDMo.format(dOf(`${c.slice(0, 4)}-${c.slice(4, 6)}-${c.slice(6, 8)}`))}<small>${num(+c.slice(8, 10))} غرينتش</small></th>`;
+    $("caseRows").innerHTML = `<table class="case-t"><thead><tr><th>التشغيل</th><th>الأوروبي</th><th>الألماني</th></tr></thead><tbody>${
+      T.rows.map((x) => `<tr>${run(x.c)}${cell(x.ec)}${cell(x.icon)}</tr>`).join("")}</tbody></table>`;
   }
   // the day of the wheel's slider marked on the Hovmoller (Fahad 11 Dec 2026: «مخطط هوفمولر ايضا لا يتحرك مع الأيام»)
   function hovMark(d) {
@@ -3583,7 +3590,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       r += `<div class="mjo-row"><span>التوقع</span><span>${wk ? `يضعف التذبذب قرابة ${dd(wk.d)}، ` : ""}ولا يبلغ طور الدعم حتى آخر التوقع (${dd(last.d)})</span></div>`;
     }
     hovCard(Wh);
-    coreCard();
+    caseCard();
     r += `<p class="hint">الحكم من عجلة المراحل الثماني: الأطوار ٧ و٨ و١ تدعم أمطار المملكة، و٢ و٣ و٤ تكبحها. والطور الداعم يجهّز الرطوبة قبل الحالة بأسبوع تقريبًا، والمطر يحتاج معه أخدودًا.</p>`;
     return `<h3>الحكم المداري</h3><p class="osc-chip ${cls === "sup" ? "on" : "off"}">${chip}</p>` + r;
   }

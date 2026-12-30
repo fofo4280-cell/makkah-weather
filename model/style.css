@@ -386,6 +386,16 @@ a { color: var(--sea); }
 .ksa-zoom { position: absolute; top: 11%; left: 8px; display: flex; flex-direction: column; gap: 6px; }
 .ksa-zoom button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(17,17,17,.82); color: #fff; font: 600 1.4rem/1 inherit; display: flex; align-items: center; justify-content: center; }
 .ksa-zoom button:disabled { opacity: .35; }
+/* the case run by run (30 Dec 2026) */
+.case-state { font-weight: 700; margin: 0 0 6px; }
+.case-t { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
+.case-t th, .case-t td { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; font-size: .88rem; }
+.case-t th:first-child { width: 27%; font-weight: 600; }
+.case-t small, .case-t td > span { display: block; font-size: .8rem; font-weight: 400; opacity: .8; }
+.case-t tbody tr:first-child { background: var(--surface-2); }
+.case-t .case-bar { height: 6px; border-radius: 3px; background: var(--line); margin: 6px 0 5px; overflow: hidden; opacity: 1; max-width: 220px; }
+.case-t .case-bar i { display: block; height: 100%; background: #d9793f; border-radius: 3px; }
+.case-t .none { opacity: .5; }
 .ksa-coord { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: .88rem; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .ksa-coord b { color: #fff; }
 .ksa-coord button { flex: none; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 14px; padding: 4px 12px; font: inherit; font-size: .8rem; }
@@ -677,12 +687,10 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
   .mw > .mjo-time { order: 1; margin-bottom: 8px; }
   .mw > .fold-btn { justify-self: start; }
   .mw > .figwrap, .mw > .ksa-map, #phCard > #mjoPhase { grid-column: 2; grid-row: 1 / 15; order: 0; position: sticky; top: 76px; width: 100%; }
-  #ocCard { --ar: 1.49; } #poolCard { --ar: 1.77; } #coreCard { --ar: 1.78; } #twCard, #keCard { --ar: 1.9; }
+  #ocCard { --ar: 1.49; } #poolCard { --ar: 1.77; } #twCard, #keCard { --ar: 1.9; }
   #hovCard { --ar: 1.17; } #rivCard { --ar: 1.25; } #waveCard { --ar: 1.18; } #jetCard { --ar: 1.03; }
   #rstCard { --ar: .89; } #rsCard { --ar: .86; } #tpCard, #ksaCard, #ktCard, #kwCard, #tcCard { --ar: .91; } #phCard { --ar: .95; }
   #hovCard > .figwrap { top: 0; }
-  #coreCard > .figwrap { position: static; }
-  #coreCard > .figwrap ~ .figwrap { grid-row: 15; }
   #poolCard > #poolWind, #poolCard > #pacWind, #poolCard > #poolWheelBox { grid-column: 1 / -1; margin-top: 18px; }
   .mw .mjo-time > span { font-size: 1rem; }
   .mw .mjo-time input { min-width: 100%; order: -1; }
