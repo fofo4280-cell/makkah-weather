@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261230p1">
+<link rel="stylesheet" href="style.css?v=20261230lp1">
 </head>
 <body>
 <div class="app">
@@ -211,6 +211,17 @@
           <p id="caseRead"></p>
           <div id="caseRows"></div>
           <p class="hint">كل صف تشغيل للنموذجين، والأحدث في الأعلى. في كل خانة يوم أعلى احتمال للعواصف على ساحل البحر الأحمر، ثم الاحتمال، ثم موضعه. إذا ثبت اليوم والموضع من تشغيل إلى تشغيل زادت الثقة، وإذا تنقلا فالحالة لم تستقر بعد. والخانة الفارغة تشغيل لم يصدر، أو لم يبلغ مداه يوم الذروة.</p>
+        </div>
+        <div data-sec="river" class="card mw" id="envCard" hidden>
+          <h3>خريطة البيئة: الرطوبة ومسار الهواء العلوي</h3>
+          <div class="seg" id="envMode" hidden><button data-m="h" class="on">كل ٣ ساعات</button></div>
+          <div class="figwrap" dir="ltr"><img loading="lazy" id="envFig" alt="خريطة البيئة: بخار الماء في عمود الهواء ومسار الهواء العلوي" style="width:100%;display:block;border-radius:12px"></div>
+          <div id="envNow" class="ksa-low"></div>
+          <div class="mjo-time">
+            <input type="range" id="envDay" min="0" max="7" value="0" dir="ltr" aria-label="الوقت">
+            <span id="envDayLabel"></span>
+          </div>
+          <p class="hint" id="envHint">الألوان كمية بخار الماء في عمود الهواء كله من سطح الأرض إلى أعلى الغلاف الجوي بالملم، وكلما غمق الأخضر زادت الرطوبة المتاحة. والخطوط السوداء ارتفاع مستوى ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم) كل ٣٠ مترًا، والهواء العلوي يسير بمحاذاتها، وانحناؤها إلى الجنوب موضع الأخدود. من النموذج الأوروبي وحده بتوقيت مكة، كل ٣ ساعات في الأيام الستة الأولى ثم كل ٦ ساعات إلى نحو ١٥ يومًا، وتتجدد مع كل تشغيل كامل له مرتين في اليوم. والحكم يجمع شرطين: رطوبة المنطقة ١٢٠٪ فأكثر من معتادها، وهواء علوي قادم من الجنوب أو الجنوب الغربي. اختُبر على ٣١ يومًا من ٢٧ نوفمبر إلى ٢٧ ديسمبر ٢٠٢٦ مقابل المطر المرصود: أمطرت المنطقة في ٥٥٪ من الحالات حين اجتمع الشرطان، وفي ١٢٪ حين توفرت الرطوبة وحدها، وفي ٣٪ حين غابت. وهو اختبار قصير: الشرطان اجتمعا في ستة أيام فقط، وبتحليلات النموذج لا بتوقعاته، والخريطة لا تشمل الرفع ولا تصادم الرياح ولا طاقة الحمل، فهي لا تضمن المطر وحدها.</p>
         </div>
         <div data-sec="river" class="card mw" id="rivCard" hidden>
           <h3>النهر الجوي من بحر العرب</h3>
@@ -525,7 +536,7 @@
 <script>window.SWRF_CLIMATE = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/climate-data/";</script>
 <script>window.SWRF_DATA = "https://raw.githubusercontent.com/Fofo4280-cell/makkah-weather/model-data/";</script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261230p1"></script>
+<script src="app.js?v=20261230lp1"></script>
 <script src="mapvideo.js?v=20261229tw1"></script>
 <script src="compmaps.js?v=20261229tw1"></script>
 </body>
