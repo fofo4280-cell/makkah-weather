@@ -23,10 +23,10 @@ import shutil
 import sys
 from datetime import datetime, timezone
 
-RIVER_F = re.compile(r"^(riv|rsa|rst)_\d\d\.png$|^rsth_\d\d_\d\d\.webp$|^rvg\.webp$")
+RIVER_F = re.compile(r"^(riv|rsa|rst)_\d\d\.png$|^rsth_\d\d_\d\d\.webp$|^(rvg|rstm)\.webp$")
 KT2_F = re.compile(r"^kt2_\d\d\.png$|^kt2h_\d\d_\d\d\.webp$")
 WINDS_F = re.compile(r"^(tconv|tcape)_\d\d_\d\d\.png$|^tconv_line\.png$|^tconvh_\d\d_\d\d\.webp$")
-ECRIV_F = re.compile(r"^ec(riv|rsa|rst)_\d\d\.png$|^ecrsth_\d\d_\d\d\.webp$|^ecrvg\.webp$")
+ECRIV_F = re.compile(r"^ec(riv|rsa|rst)_\d\d\.png$|^ecrsth_\d\d_\d\d\.webp$|^ec(rvg|rstm)\.webp$")
 TT_F = "rivtt.png"
 # the night report's own pictures: never part of a maps group
 REPORT_F = re.compile(r"^(coldmap|convclock|fertility|humcol|obsrain|refwave|yesterday|rivtt)\.png$|^(thmap|wmap)_\d+\.png$")
