@@ -168,8 +168,8 @@ a { color: var(--sea); }
 .map-name-p span { display: flex; align-items: center; }
 .z-lt6 .map-name-p, .z-lt6 .map-name-c.small, .z-ge8 .map-name-c, .z-ge8 .map-name-s { display: none; }
 /* the light and detailed maps name places themselves: the page's names would double them */
-.light-map:not(.sat-map) .map-name { display: none; }
-/* the light map of the teaching video (Fahad, 30 Dec 2026): no place names on it */
+.light-map:not(.sat-map):not(.paper-map) .map-name { display: none; }
+/* the light map of the teaching video (Fahad, 30 Dec 2026); its names in dark ink are set after the .map-name rules below */
 .paper-map #map { background: #d3e1e6; }
 .leaflet-control-layers, .leaflet-bar a { background: var(--glass); color: var(--glass-ink); border-color: var(--glass-line); }
 .leaflet-control-layers-toggle { filter: invert(1) brightness(1.4); }
@@ -313,6 +313,10 @@ a { color: var(--sea); }
 .map-name-p.g span::before { width: 3px; height: 3px; }
 .z-lt65 .map-name-p.g, .z-lt75 .map-name-p.g2 { display: none; }
 .map-name.hid { display: none; }
+.paper-map .map-name span { color: rgba(29,44,51,.9); text-shadow: 0 0 3px rgba(250,246,237,.95), 0 0 2px rgba(250,246,237,.95); }
+.paper-map .map-name-s span { color: rgba(66,95,112,.95); }
+.paper-map .map-name-p span, .paper-map .map-name-p.g span { color: rgba(20,32,38,.96); }
+.paper-map .map-name-p span::before { background: #1d2c33; box-shadow: 0 0 2px rgba(250,246,237,.95); }
 /* status badges and dots in the new identity: outlined, no green (Fahad, 16 Nov 2026) */
 .pill { border-radius: 8px; padding: 1px 10px; font-weight: 600; border: 1px solid #343434; background: transparent; }
 .pill.ok { background: transparent; color: #e8e8e8; border-color: #3a3a3a; }

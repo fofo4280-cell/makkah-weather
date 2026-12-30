@@ -160,7 +160,7 @@
   const names = L.layerGroup(NAMES.map(([k, t, la, lo]) => L.marker([la, lo], { pane: "labels", interactive: false, keyboard: false,
     icon: L.divIcon({ className: "map-name map-name-" + k.split(" ")[0] + " " + k.split(" ").slice(1).join(" "), html: `<span>${t}</span>`, iconSize: [0, 0] }) })));
   // the light map of the teaching video (Fahad, 30 Dec 2026): cream land, pale sea and a thin grey coast, drawn by the
-  // page from Natural Earth (land.json: 1:10m around Arabia, 1:50m elsewhere), so it needs no tile service. No names on it (Fahad, same day), only the borders and the dashed region lines
+  // page from Natural Earth (land.json: 1:10m around Arabia, 1:50m elsewhere), so it needs no tile service. The same place names as the dark map, in dark ink (Fahad, same day)
   const PAPER = { land: "#f1ebdf", sea: "#d3e1e6", line: "#77807f", rings: null, p: null };
   const paperRings = () => PAPER.p || (PAPER.p = fetch("land.json?v=1").then((r) => { if (!r.ok) throw new Error("land " + r.status); return r.json(); }).then((j) => {
     const [w, s, e, n] = j.box, R = Math.PI / 180, out = [];
@@ -276,7 +276,7 @@
       c.width = size.x * dpr; c.height = size.y * dpr; c.style.width = size.x + "px"; c.style.height = size.y + "px";
       L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0]));
       const cx = c.getContext("2d"); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, size.x, size.y);
-      if (z < PLACE_ZOOM[0] || (document.body.classList.contains("light-map") && !document.body.classList.contains("sat-map"))) return;
+      if (z < PLACE_ZOOM[0] || (document.body.classList.contains("light-map") && !document.body.classList.contains("sat-map") && !document.body.classList.contains("paper-map"))) return;
       if (!this._p) {
         if (!this._loading) this._loading = fetch("places.json?v=1").then((r) => r.json()).then((j) => { this._p = j.p; this.redraw(); }).catch(() => {});
         return;
@@ -299,9 +299,10 @@
         const w = cx.measureText(n).width, r = [pt.x - w - 8, pt.y - fs * 0.7, pt.x + 3, pt.y + fs * 0.7];
         if (placed.some((q) => r[0] < q[2] + 3 && r[2] > q[0] - 3 && r[1] < q[3] + 1 && r[3] > q[1] - 1)) continue;
         placed.push(r);
-        cx.shadowColor = "rgba(0,0,0,.85)"; cx.shadowBlur = 3;
-        cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(pt.x, pt.y, t === 0 ? 2 : 1.5, 0, 2 * Math.PI); cx.fill();
-        cx.fillStyle = t === 0 ? "rgba(255,255,255,.92)" : t === 1 ? "rgba(255,255,255,.85)" : "rgba(236,240,245,.75)";
+        const ink = document.body.classList.contains("paper-map");   // dark ink and a cream halo on the light map
+        cx.shadowColor = ink ? "rgba(250,246,237,.95)" : "rgba(0,0,0,.85)"; cx.shadowBlur = 3;
+        cx.fillStyle = ink ? "#1d2c33" : "#fff"; cx.beginPath(); cx.arc(pt.x, pt.y, t === 0 ? 2 : 1.5, 0, 2 * Math.PI); cx.fill();
+        cx.fillStyle = ink ? (t < 2 ? "rgba(29,44,51,.95)" : "rgba(29,44,51,.8)") : t === 0 ? "rgba(255,255,255,.92)" : t === 1 ? "rgba(255,255,255,.85)" : "rgba(236,240,245,.75)";
         cx.fillText(n, pt.x - 5, pt.y);
         cx.shadowBlur = 0;
         if (++shown > 600) break;
@@ -2011,7 +2012,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       ctx.save();
       ctx.font = `${st.fontStyle} ${st.fontWeight} ${parseFloat(st.fontSize) * sc}px ${st.fontFamily}`;
       ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.shadowColor = "rgba(0,0,0,.85)"; ctx.shadowBlur = 3 * sc;
+      const ink = document.body.classList.contains("paper-map");
+      ctx.shadowColor = ink ? "rgba(250,246,237,.95)" : "rgba(0,0,0,.85)"; ctx.shadowBlur = 3 * sc;
       ctx.fillStyle = st.color;
       ctx.fillText(tn.textContent.trim(), X((tr.left + tr.right) / 2), Y((tr.top + tr.bottom) / 2));
       if (sp.parentElement.classList.contains("map-name-p")) {   // the town's dot
@@ -2020,7 +2022,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         if (sr.right - tr.right > 3) cx = sr.right - dot / 2;
         else if (tr.left - sr.left > 3) cx = sr.left + dot / 2;
         else if (tr.top - sr.top > 3) { cx = (tr.left + tr.right) / 2; cy = sr.top + dot / 2; }
-        if (cx != null) { ctx.shadowBlur = 2 * sc; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(X(cx), Y(cy), dot / 2 * sc, 0, Math.PI * 2); ctx.fill(); }
+        if (cx != null) { ctx.shadowBlur = 2 * sc; ctx.fillStyle = ink ? "#1d2c33" : "#fff"; ctx.beginPath(); ctx.arc(X(cx), Y(cy), dot / 2 * sc, 0, Math.PI * 2); ctx.fill(); }
       }
       ctx.restore();
     }
