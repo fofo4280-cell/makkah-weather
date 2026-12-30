@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261230st2">
+<link rel="stylesheet" href="style.css?v=20261230hm1">
 </head>
 <body>
 <div class="app">
@@ -21,6 +21,7 @@
     </div>
     <button class="burger" id="menuBtn" aria-label="القائمة" aria-expanded="false" aria-controls="menu"><i></i><i></i><span class="dot" id="menuDot"></span></button>
     <nav class="menu" id="menu" role="tablist" aria-label="الأقسام" hidden>
+      <button class="tab" data-tab="home">الرئيسية</button>
       <button class="tab active" data-tab="map">الخريطة</button>
       <button class="tab" data-tab="mjo">التذبذب</button>
       <button class="tab" data-tab="status">الحالة <span class="dot" id="statusDot"></span></button>
@@ -28,6 +29,9 @@
   </header>
 
   <main class="panels">
+    <!-- the weather where the reader stands -->
+    <section class="panel scroll" id="p-home" hidden><div class="wrap" id="homeBox"></div></section>
+
     <!-- map -->
     <section class="panel" id="p-map">
       <div id="map" dir="ltr"></div>
@@ -515,7 +519,8 @@
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="globe.js?v=20261230gl1"></script>
 <script src="stormmove.js?v=20261230st2"></script>
-<script src="app.js?v=20261230rd1"></script>
+<script src="home.js?v=20261230hm1"></script>
+<script src="app.js?v=20261230hm1"></script>
 <script src="mapvideo.js?v=20261230gl1"></script>
 <script src="compmaps.js?v=20261230gl1"></script>
 </body>
