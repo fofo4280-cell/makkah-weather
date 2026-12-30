@@ -20,7 +20,7 @@
   // the still map under the storms, the same for both models
   let baseP = null;
   const base = () => baseP || (baseP = (async () => {
-    const r = await fetch("storm-base.json?v=1"); if (!r.ok) throw new Error("storm-base " + r.status);
+    const r = await fetch("storm-base.json?v=2"); if (!r.ok) throw new Error("storm-base " + r.status);
     const B = await r.json(), relief = await pic(B.relief);
     try { await Promise.all([500, 700].map((w) => document.fonts.load(`${w} 20px "IBM Plex Sans Arabic"`, "مكة"))); } catch (_) {}
     return { ...B, relief, L: new Path2D(B.land), O: new Path2D(B.bord) };
@@ -49,7 +49,7 @@
     const me = { ok: false, ready: Promise.resolve(false), cv: document.createElement("canvas") };
     const S = { key: "", gen: 0, t: null, goal: null, from: 0, at: 0, dur: 1, raf: 0, shown: null };
     let G = null, tmp = document.createElement("canvas");
-    me.cv.width = 990; me.cv.height = 1264;
+    me.cv.width = 990; me.cv.height = 1026;
 
     const seg = (t) => { let k = 0; while (k < G.T.length - 2 && t >= G.T[k + 1]) k++; return [k, Math.min(1, Math.max(0, (t - G.T[k]) / (G.T[k + 1] - G.T[k])))]; };
     const smp = (A, x, y) => {
@@ -125,10 +125,10 @@
       C.drawImage(tmp, (G.lon0 - W) * kx, (N - G.lat0) * ky, (G.nx - 1) / 4 * kx, (G.ny - 1) / 4 * ky);
       C.globalAlpha = .5; C.strokeStyle = "#9a9282"; C.lineWidth = .9; C.stroke(B.O); C.globalAlpha = 1; C.strokeStyle = "#8b9698"; C.lineWidth = 1.1; C.stroke(B.L);
       C.font = `500 20px ${FAM}`; C.direction = "rtl"; C.textBaseline = "alphabetic"; C.lineJoin = "round";
-      for (const [n, x, y] of B.town) {
+      for (const [n, x, y, s] of B.town) {     // s: the name right of its dot, left of it (over the sea) or above it
         C.beginPath(); C.arc(x, y, 3, 0, 7); C.fillStyle = "#5f6b76"; C.fill();
-        const [tx, ty] = n === "مكة" ? [x + 6, y - 13] : [n === "جدة" ? x - 9 : x + 9, y + 6];   // Jeddah over the sea, clear of Makkah
-        C.textAlign = n === "جدة" ? "right" : "left"; C.globalAlpha = .82; C.strokeStyle = PAPER; C.lineWidth = 5; C.strokeText(n, tx, ty); C.globalAlpha = 1; C.fillStyle = "#3f4c58"; C.fillText(n, tx, ty);
+        const [tx, ty] = s === "t" ? [x, y - 11] : [s === "l" ? x - 9 : x + 9, y + 6];
+        C.textAlign = s === "t" ? "center" : s === "l" ? "right" : "left"; C.globalAlpha = .82; C.strokeStyle = PAPER; C.lineWidth = 5; C.strokeText(n, tx, ty); C.globalAlpha = 1; C.fillStyle = "#3f4c58"; C.fillText(n, tx, ty);
       }
       track(C, t); C.restore();
     }
@@ -155,7 +155,7 @@
         if (gen !== S.gen) return false;
         const [W, N, kx, ky] = B.geo;
         G = { ...b, B, F, T: b.t.map(ms), c: b.c.map((c) => c && Object.assign(c.slice(), { X: (c[0] - W) * kx, Y: (N - c[1]) * ky })) };
-        view.style.aspectRatio = `${B.w}/${B.h}`; me.ok = true; wait.hidden = true; S.shown = null; if (S.goal != null) S.t = S.goal; kick(); return true;
+        view.style.aspectRatio = `${B.w}/${B.h}`; me.cv.height = 2 * Math.round((128 + B.h * me.cv.width / B.w + 72) / 2); me.ok = true; wait.hidden = true; S.shown = null; if (S.goal != null) S.t = S.goal; kick(); return true;
       }).catch((e) => { console.warn("[storms]", e); if (gen === S.gen) { S.key = ""; if (scene.fail) scene.fail(); } return false; });
       return me.ready;
     };
@@ -193,7 +193,7 @@
     // where the main storm is strongest at a model hour, and where it is heading
     me.say = (i) => {
       if (!G) return "";
-      const c = G.c, a = c[i]; if (!a) return "لا عواصف واضحة على البحر الأحمر وغرب المملكة في هذه الساعة";
+      const c = G.c, a = c[i]; if (!a) return "لا عواصف واضحة على المملكة والبحر الأحمر في هذه الساعة";
       const [W, N, kx, ky] = G.B.geo, x = (a[3] - W) * kx, y = (N - a[4]) * ky, KM = 111 / ky;
       const D8 = (dx, dy, w) => w[Math.round((Math.atan2(dy, dx) + 2 * Math.PI) / (Math.PI / 4)) % 8];
       const [d, n, tx, ty] = G.B.town.map(([n, tx, ty]) => [Math.hypot(tx - x, ty - y) * KM, n, tx, ty]).sort((p, q) => p[0] - q[0])[0];
