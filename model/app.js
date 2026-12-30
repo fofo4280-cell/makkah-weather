@@ -5052,9 +5052,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       box.innerHTML = `<span>خط العرض <b>${num(Math.abs(la), 1)}</b> ${la >= 0 ? "شمالًا" : "جنوبًا"}، خط الطول <b>${num(Math.abs(lo), 1)}</b> ${lo >= 0 ? "شرقًا" : "غربًا"}${v ? " · " + v : ""}</span>`;
     };
   }
-  const PLACES_G = ({ lab, dot, K }, big) => {
-    dot(21.42, 39.83, 6, K.coral); lab("مكة", 21.42, 39.83, 30, K.ink, 700, "left", 14, 9);
-    lab("المملكة", 26.3, 45.5, 31, K.ink, 700);
+  // continents, seas and oceans only, no country or city names on the globes (Fahad, 30 Dec 2026)
+  const PLACES_G = ({ lab }, big) => {
     (big || []).forEach(([n, y, x, z]) => lab(n, y, x, z || 28, "#d5dedd", 600));
   };
   // the core of the warm event, day by day: its centre glides from one day to the next, and fades from one envelope to
@@ -5088,7 +5087,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const { C, K, t, pj, line, lab, ease } = o;
         line((q) => [-52 + q * 104, 160], 80, "#ffffff", 5.5, [16, 10], 1);
         lab("خط ١٦٠ شرقًا", 44, 160, 32, K.teal, 700, "right", -12, -8, .12);
-        PLACES_G(o, [["المحيط الهندي", -22, 78], ["إندونيسيا", -19, 118], ["المحيط الهادئ", 25, 190], ["أفريقيا", 4, 20], ["أمريكا الجنوبية", -14, 302]]);
+        PLACES_G(o, [["المحيط الهندي", -22, 78], ["آسيا", 45, 95], ["أستراليا", -25, 134], ["المحيط الهادئ", 25, 190], ["أفريقيا", 4, 20], ["أمريكا الجنوبية", -14, 302]]);
         const x = (t - day0) / 864e5, c = at(t);
         for (let n = Math.ceil(x) - 1; n >= x - 6; n--) { const l = lonOf(n); if (l == null) continue; const p = pj(0, l); if (p[2] < .05) continue; C.globalAlpha = .75 * (1 - (x - n) / 6.5); C.fillStyle = K.card; C.beginPath(); C.arc(p[0], p[1], 6, 0, 7); C.fill(); C.globalAlpha = 1; }
         if (c) {
@@ -5117,7 +5116,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     GL.riv.hide(false);
     GL.riv.load(GB, `${CL}fig/${GB.f}?v=${encodeURIComponent(st.updated + (R.ver || ""))}`, { cam: (t) => 80 - 32 * SWRF_GLOBE.ease((t - a) / Math.max(1, b - a)), model: RIV_MODEL(),
       draw(o) {
-        PLACES_G(o, [["بحر العرب", 13.5, 63, 30], ["المحيط الهندي", -14, 76], ["خليج البنغال", 13, 88.5], ["أفريقيا", 4, 22], ["البحر المتوسط", 35, 19]]);
+        PLACES_G(o, [["بحر العرب", 13.5, 63, 30], ["المحيط الهندي", -14, 76], ["خليج البنغال", 13, 88.5], ["أفريقيا", 4, 22], ["آسيا", 45, 88], ["البحر المتوسط", 35, 19]]);
         // the hour of the nearest frame, Makkah time, and the river entering the Arabian Sea on that day
         const h = Math.round((o.t - glUTC("2026-01-01T00")) / 216e5) * 216e5 + glUTC("2026-01-01T00"), q = new Date(h + 3 * 3600e3), dd = q.toISOString().slice(0, 10);
         const w = rows.find((x) => x.d === dd) || rows[rows.length - 1], v = w && w.g ? w.g.as : null;
