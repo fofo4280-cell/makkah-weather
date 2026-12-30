@@ -59,8 +59,10 @@ def main():
             sys.exit(f"ECMWF river: {good} days, {frames} storm frames: not published")
         river.draw_rivers(daily.river_fert_prev(out))
         for f in os.listdir(tmp):
-            if re.match(r"^(riv|rsa|rst|rsth)_", f):
+            if re.match(r"^((riv|rsa|rst|rsth)_|rvg\.)", f):
                 os.replace(os.path.join(tmp, f), os.path.join(fig, "ec" + f))
+    if r.get("globe"):
+        r["globe"]["f"] = "ec" + r["globe"]["f"]
     r["ver"] = "e" + run
     with open(os.path.join(out, "ecriver.json"), "w") as f:
         json.dump({"river_ec": r, "ecriv_cycle": run}, f, ensure_ascii=False, separators=(",", ":"))
