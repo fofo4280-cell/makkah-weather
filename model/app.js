@@ -5867,7 +5867,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         return { tone, t: r.text + ".", x: x.join(" ") };
       } },
     rstCard: { sl: "rstDay", move: ["rstNow"], wheel: false,
-      how: "اضغط ▶ لترى حركة العواصف، والخط هو مسار مركزها. وانظر إلى الألوان الدافئة على ساحل البحر الأحمر: كلما اشتد اللون زاد احتمال عاصفة رعدية شديدة في تلك الساعة. الحكم أعلاه لليوم كله، والسطر بعده للساعة المعروضة.",
+      how: "اضغط ▶ لترى حركة العواصف، والخط هو مسار مركزها. وكلما اشتد اللون زاد احتمال عاصفة رعدية شديدة في تلك الساعة. الحكم أعلاه لليوم كله، والسطر بعده للساعة المعروضة.",
       read(d) {
         const R = RIV(), k = R && R.rows ? R.rows.findIndex((r) => r.d === d) : -1; if (k < 0) return null;
         const dayMax = (Q, q) => { const h = (Q.storm_hrs || [])[q] || []; return h.length ? [0, 1, 2].map((i) => Math.max(0, ...h.map((x) => (x.z || [])[i] || 0))) : Q.rows[q].hijaz; };
