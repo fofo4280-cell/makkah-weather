@@ -118,6 +118,9 @@ def centre(olr):
 
 
 def draw(olr, t1, jma, path, fc=False, tv=None, fir_lon=None, lead=0, tv_on=False):
+    import lowwarm
+    if not lowwarm.DRAW_HIDDEN:      # the card is off the page; its numbers (centre) are still read
+        return
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt

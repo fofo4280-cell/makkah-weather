@@ -134,9 +134,10 @@ def run(gfs_fields, cycle, days, fig_dir, log=print, state=None):
             continue
         ep = i * np.sqrt(np.maximum(f["cape"], 0))
         kk = f"{k - 1:02d}"
-        draw(i, f["u8"], f["v8"], valid, os.path.join(fig_dir, f"lw_{kk}.png"))
-        draw_energy(ep, f["u8"], f["v8"], valid, os.path.join(fig_dir, f"lwe_{kk}.png"))
-        if prev is not None:
+        if DRAW_HIDDEN:
+            draw(i, f["u8"], f["v8"], valid, os.path.join(fig_dir, f"lw_{kk}.png"))
+            draw_energy(ep, f["u8"], f["v8"], valid, os.path.join(fig_dir, f"lwe_{kk}.png"))
+        if DRAW_HIDDEN and prev is not None:
             draw_change(i - prev, f["u8"], f["v8"], valid, os.path.join(fig_dir, f"lwd_{kk}.png"))
         prev = i
         out_days.append(d.isoformat())
@@ -982,6 +983,9 @@ def _single(field, vmax, ticks, u, v, valid, path, title, stats, cold, warm, cba
 # and the 800 hPa streamlines as their own see-through picture fig/lwf_KK.png that the page lays over the map when the
 # reader asks for them.
 LW_REGION = (10, 80, -5, 42)
+# the page has not shown these pictures since December (cards data-sec="off"); not drawn since 30 Dec 2026, about
+# 42 MB a night. True draws them again: the numbers behind them are still computed and read
+DRAW_HIDDEN = False
 LW_VMAX = {"lw": 6.0, "lwd": 3.0, "lwe": 150.0}
 LW_LAT = np.linspace(45, -45, J1 - J0)
 LW_LON = np.arange(0, 360, 1.0)

@@ -359,8 +359,10 @@ def s_troughs(X):
     d0, rows = X["d0"], X["rows"]
     T = [x for x in X["st"].get("troughhigh") or [] if _d(x["d"]) >= d0][:3]
     th = X.get("th") or {}
+    # the coming case from the river and storm maps, named before it arrives (nextcase.py; Fahad 30 Dec 2026)
+    case = [{"p": X["case"]["p"]}] if X.get("case") else []
     if not T:
-        return sec(HEAD[3], KIND[3], [{"p": "لا أخدود مؤثر في الأيام العشرة القادمة."}])
+        return sec(HEAD[3], KIND[3], case + [{"p": "لا أخدود مؤثر في الأيام العشرة القادمة."}])
     body = []
     for r in T:
         d = _d(r["d"])
@@ -390,7 +392,7 @@ def s_troughs(X):
                 eff = "برد لا مطر" + eff[eff.index("،"):]
         body.append([f"أخدود {AR_DAYS[d.weekday()]}", rel_day(d, d0) if lead <= 1 else wd(d),
                      f"فوق {hi}" if hi else "لا مرتفع واضح", moist, eff])
-    B = [{"table": {"head": ["الأخدود", "يصل", "المرتفع المقابل", "الرطوبة", "أثره المتوقع"], "rows": body}}]
+    B = case + [{"table": {"head": ["الأخدود", "يصل", "المرتفع المقابل", "الرطوبة", "أثره المتوقع"], "rows": body}}]
     try:
         r = T[0]
         h = TH.H["w500"].get(r["k500"]) or TH.H["all"]

@@ -561,7 +561,7 @@ def main():
         for k, i in enumerate(idx):
             mk = marks_for(ds[k])
             mjoz_by_d[ds[k].date()] = zf[i]
-            for kind, arr in (("mjoz", zf[i]), ("mjop", rf[i])):
+            for kind, arr in ((("mjoz", zf[i]), ("mjop", rf[i])) if __import__("lowwarm").DRAW_HIDDEN else ()):
                 try:
                     # the region around the Arabian Peninsula in the dark style (Fahad, 3 Dec 2026)
                     figures.draw_mjo_region(os.path.join(out, "fig", f"{kind}_{k:02d}.png"), arr, mjofilt.LAT,
@@ -640,7 +640,7 @@ def main():
             print("figure failed", k, repr(e), flush=True)
         # the four maps stacked in one chart, with their colour bars and the same marker lines (Fahad, 14 Nov 2026)
         try:
-            if wk is not None and dt.date() in mjoz_by_d:
+            if __import__("lowwarm").DRAW_HIDDEN and wk is not None and dt.date() in mjoz_by_d:
                 i = tw["days"].index(dt.date().isoformat())
                 stamp = f"GFS  •  35°S–35°N  •  {dt:%Y-%m-%d} 12:00 UTC" + ("" if dt <= t0 else "  •  forecast")
                 pans = [{"field": mjoz_by_d[dt.date()], "lat": mjofilt.LAT, "lon": mjofilt.LON, "kind": "mjoz",

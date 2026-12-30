@@ -43,7 +43,7 @@ def _conf(lead):
     return "عالية" if lead <= 7 else "متوسطة" if lead <= 12 else "منخفضة"
 
 
-def read(st, d0, C=None):
+def read(st, d0, C=None, case=None):
     """{"state": now|coming|none, "a", "b" (iso or None), "conf", "line" (one plain sentence), "why" [short lines],
     "src"}"""
     import wheel as WH
@@ -95,9 +95,15 @@ def read(st, d0, C=None):
         lead = (a - d0).days
         regs = list(dict.fromkeys((C.get("fav_e") or []) + (wave.get("regions") or []) + (wave.get("land") or [])))[:4]
         if a <= d0:
-            out.update(state="now", a=d0.isoformat(), b=b.isoformat(), conf="عالية", src="wave",
+            # high only while the wheel itself supports today; it was «عالية» every night (30 Dec 2026: phase 6 and a
+            # fertility index of 26-44 under a «high» window)
+            t = next((r for r in fc if r["d"] == d0.isoformat()), o)
+            cf = "عالية" if t and WH.cls(t) == "sup" else "متوسطة"
+            # the days that matter inside the window, when the maps show a case (nextcase.py)
+            inside = case and _d(case["a"]) <= b and _d(case["b"]) >= d0
+            out.update(state="now", a=d0.isoformat(), b=b.isoformat(), conf=cf, src="wave",
                        line=f"نحن الآن داخل نافذة خصب تمتد حتى {dm(b)}"
-                            + (f"، وأكثر أمطارها على {jl(regs)}" if regs else "") + ".")
+                            + (f"، {case['short']}" if inside else f"، وأكثر أمطارها على {jl(regs)}" if regs else "") + ".")
         else:
             out.update(state="coming", a=a.isoformat(), b=b.isoformat(), conf=_conf(lead), src="wave",
                        line=f"نافذة الخصب القادمة: من {span(a, b)}"
