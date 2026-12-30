@@ -157,6 +157,7 @@
     ["p g g2", "ضرية", 24.72, 42.93], ["p g", "محايل", 18.55, 42.05], ["p g", "ضباء", 27.35, 35.69], ["p g g2", "الدائر", 17.34, 43.13],
     ["p g g2", "فيفاء", 17.26, 43.11], ["p g g2", "قلوة", 19.94, 41.25], ["p g g2", "هروب", 17.44, 42.89],
   ];
+  window.SWRF_CITIES = NAMES.filter(([k]) => k[0] === "p").map(([, t, la, lo]) => [t, la, lo]);   // for the home page
   const names = L.layerGroup(NAMES.map(([k, t, la, lo]) => L.marker([la, lo], { pane: "labels", interactive: false, keyboard: false,
     icon: L.divIcon({ className: "map-name map-name-" + k.split(" ")[0] + " " + k.split(" ").slice(1).join(" "), html: `<span>${t}</span>`, iconSize: [0, 0] }) })));
   // the light map of the teaching video (Fahad, 30 Dec 2026): cream land, pale sea and a thin grey coast, drawn by the
@@ -6148,8 +6149,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     menuShow(false);
     document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
     plStop();
-    for (const p of ["map", "mjo", "status"]) $("p-" + p).hidden = p !== b.dataset.tab;
+    for (const p of ["home", "map", "mjo", "status"]) $("p-" + p).hidden = p !== b.dataset.tab;
     $("p-cities").hidden = true;
+    if (b.dataset.tab === "home") window.homeOpen();
     if (b.dataset.tab === "mjo") mjoOpen();
     if (b.dataset.tab === "map") setTimeout(() => map.invalidateSize(), 50);
     if (b.dataset.tab === "cities") drawCities();
