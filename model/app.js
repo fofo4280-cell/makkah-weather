@@ -3571,11 +3571,11 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
                  sup6: "تمهيد ودعم ضعيف", supr: "يكبح أمطار المملكة", mid: "طور انتقالي", weak: "ضعيف لا يرجّح شيئًا" };
     let chip = cls === "sup" ? "الدعم المداري قائم الآن" : cls === "weak" ? "التذبذب ضعيف الآن، فلا دعم مداري يُعتمد عليه" : "لا دعم مداري لأمطار المملكة الآن";
     let r = `<div class="mjo-big">${cls === "weak" ? "<span>بلا طور مؤثر</span>" : `<span>الطور <b>${num(o.phase)}</b></span>`}<span>السعة ${num(o.amp, 2)} (${strength(o.amp)})</span></div>`;
-    r += `<div class="mjo-row"><span>الآن</span><span class="${cls === "sup" ? "wet" : "dry"}">${cls === "weak" ? "" : `فوق ${AR_AREA[o.phase]}، و`}${CW[cls]}</span></div>`;
+    r += `<div class="mjo-row"><span>آخر رصد، ${dd(o.d)}</span><span class="${cls === "sup" ? "wet" : "dry"}">${cls === "weak" ? "" : `فوق ${AR_AREA[o.phase]}، و`}${CW[cls]}</span></div>`;
     const ret = cls === "sup" ? null : fc.find((x) => wheelCls(x) === "sup"), last = fc[fc.length - 1];
     if (cls === "sup") {
       const end = fc.find((x) => wheelCls(x) !== "sup");
-      r += `<div class="mjo-row"><span>التوقع</span><span>${end ? `يستمر الدعم حتى نحو ${dd(end.d)}` : `يستمر الدعم إلى آخر التوقع (${dd(last ? last.d : o.d)})`}</span></div>`;
+      r += `<div class="mjo-row"><span>التوقع</span><span>${end ? `${end.amp < 1 ? "يضعف التذبذب" : `ينتقل إلى الطور ${num(end.phase)} (${CW[wheelCls(end)]})`} نحو ${dd(end.d)}` : `يستمر الدعم إلى آخر التوقع (${dd(last ? last.d : o.d)})`}</span></div>`;
     } else if (ret) {
       r += `<div class="mjo-row"><span>متى يعود الدعم</span><span>نحو ${dd(ret.d)} حين يبلغ الطور ${num(ret.phase)} فوق ${AR_AREA[ret.phase]}</span></div>`;
       chip += `، وقد يعود نحو ${dd(ret.d)}`;
@@ -3631,7 +3631,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       const draw = () => {
         const k = Math.min(+r.value || 0, FC.length), p = k ? FC[k - 1] : Wh.obs[Wh.obs.length - 1];
         $("mjoPhase").innerHTML = OSC.phaseChart({ rmm_obs: Wh.obs, rmm_fc: FC.slice(0, k), tv: true, supArc: [[90, 225]], supP: [7, 8, 1] });
-        $("phDayLabel").textContent = k ? `توقع ${dayLab(p.d)}` : `اليوم: ${dayLab(p.d)}`;
+        $("phDayLabel").textContent = `${k ? "توقع" : "آخر رصد،"} ${dayLab(p.d)}`;
         hovMark(p.d);
         const c = wheelCls(p);
         $("phDayLine").hidden = true;   // the verdict box under the chart says it (16 Dec 2026)
@@ -3641,7 +3641,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       };
       $("phTime").hidden = !FC.length;
       r.max = FC.length;
-      if (!mjoPhase.init) { mjoPhase.init = true; r.value = 0; r.oninput = draw; }
+      // opens on today: the last observed day is yesterday, and the Hovmoller under it starts today (30 Dec 2026)
+      if (!mjoPhase.init) { mjoPhase.init = true; r.value = FC.findIndex((p) => p.d === todayISO()) + 1; r.oninput = draw; }
       r._tOf = (i) => { const p = i ? FC[i - 1] : Wh.obs[Wh.obs.length - 1]; return p && p.d + "T12"; };
       draw();
       const o = Wh.obs[Wh.obs.length - 1], c = $("mjoPhaseChip"), k = wheelCls(o);
