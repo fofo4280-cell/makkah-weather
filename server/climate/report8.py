@@ -38,11 +38,14 @@ TABLE_BASE = 150   # words of the section 2 places table inside MAX_WORDS; a wid
 
 def word_cap(rep):
     """MAX_WORDS, raised by the places table's words beyond TABLE_BASE: 17 Dec 2026 the 3 km rain-table rewrite
-    added rows (1019 > 1000) and was held back by its own rainy places"""
+    added rows (1019 > 1000) and was held back by its own rainy places. The line of the coming case (nextcase.py)
+    has its own room too: 31 Dec 2026 it alone took the rewrite to 1125"""
     import report5 as R5
-    n = 0
+    n = case = 0
     try:
         for sct in rep.get("sections") or []:
+            case += sum(R5.words(b["p"]) for b in sct.get("blocks") or []
+                        if str(b.get("p") or "").startswith(("الحالة القادمة: ", "الحالة القائمة: ")))
             if not str(sct.get("heading", "")).startswith(D[1]):
                 continue
             for b in sct.get("blocks") or []:
@@ -50,8 +53,8 @@ def word_cap(rep):
                     t = b["table"]
                     n += sum(R5.words(str(x)) for x in t["head"]) + sum(R5.words(str(x)) for r in t["rows"] for x in r)
     except Exception:  # noqa: BLE001
-        n = 0
-    return MAX_WORDS + MARGIN + max(0, n - TABLE_BASE)
+        n = case = 0
+    return MAX_WORDS + MARGIN + max(0, n - TABLE_BASE) + case
 
 # region centres (lat, lon) for the trough-reach test
 REG_LL = {"جازان": (17.0, 42.7), "نجران": (17.8, 45.5), "عسير": (18.6, 42.6), "الباحة": (20.0, 41.5),
