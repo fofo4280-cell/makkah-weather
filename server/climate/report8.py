@@ -1052,11 +1052,7 @@ def layout6_ctx(C, rows, S, out_dir):
         print("report8: glimpses failed:", repr(e), flush=True)
     try:   # the coming case (nextcase.py); the ECMWF river lives on the published page (maps.yml, job ecriver)
         import nextcase
-        sc = st
-        if not st.get("river_ec") and out_dir and os.path.exists(os.path.join(out_dir, "mjo.json")):
-            pub = json.load(open(os.path.join(out_dir, "mjo.json")))
-            sc = {**st, "river_ec": pub.get("river_ec"), "ecriv_cycle": pub.get("ecriv_cycle")}
-        X["case"] = nextcase.read(sc, d0)
+        X["case"] = nextcase.read(nextcase.with_ec(st, out_dir), d0)
     except Exception as e:  # noqa: BLE001
         print("report8: the coming case not read:", repr(e), flush=True)
         X["case"] = None
