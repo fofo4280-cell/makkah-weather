@@ -54,6 +54,28 @@ def _top(x):
     return max([v for v, _h in x["s"].values()] or [0])
 
 
+def with_ec(st, out_dir):
+    """st with the ECMWF river of the published page when it has none of its own. The night job writes its own mjo.json
+    over the copy in out_dir, without that river, so the rain-table rewrite after it finds the river only in the page
+    just published (climate.yml, publish_night.sh: pub and latest beside out). 31 Dec 2026: the rewrite dropped the
+    line of the coming case that the first issue of the same night had"""
+    import json
+    import os
+    if st.get("river_ec") or not out_dir:
+        return st
+    up = os.path.dirname(os.path.abspath(out_dir))
+    for d in (out_dir, os.path.join(up, "pub"), os.path.join(up, "latest")):
+        try:
+            with open(os.path.join(d, "mjo.json")) as f:
+                b = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if b.get("river_ec"):
+            return {**st, "river_ec": b["river_ec"], "ecriv_cycle": b.get("ecriv_cycle")}
+    print("coming case: no ECMWF river on the page", flush=True)
+    return st
+
+
 def read(st, d0):
     d0 = _d(d0)
     A, B = st.get("river") or {}, st.get("river_ec") or {}
