@@ -43,6 +43,18 @@ def _conf(lead):
     return "عالية" if lead <= 7 else "متوسطة" if lead <= 12 else "منخفضة"
 
 
+def with_case(nw, case):
+    """the answer with the coast case of section 4 (nextcase.py) named beside it while the window itself is still to
+    come: the window's dates stay as they are, but the report no longer says «no window before the 8th» over a case
+    whose peak is the 4th (1 Jan 2027)"""
+    if not case or nw.get("state") == "now":
+        return nw
+    pk = _d(case["peak"])
+    before = not nw.get("a") or pk < _d(nw["a"])
+    t = f"{'وقبلها' if before and nw.get('a') else 'ومعها' if nw.get('a') else 'لكن تمر'} حالة على سواحل البحر الأحمر ذروتها قرابة {dm(pk)}."
+    return {**nw, "case": t, "line": f"{nw['line']} {t}"}
+
+
 def read(st, d0, C=None, case=None):
     """{"state": now|coming|none, "a", "b" (iso or None), "conf", "line" (one plain sentence), "why" [short lines],
     "src"}"""
