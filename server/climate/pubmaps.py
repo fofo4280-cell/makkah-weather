@@ -220,9 +220,10 @@ def take_main(a, src, b, dst, newer_than=None):
 def take_ecriv(a, src, b, dst):
     n = _swap(src, dst, ECRIV_F)
     b["river_ec"], b["ecriv_cycle"] = a["river_ec"], a["ecriv_cycle"]
-    b.pop("air_ec", None)        # the rising and sinking air (airmove.py) of the same run; its picture left with the old ones
-    if a.get("air_ec"):
-        b["air_ec"] = a["air_ec"]
+    for k in ("air_ec", "mix_ec"):       # the rising and sinking air (airmove.py) and the meeting ingredients (rainmix.py) of
+        b.pop(k, None)                   # the same run; the old picture left with the others
+        if a.get(k):
+            b[k] = a[k]
     return n
 
 
