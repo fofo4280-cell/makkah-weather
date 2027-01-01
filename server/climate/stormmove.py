@@ -12,13 +12,13 @@ The block in mjo.json: {"f", "nx", "ny", "lat0", "lon0", "t": Makkah hours, "c":
 The movement between two model hours is an estimate (optical flow of the chance itself); the page rests only on model hours.
 """
 import numpy as np
-from scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates, maximum_filter
 
-BOX = (15.25, 33.0, 33.5, 56.5)       # south, north, west, east of the page's map, with a margin: the whole Kingdom (Fahad,
-                                      # 30 Dec 2026: «خلها على مستوى المملكة كامل»)
+BOX = (9.5, 36.5, 27.5, 60.5)         # south, north, west, east of the page's map, with a margin: the frame of the inland
+                                      # energy map, redsea.IN_EXTENT (Fahad, 1 Jan 2027: «حدودها جميلة», «وسعهما»)
 NEAR = 1.8                            # the main storm is followed over the Kingdom and this many degrees around it (its seas)
 WIDE = 2.6                            # degrees around the strongest place that make the storm's body: a band is not one storm
-KX = 0.9135                           # cos of the map's middle latitude
+KX = 0.9205                           # cos of the map's middle latitude
 SEEN = 17.0                           # %: a smoothed chance below this is no storm to follow
 REACH = 2.6                           # degrees the centre may move between two frames and still be the same storm
 
@@ -49,7 +49,7 @@ def followed(lat, lon):
     import sa_geo
     LA, LO = np.meshgrid(lat, lon, indexing="ij")
     k = (sa_geo.region_of_points(sa_geo.regions(), LA.ravel(), LO.ravel()) >= 0).reshape(LA.shape)
-    if not .3 < k.mean() < .7:         # the Kingdom fills about half of the frame
+    if not 120 < k.sum() * abs((lat[1] - lat[0]) * (lon[1] - lon[0])) < 220:      # the Kingdom is about 170 square degrees
         raise RuntimeError("the Kingdom's outline was not read")
     d = distance_transform_edt(~k, sampling=(abs(lat[1] - lat[0]), abs(lon[1] - lon[0]) * KX))
     sea = (LA >= 15.8) & (LA <= 28.6) & (LO <= 43.2) & (LO >= 34.2 + (28 - LA) * .36)
@@ -128,7 +128,10 @@ def save(path, times, P, lat, lon, river):
     z, rows = np.zeros(P[0].shape, np.uint8), []
     for k, p in enumerate(P):
         u, v = flow(p, P[k + 1]) if k + 1 < len(P) else (np.zeros_like(p), np.zeros_like(p))
-        rows.append(np.hstack([np.dstack([b(p * 2.5), b(river_at(times[k]) / 4), z]), np.dstack([b(u * 20 + 128), b(v * 20 + 128), z])]))
+        if k + 1 < len(P):                # no storm within reach: no movement to send (a third of the file)
+            near = maximum_filter(np.maximum(p, P[k + 1]), 15) >= 4
+            u, v = u * near, v * near
+        rows.append(np.hstack([np.dstack([b(p * 2.5), b(np.maximum(river_at(times[k]), 180) / 4), z]), np.dstack([b(u * 20 + 128), b(v * 20 + 128), z])]))
     Image.fromarray(np.concatenate(rows)).save(path, "WEBP", lossless=True, method=6)
     C = [c and [round(c[0], 2), round(c[1], 2), round(c[2]), c[3], c[4], c[5]] for c in centres(P, la, lo)]
     return {"f": path.replace("\\", "/").rsplit("/", 1)[-1], "nx": len(lo), "ny": len(la), "lat0": float(la[0]), "lon0": float(lo[0]),

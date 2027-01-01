@@ -23,8 +23,9 @@ SEED_BOX = (3.0, 24.0, 38.0, 75.0)        # south, north, west, east: where the 
 # that branch is weaker than the ocean core
 ARABIA_BOX = (14.0, 36.0, 33.0, 56.0)
 ARABIA_MIN = 180.0
-STORM_BOX = (0.0, 36.0, 30.0, 80.0)       # south, north, west, east: the chance is shown only here, around the area
-                                          # the fit was made and tested on (2-33 N, 34-75 E)
+STORM_BOX = (0.0, 37.0, 27.0, 80.0)       # south, north, west, east: the chance is shown only here, around the area
+                                          # the fit was made and tested on (2-33 N, 34-75 E);
+                                          # to 27 E and 37 N since 1 Jan 2027 for the frame of the moving storms
 # the Kingdom's towns on the storm map, soft and small (the main cities are already in river.PLACES)
 KSA_TOWNS = [("تبوك", 28.38, 36.57, "e"), ("ضباء", 27.35, 35.70, "w"), ("الوجه", 26.24, 36.45, "w"),
              ("أملج", 25.05, 37.27, "w"), ("ينبع", 24.09, 38.06, "w"), ("رابغ", 22.80, 39.03, "w"),
