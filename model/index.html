@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20270101sw1">
+<link rel="stylesheet" href="style.css?v=20270101am1">
 </head>
 <body>
 <div class="app">
@@ -428,6 +428,16 @@
           </div>
           <p class="hint" id="kwHint"></p>
         </div>
+        <div data-sec="report" class="card mw" id="airCard" hidden>
+          <h3>حركة الهواء: أين يصعد وأين يهبط</h3>
+          <div class="figwrap" dir="ltr"><div class="globe" id="airMove"></div></div>
+          <div id="airNow" class="ksa-low"></div>
+          <div class="mjo-time">
+            <input type="range" id="airDay" min="0" max="48" value="0" dir="ltr" aria-label="الوقت">
+            <span id="airDayLabel"></span>
+          </div>
+          <p class="hint" id="airHint">من النموذج الأوروبي وحده، كل ٣ ساعات إلى ستة أيام، ويتجدد مع كل تحديث له. الخريطة للهواء من سطح الأرض إلى نحو ٣ كيلومترات: الأحمر حيث يتجمع الهواء فيصعد، وهي فرصة للسحب، والأزرق حيث يتفرق الهواء فيهبط، فتضعف السحب غالبًا. والأسهم وجهة هذا التجمع والتفرق وحده، لا اتجاه الرياح المعتاد. ولون اسم المدينة هو حال الهواء فوقها. وقد حُذفت الحركة اليومية المعتادة، كنسيم البحر والجبل، ليظهر الجديد. اختُبرت الخريطة على مطر الأقمار الصناعية في ١٥١ يومًا من نوفمبر ٢٠٢٥ إلى مارس ٢٠٢٦ في كل منطقة: حين غلب الهبوط على اليوم لم يقع مطر واسع إلا في أقل من ١٪ من الحالات، وحين غلب الصعود وقع في نحو ١٠٪ منها. فالصعود وحده لا يكفي ولا بد معه من رطوبة، والهبوط لا يمنع مطرًا محليًا محدودًا، خصوصًا على المرتفعات. وكان تمييزها في مارس أضعف من أشهر الشتاء. هذا الاختبار لليوم الأول من التوقع، وتقل الدقة كلما ابتعد اليوم.</p>
+        </div>
         <div data-sec="report" class="card mw" id="tcCard" hidden>
           <h3>تصادم الرياح السطحية</h3>
           <div class="seg" id="tcLayer">
@@ -519,9 +529,10 @@
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="globe.js?v=20261230gl1"></script>
 <script src="stormmove.js?v=20270101sw1"></script>
+<script src="airmove.js?v=20270101am1"></script>
 <script src="home.js?v=20261230hm1"></script>
-<script src="app.js?v=20261230hm1"></script>
-<script src="mapvideo.js?v=20261230gl1"></script>
-<script src="compmaps.js?v=20261230gl1"></script>
+<script src="app.js?v=20270101am1"></script>
+<script src="mapvideo.js?v=20270101am1"></script>
+<script src="compmaps.js?v=20270101am1"></script>
 </body>
 </html>

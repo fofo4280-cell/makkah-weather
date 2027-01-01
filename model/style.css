@@ -676,6 +676,11 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
 .st-key i { flex: 1; min-width: 40px; height: 8px; border-radius: 4px; background: linear-gradient(270deg, #fbe0be, #f4a261 30%, #e05a47 58%, #8f1d3a); }
 .st-key em { width: 16px; height: 10px; border-radius: 3px; background: #c9e4e0; margin-inline-start: 6px; }
 .storm-map .gl-wait { color: #13293d; }
+/* the rising and sinking air (airmove.js; Fahad, 1 Jan 2027) */
+.air-map .st-cv { aspect-ratio: 693 / 698; }
+.air-key { display: flex; justify-content: center; gap: 28px; padding: 9px 14px; color: #3f4c58; font-size: .88rem; }
+.air-key span { display: flex; align-items: center; gap: 8px; }
+.air-key i { width: 12px; height: 12px; border-radius: 50%; } .air-key .up { background: #e0523f; } .air-key .dn { background: #2f7fb8; }
 
 /* laptop and desktop (Fahad, 24 Dec 2026): the page uses the screen's width; each map stands large on the left with its
    buttons, day slider and verdict beside it. Everything here is behind min-width, so the phone keeps its own layout. */
@@ -713,7 +718,7 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
   #poolCard { --ar: 1.77; } #twCard, #keCard { --ar: 1.9; }
   #hovCard { --ar: 1.17; } #rivCard { --ar: 1.25; } #waveCard { --ar: 1.18; } #jetCard { --ar: 1.03; }
   #rstCard { --ar: .89; } #rsCard { --ar: .86; } #tpCard, #ksaCard, #ktCard, #kwCard, #tcCard { --ar: .91; } #phCard { --ar: .95; }
-  #poolCard.gl-on, #rivCard.gl-on { --ar: .7; } #rstCard.gl-on { --ar: 1.06; }
+  #poolCard.gl-on, #rivCard.gl-on { --ar: .7; } #rstCard.gl-on { --ar: 1.06; } #airCard { --ar: .86; }
   #hovCard > .figwrap { top: 0; }
   #poolCard > #poolWind, #poolCard > #pacWind, #poolCard > #poolWheelBox { grid-column: 1 / -1; margin-top: 18px; }
   .mw .mjo-time > span { font-size: 1rem; }

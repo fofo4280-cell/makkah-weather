@@ -208,6 +208,7 @@
     "عائلة روسبي عند ٢٠٠ هكتوباسكال": "Rossby family 200 hPa", "موجات كلفن عند ٢٠٠ هكتوباسكال": "Kelvin waves 200 hPa",
     "النهر الجوي من بحر العرب": "Atmospheric river",
     "العواصف الرعدية على مسار النهر": "Thunderstorms on the river path",
+    "حركة الهواء: أين يصعد وأين يهبط": "Rising and sinking air",
     "تدفق البحر الأحمر نحو السواحل": "Red Sea flow to the coasts",
     "توغّل طاقة الحمل من البحر الأحمر": "Red Sea convective energy inland",
     "خرائط الرطوبة فوق المملكة": "Humidity", "رطوبة ٧٠٠": "RH 700 hPa", "رطوبة ٥٠٠": "RH 500 hPa",
