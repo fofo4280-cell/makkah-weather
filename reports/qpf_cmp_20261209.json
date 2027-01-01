@@ -1,0 +1,1 @@
+{"d": "2026-12-09", "cycle": "2026120812", "ours": ["asir", "dawasir", "bisha", "qunf"], "models": {"ec": {"both": [], "ours_only": ["asir", "bisha", "dawasir", "qunf"], "model_only": ["jazan", "sea_m", "sea_n", "taif"]}, "gfs": {"both": [], "ours_only": ["asir", "bisha", "dawasir", "qunf"], "model_only": ["gulf"]}}}
