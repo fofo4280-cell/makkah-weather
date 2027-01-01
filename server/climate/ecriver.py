@@ -66,8 +66,14 @@ def main():
     if r.get("move"):
         r["move"]["f"] = "ec" + r["move"]["f"]
     r["ver"] = "e" + run
+    done = {"river_ec": r, "ecriv_cycle": run}
+    try:                       # the rising and sinking air of the same run (Fahad, 1 Jan 2027); the river never waits on its failure
+        import airmove
+        done["air_ec"] = airmove.run(run, fig)
+    except Exception as e:  # noqa: BLE001
+        print("air: not drawn", repr(e)[:200], flush=True)
     with open(os.path.join(out, "ecriver.json"), "w") as f:
-        json.dump({"river_ec": r, "ecriv_cycle": run}, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(done, f, ensure_ascii=False, separators=(",", ":"))
     print("ECMWF river", run, "done:", good, "days,", frames, "storm frames", flush=True)
 
 
