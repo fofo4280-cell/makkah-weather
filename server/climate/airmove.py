@@ -37,13 +37,13 @@ def _cut(a):
     return a[np.ix_(j, i)].astype(np.float32)
 
 
-def _raw(cycle, fh):
+def _raw(cycle, fh, need=None):
     """the messages of one step, as bytes (run in threads: the network is the slow part)"""
     import ecmwf
     u = ecmwf._url_real(cycle, fh)
     ix = [json.loads(x) for x in ecmwf._get(u + ".index").decode().splitlines()]
     out = []
-    for par, lev in NEED:
+    for par, lev in need or NEED:
         it = next(x for x in ix if x["param"] == par and x.get("levelist", "") == lev)
         out.append(ecmwf._get(u + ".grib2", (it["_offset"], it["_offset"] + it["_length"] - 1)))
     return out
@@ -76,8 +76,8 @@ def rise(d):
     return smooth(-div * 36., 2)
 
 
-def frames(jobs, pool=8):
-    """[(cycle, step)] -> {job: rise}; a job that cannot be read is left out"""
+def frames(jobs, pool=8, keep=None):
+    """[(cycle, step)] -> {job: rise}; a job that cannot be read is left out. keep: {job: None} filled with the job's fields"""
     def one(j):
         try:
             return _raw(*j)
@@ -90,7 +90,10 @@ def frames(jobs, pool=8):
             part = jobs[k:k + 24]
             for j, raw in zip(part, ex.map(one, part)):
                 if raw:
-                    out[j] = rise({c + q: _decode(b) for (c, q), b in zip(NEED, raw)})
+                    d = {c + q: _decode(b) for (c, q), b in zip(NEED, raw)}
+                    out[j] = rise(d)
+                    if keep is not None and j in keep:
+                        keep[j] = d
     return out
 
 
@@ -152,12 +155,14 @@ def save(path, T, Y, U, V):
             "t": [t.strftime("%Y-%m-%dT%H") for t in T]}
 
 
-def run(cycle, fig):
-    """the block of the page for the ECMWF run `cycle`; raises when the run or its daily cycle is not complete enough"""
+def run(cycle, fig, more=None):
+    """the block of the page for the ECMWF run `cycle`; raises when the run or its daily cycle is not complete enough.
+    more: a dict that receives the rise and the 6-hourly fields for rainmix.py"""
     t0 = datetime.strptime(cycle, "%Y%m%d%H")
     past = [(t0 - timedelta(days=k)).strftime("%Y%m%d") + "00" for k in range(1, PAST + 1)]
     now = [(cycle, s) for s in range(0, HOURS + 1, 3)]
-    F = frames([(c, s) for c in past for s in range(3, 25, 3)] + now)
+    hold = {(cycle, s): None for s in range(0, HOURS + 1, 6)} if more is not None else None
+    F = frames([(c, s) for c in past for s in range(3, 25, 3)] + now, keep=hold)
     days = [c for c in past if all((c, s) in F for s in range(3, 25, 3))]
     if len(days) < 7 or any(j not in F for j in now):
         raise RuntimeError(f"air: {len(days)} past days, {sum(j in F for j in now)} of {len(now)} steps")
@@ -171,6 +176,8 @@ def run(cycle, fig):
     Y = np.array([smooth(y, 2.2) for y in Y])
     b = save(os.path.join(fig, "ecair.webp"), T, Y, U, V)
     b["days"] = by_region(T, Y)
+    if more is not None:
+        more.update(T=T, Y=Y, F={s: d for (_, s), d in hold.items()})
     print("air:", cycle, len(T), "frames,", len(days), "past days,", os.path.getsize(os.path.join(fig, "ecair.webp")) // 1024, "KB", flush=True)
     return b
 
