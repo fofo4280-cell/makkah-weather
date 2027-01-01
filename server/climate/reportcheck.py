@@ -965,6 +965,18 @@ def out_missing(imgs, st):
     return bool(d) and any(not os.path.exists(os.path.join(d, "fig", b["img"])) for b in imgs)
 
 
+# the words of a rain window («منتصف الليل، ثم من الثالثة عصرًا إلى التاسعة ليلًا»)
+TIME_W = set("""من إلى حتى ثم أو بعد قبل بين منتصف الليل الليلة الفجر الصباح الظهر العصر المغرب العشاء المساء الواحدة الثانية
+الثالثة الرابعة الخامسة السادسة السابعة الثامنة التاسعة العاشرة الحادية الثانية عشرة فجرًا صباحًا ظهرًا عصرًا مساءً ليلًا
+نهارًا وليلًا وفجرًا ومساءً""".split())
+
+
+def _hours_only(words, least=4):
+    """a run of words that is little more than a rain window. The table and the town's line must give the SAME hours, so
+    equal hours are agreement, not repetition (1 Jan 2027: Taif's two windows held back the whole report of 2 Jan)"""
+    return sum(1 for x in words if x.strip("،؛.:|()") and x.strip("،؛.:|()") not in TIME_W) < least
+
+
 def check8(report, st, img=None):
     """the auditor of the nightly report (layout 8): since 17 Dec 2026 the six sections of layout6.py in order (Fahad:
     «عدل التقرير من الان وانشره»), the run cycle, Arabic only, the rain table «مرجحة»/«متوقعة» only, no trough credited
@@ -1030,6 +1042,8 @@ def check8(report, st, img=None):
     for k, _j, t in T:
         w = re.findall(r"\S+", t)
         for i in range(len(w) - 7):
+            if _hours_only(w[i:i + 8]):
+                continue
             g = " ".join(w[i:i + 8])
             if g in seen and seen[g] != k:
                 err.append(f"repeated clause (sections {seen[g] + 1} and {k + 1}): {g[:60]}")

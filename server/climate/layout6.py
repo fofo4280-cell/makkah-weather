@@ -231,6 +231,13 @@ def s_today(X):
         v += f"، ولا نافذة خصب قبل نحو {dm(nw['a'])}"
     else:
         v += "، ولا نافذة خصب في مدى التوقع"
+    case = X.get("case")
+    if case and nw.get("state") != "now":      # the case of section 4 comes first, the window after it
+        v = v.split("، ولا نافذة خصب")[0] \
+            + (f"، والحالة الساحلية مستمرة حتى {dm(case['b'])}" if case["state"] == "on" else
+               f"، والحالة الساحلية القادمة تبدأ {dm(case['a'])}") \
+            + (f" وذروتها قرابة {dm(case['peak'])}" if case["a"] != case["b"] else "") \
+            + (f"، أما نافذة الخصب الأوسع فنحو {dm(nw['a'])}" if nw.get("a") else "")
     B.append({"p": "التقييم النهائي: " + v + "."})
     g = X.get("glimpses") or []
     if g:
@@ -401,12 +408,14 @@ def s_troughs(X):
         A = TH.H["all"]
         rel = sum(h[k] for k in TH.REG) / max(sum(A[k] for k in TH.REG), 1)
         best = sorted(("C", "W", "SW", "N"), key=lambda k: -h[k])[:2]
+        # no «light rain only» under a row that says a wide case, or under the coming case itself (1 Jan 2027)
+        quiet = rel < 1.2 and not X.get("case") and not any("واسعة" in b_[-1] for b_ in body)
         B.append({"p": f"وفي {ar(h['n'])} أخدودًا مشابهًا بين ١٩٨٠ و٢٠٢٢ أمطر "
                        + " و".join(f"{TH.REG[k].split(' (')[0]} في {ar(round(h[k]))}٪" for k in best)
                        + " من أيامها، وهذا " + ("أعلى من المعتاد" if rel >= 1.2 else "أقل من المعتاد" if rel <= 0.8
                                                else "قريب من المعتاد")
-                       + ("؛ فلا يُنتظر منه أكثر من مطر خفيف محدود." if rel < 1.2 and len(T) == 1 else
-                          "؛ فلا يُنتظر من أخاديد هذه الأيام أكثر من مطر خفيف محدود." if rel < 1.2 else ".")})
+                       + ("؛ فلا يُنتظر منه أكثر من مطر خفيف محدود." if quiet and len(T) == 1 else
+                          "؛ فلا يُنتظر من أخاديد هذه الأيام أكثر من مطر خفيف محدود." if quiet else ".")})
     except Exception as e:  # noqa: BLE001
         print("layout6: trough analogs not read:", repr(e), flush=True)
     return sec(HEAD[3], KIND[3], B)
@@ -430,6 +439,8 @@ def s_window(X):
             ans = f"لا نافذة خصب في مدى التوقع. والنافذة المرشحة {rng}، بشرط أن يصلها أخدود يلتقي بالرطوبة."
         else:
             ans = nw.get("line") or "لا نافذة خصب في مدى التوقع."
+    if nw.get("case") and nw["case"] not in ans:
+        ans += " " + nw["case"]
     if nw.get("conf") and "الثقة" not in ans:
         ans += f" والثقة {nw['conf']}" + (" لبعد الموعد." if a and (_d(a) - X['d0']).days > 14 else ".")
     B.append({"p": "الجواب: " + ans})

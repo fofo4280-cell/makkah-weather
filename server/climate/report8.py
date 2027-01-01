@@ -252,7 +252,7 @@ def town_grade(nm):
 
 
 # ------------------------------------------------------------------ glimpses
-def glimpses(C):
+def glimpses(C, case=None):
     """one- or two-day local chances: never a wave (Fahad 9 Dec 2026), each with our confidence, its occurrence chance
     and its spread in percent. Operating figures, not calibrated: confidence by lead time; occurrence from the hourly
     engine call inside 6 days, else from the big-picture strength; spread = the wave_rain cover"""
@@ -264,6 +264,13 @@ def glimpses(C):
         cv = (x.get("cover") or 0) * 100
         regs = list(dict.fromkeys((x.get("regions") or []) + (x.get("land") or [])))[:3]
         per = ar_date(_d(x["start"])) + ("" if x["end"] == x["start"] else " و" + ar_date(_d(x["end"]), weekday=False))
+        if case and _d(case["a"]) <= _d(x["end"]) and _d(x["start"]) <= _d(case["b"]):
+            # a day of the case named in section 4 (nextcase.py) is not «a limited chance»: the same days must not be
+            # small in the summary and a case below (Fahad 11 Dec 2026: all readings agree; seen 1-2 Jan 2027)
+            out.append(f"لمحة {per}، ضمن الحالة الساحلية في القسم الرابع: تجتمع عناصر المطر في الداخل أيضًا"
+                       + (f" على {R7.regions_text(regs)}" if regs else "") + "، بانتشار "
+                       + (f"نحو {ar(int(round(cv)))}٪" if cv >= 1 else "أقل من ١٪") + " من مساحة المملكة.")
+            continue
         out.append(f"لمحة {per}: فرصة محدودة" + (f" على {R7.regions_text(regs)}" if regs else "")
                    + "، لا ترقى إلى موجة، وانتشارها "
                    + (f"نحو {ar(int(round(cv)))}٪" if cv >= 1 else "أقل من ١٪") + " من مساحة المملكة.")
@@ -1049,17 +1056,18 @@ def layout6_ctx(C, rows, S, out_dir):
         X["high"] = None
     w = C.get("cw")
     X["cw"] = w if w is not None and _d(w["start"]) <= d0 <= _d(w["end"]) else None
-    try:
-        X["glimpses"] = glimpses(C)
-    except Exception as e:  # noqa: BLE001
-        print("report8: glimpses failed:", repr(e), flush=True)
     try:   # the coming case (nextcase.py); the ECMWF river lives on the published page (maps.yml, job ecriver)
         import nextcase
         X["case"] = nextcase.read(nextcase.with_ec(st, out_dir), d0)
     except Exception as e:  # noqa: BLE001
         print("report8: the coming case not read:", repr(e), flush=True)
         X["case"] = None
+    try:
+        X["glimpses"] = glimpses(C, X["case"])
+    except Exception as e:  # noqa: BLE001
+        print("report8: glimpses failed:", repr(e), flush=True)
     nw = NW.read(st, d0, C, X["case"])
+    nw = NW.with_case(nw, X["case"])
     st["nextwin"] = {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in nw.items()}
     X["nw"] = st["nextwin"]
     cold = cold_parts(C, out_dir)
