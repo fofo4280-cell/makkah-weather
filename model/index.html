@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20270101am1">
+<link rel="stylesheet" href="style.css?v=20270101mx1">
 </head>
 <body>
 <div class="app">
@@ -428,6 +428,16 @@
           </div>
           <p class="hint" id="kwHint"></p>
         </div>
+        <div data-sec="report" class="card mw" id="mixCard" hidden>
+          <h3>اجتماع عناصر المطر على المناطق</h3>
+          <div class="figwrap" dir="ltr"><div class="globe" id="mixMove"></div></div>
+          <div id="mixNow" class="ksa-low"></div>
+          <div class="mjo-time">
+            <input type="range" id="mixDay" min="0" max="5" value="0" dir="ltr" aria-label="اليوم">
+            <span id="mixDayLabel"></span>
+          </div>
+          <p class="hint" id="mixHint">من النموذج الأوروبي وحده، لكل يوم كامل بتوقيت مكة إلى خمسة أو ستة أيام، ويتجدد مع كل تحديث له. كلما اجتمعت عناصر أكثر على المنطقة اشتد لونها، والرموز تحت اسمها تبين الحاضر منها. الرفع: صعود الهواء القريب من الأرض على نصف المنطقة واليوم أو أكثر. والرطوبة العميقة: ٦٠٪ فأكثر عند ٧٠٠. والنهر الجوي: نقل بخار الماء ٢٠٠ فأكثر على عُشر المنطقة على الأقل. والأخدود: أخدود واضح عند ٥٠٠ إلى الغرب من المنطقة، وهي أمامه. والبيئة المدارية سطر واحد للمملكة كلها من قلب الحدث الدافئ في النموذج الأمريكي. اختُبر العدد على مطر الأقمار الصناعية من نوفمبر ٢٠٢٥ إلى مارس ٢٠٢٦ في كل منطقة: وقع المطر الواسع في ٠٫١٪ من الحالات بلا عنصر، و١٪ مع عنصر واحد، و٤٪ مع عنصرين، و٣٣٪ مع ثلاثة، و٨٩٪ مع الأربعة، واجتماع الأربعة نادر وقع في ١٣ يومًا فقط. والمطر الواسع هو ١ ملم فأكثر على ٣٠٪ من المنطقة. وقد ضُبطت الحدود على الموسم نفسه، فقد تقل النسب في غيره، والاختبار لليوم الأول من التوقع، وتقل الدقة كلما ابتعد اليوم. وقلة العناصر لا تمنع مطرًا محليًا محدودًا على المرتفعات، والبيئة المدارية لم تدخل في الاختبار.</p>
+        </div>
         <div data-sec="report" class="card mw" id="airCard" hidden>
           <h3>حركة الهواء: أين يصعد وأين يهبط</h3>
           <div class="figwrap" dir="ltr"><div class="globe" id="airMove"></div></div>
@@ -529,10 +539,11 @@
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="globe.js?v=20261230gl1"></script>
 <script src="stormmove.js?v=20270101sw1"></script>
-<script src="airmove.js?v=20270101am1"></script>
+<script src="airmove.js?v=20270101mx1"></script>
+<script src="rainmix.js?v=20270101mx1"></script>
 <script src="home.js?v=20261230hm1"></script>
-<script src="app.js?v=20270101am1"></script>
-<script src="mapvideo.js?v=20270101am1"></script>
-<script src="compmaps.js?v=20270101am1"></script>
+<script src="app.js?v=20270101mx1"></script>
+<script src="mapvideo.js?v=20270101mx1"></script>
+<script src="compmaps.js?v=20270101mx1"></script>
 </body>
 </html>
