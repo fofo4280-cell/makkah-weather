@@ -11,7 +11,7 @@
     const a = ST[k], b = ST[k + 1], f = Math.min(1, Math.max(0, (v - a[0]) / (b[0] - a[0])));
     return a.slice(1).map((x, i) => x + (b[i + 1] - x) * f);
   });
-  const RIVER = [124, 196, 192], INK = "#13293d", PAPER = "#fcfbf8", UP = 5;
+  const RIVER = [124, 196, 192], INK = "#13293d", PAPER = "#fcfbf8", UP = 4;
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ms = (t) => Date.parse(t + ":00:00Z");      // Makkah hours kept as they are
   const pic = (u, cors) => new Promise((ok, no) => { const i = new Image(); if (cors) i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error("picture " + u.slice(0, 80))); i.src = u; });
@@ -20,7 +20,7 @@
   // the still map under the storms, the same for both models
   let baseP = null;
   const base = () => baseP || (baseP = (async () => {
-    const r = await fetch("storm-base.json?v=2"); if (!r.ok) throw new Error("storm-base " + r.status);
+    const r = await fetch("storm-base.json?v=3"); if (!r.ok) throw new Error("storm-base " + r.status);
     const B = await r.json(), relief = await pic(B.relief);
     try { await Promise.all([500, 700].map((w) => document.fonts.load(`${w} 20px "IBM Plex Sans Arabic"`, "مكة"))); } catch (_) {}
     return { ...B, relief, L: new Path2D(B.land), O: new Path2D(B.bord) };
@@ -49,7 +49,7 @@
     const me = { ok: false, ready: Promise.resolve(false), cv: document.createElement("canvas") };
     const S = { key: "", gen: 0, t: null, goal: null, from: 0, at: 0, dur: 1, raf: 0, shown: null };
     let G = null, tmp = document.createElement("canvas");
-    me.cv.width = 990; me.cv.height = 1026;
+    me.cv.width = 990; me.cv.height = 1074;
 
     const seg = (t) => { let k = 0; while (k < G.T.length - 2 && t >= G.T[k + 1]) k++; return [k, Math.min(1, Math.max(0, (t - G.T[k]) / (G.T[k + 1] - G.T[k])))]; };
     const smp = (A, x, y) => {
@@ -106,13 +106,13 @@
       const now = pt(n, u), L = new Path2D(); L.moveTo(c[k0].X, c[k0].Y);
       for (let i = k0; i <= n; i++) for (let q = 0; q < 8; q++) { if (i === n && q / 8 > u) break; L.lineTo(...pt(i, q / 8)); }
       L.lineTo(...now);
-      C.globalAlpha = al * .8; C.strokeStyle = PAPER; C.lineWidth = 7; C.stroke(L); C.globalAlpha = al; C.strokeStyle = INK; C.lineWidth = 3; C.stroke(L);
+      C.globalAlpha = al * .8; C.strokeStyle = PAPER; C.lineWidth = 6; C.stroke(L); C.globalAlpha = al; C.strokeStyle = INK; C.lineWidth = 2.6; C.stroke(L);
       let kept = null;
       for (let i = k0; i <= n; i++) {
-        const q = c[i]; if (kept && Math.hypot(kept.X - q.X, kept.Y - q.Y) < 16) continue; kept = q;
-        C.beginPath(); C.arc(q.X, q.Y, 4, 0, 7); C.fillStyle = INK; C.fill(); C.strokeStyle = PAPER; C.lineWidth = 1.6; C.stroke();
+        const q = c[i]; if (kept && Math.hypot(kept.X - q.X, kept.Y - q.Y) < 12) continue; kept = q;
+        C.beginPath(); C.arc(q.X, q.Y, 3.2, 0, 7); C.fillStyle = INK; C.fill(); C.strokeStyle = PAPER; C.lineWidth = 1.6; C.stroke();
       }
-      C.beginPath(); C.arc(now[0], now[1], 10, 0, 7); C.fillStyle = PAPER; C.fill(); C.strokeStyle = INK; C.lineWidth = 4; C.stroke();
+      C.beginPath(); C.arc(now[0], now[1], 8, 0, 7); C.fillStyle = PAPER; C.fill(); C.strokeStyle = INK; C.lineWidth = 3.4; C.stroke();
       C.restore();
     }
     // the whole map in base units (B.w x B.h); C already carries the scale
