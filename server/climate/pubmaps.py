@@ -5,7 +5,8 @@ The page data (climate-data: mjo.json + pictures) has three groups of maps, each
   main   every GFS / ECMWF map and table (daily.MAP_KEYS)     (maps_cycle or cycle, ec_cycle)
   river  German ICON alone: river, storms on it, 2 m temperature, river timetable        icon_cycle
   winds  ICON winds with GFS CAPE: wind collision   (icon_w_cycle, icon_w_gfs)
-  ecriv  the river and the storms on it from ECMWF alone, to compare with the German ones      ecriv_cycle
+  ecriv  the river and the storms on it from ECMWF alone, to compare with the German ones, and the rising and
+         sinking air (air_ec)      ecriv_cycle
 A publisher clones the LATEST page data and lays its groups on it, each only when it is newer than the published one:
   python3 pubmaps.py lay SRC DST [START]   SRC: a run's out folder with maps.json (maps.yml), icon.json (icon-maps.yml)
                                            or ecriver.json (maps.yml, job ecriver);
@@ -26,7 +27,7 @@ from datetime import datetime, timezone
 RIVER_F = re.compile(r"^(riv|rsa|rst)_\d\d\.png$|^rsth_\d\d_\d\d\.webp$|^(rvg|rstm)\.webp$")
 KT2_F = re.compile(r"^kt2_\d\d\.png$|^kt2h_\d\d_\d\d\.webp$")
 WINDS_F = re.compile(r"^(tconv|tcape)_\d\d_\d\d\.png$|^tconv_line\.png$|^tconvh_\d\d_\d\d\.webp$")
-ECRIV_F = re.compile(r"^ec(riv|rsa|rst)_\d\d\.png$|^ecrsth_\d\d_\d\d\.webp$|^ec(rvg|rstm)\.webp$")
+ECRIV_F = re.compile(r"^ec(riv|rsa|rst)_\d\d\.png$|^ecrsth_\d\d_\d\d\.webp$|^ec(rvg|rstm|air)\.webp$")
 TT_F = "rivtt.png"
 # the night report's own pictures: never part of a maps group
 REPORT_F = re.compile(r"^(coldmap|convclock|fertility|humcol|obsrain|refwave|yesterday|rivtt)\.png$|^(thmap|wmap)_\d+\.png$")
@@ -219,6 +220,9 @@ def take_main(a, src, b, dst, newer_than=None):
 def take_ecriv(a, src, b, dst):
     n = _swap(src, dst, ECRIV_F)
     b["river_ec"], b["ecriv_cycle"] = a["river_ec"], a["ecriv_cycle"]
+    b.pop("air_ec", None)        # the rising and sinking air (airmove.py) of the same run; its picture left with the old ones
+    if a.get("air_ec"):
+        b["air_ec"] = a["air_ec"]
     return n
 
 
