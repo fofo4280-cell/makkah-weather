@@ -3286,7 +3286,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); airCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
     setTimeout(dvAll, 0);
     // the daily report alone in the first tab, and the page opens on it (Fahad 16 Dec 2026: «اعزل التقرير في تبويب لوحده
     // وضعه في اول صفحة التذبذب»)
@@ -3803,6 +3803,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     waveDayLabel: () => ["موجات روسبي عند ٥٠٠ هكتوباسكال — النموذج الأمريكي", "الفيروزي أخدود منخفض والمرجاني مرتفع، والأسهم اتجاه الرياح"],
     // the river and its storm chance follow the model named in mjo.json (Fahad, 19 Dec 2026: rivers from ICON alone)
     rivDayLabel: () => [`النهر الجوي — ${RIV_MODEL()}`, ""],
+    airDayLabel: () => ["حركة الهواء — النموذج الأوروبي", ""],
     rstDayLabel: () => [`العواصف الرعدية على مسار النهر — ${RIV_MODEL()}`, ""],
     pwDayLabel: () => [`رطوبة الجزيرة العربية — النموذج ${M.st && M.st.pw_model === "ecmwf" ? "الأوروبي" : "الأمريكي"}`, "الماء القابل للهطول نسبة إلى معدله: الأخضر والأزرق أرطب من المعتاد"],
   };
@@ -4822,6 +4823,34 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       .replace(/واللوحة تحت الخريطة تتبع ساحل الحجاز.*?ساحل الحجاز\. (?=دُرّب)/, "") : rivHintOf("rstHint");
     show();
   }
+  // the rising and sinking air (Fahad, 1 Jan 2027: «اعتمد هذا»): the page draws it itself (airmove.js) from ecair.webp;
+  // without the block or the file the card is not shown
+  function airCard() {
+    const A = M.st && M.st.air_ec, card = $("airCard");
+    card.hidden = !(window.SWRF_AIR && A && A.t && A.t.length > 1 && GL.airBad !== A);
+    if (card.hidden) return;
+    const day = (t) => { const q = new Date(Math.round(t / 108e5) * 108e5); return `${fmtDay.format(dOf(q.toISOString().slice(0, 10))).replace("،", "")}، ${HR_LAB[q.getUTCHours()]}`; };
+    if (!GL.air) GL.air = SWRF_AIR.make($("airMove"), { label: "حركة الهواء: أين يتجمع ويصعد وأين يتفرق ويهبط",
+      tap: glTap(card, (la, lo) => { const v = GL.air.value(la, lo); return v == null ? "" : v >= 1 ? "الهواء يصعد" : v <= -1 ? "الهواء يهبط" : "لا صعود واضح ولا هبوط"; }) });
+    card._globe = GL.air; card.classList.add("gl-on");
+    const sl = $("airDay"), i0 = () => Math.min(sl.max, +sl.value || 0);
+    const say = () => { $("airNow").innerHTML = GL.air.on() ? `<div><b>${GL.air.say(i0())}.</b></div>` : ""; };
+    const show = () => {
+      const i = i0(), t = A.t[i], h = +t.slice(11);
+      GL.air.to(SWRF_AIR.ms(t)); say();
+      $("airDayLabel").textContent = dayLab(t.slice(0, 10)) + `، ${h === 0 ? "" : "الساعة "}${HR_LAB[h]}`;
+    };
+    sl.max = A.t.length - 1;
+    if (airCard.run !== A.t[0]) {        // a new run: the frame of this hour
+      airCard.run = A.t[0];
+      const now = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 13);
+      sl.value = Math.max(0, A.t.findLastIndex((t) => t <= now));
+    }
+    sl.oninput = show; sl._tOf = (i) => A.t[i];
+    GL.air.load(A, `${CL}fig/${A.f}?v=${encodeURIComponent(M.st.updated + (A.ver || ""))}`, { model: "النموذج الأوروبي", day, fail: () => { GL.airBad = A; airCard(); } })
+      .then((ok) => { if (ok) say(); });
+    show();
+  }
   function tpCard() {
     const st = M.st, R = st.rsflow, rows = R && R.rows ? R.rows : [];
     $("tpCard").hidden = !rows.some((r) => r.inland_share != null);
@@ -5055,7 +5084,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   }
 
   // ---------- the turning globes (globe.js; Fahad, 30 Dec 2026) ----------
-  const GL = { pool: null, riv: null, rst: null };
+  const GL = { pool: null, riv: null, rst: null, air: null };
   const nearLon = (d) => ((d + 540) % 360 + 360) % 360 - 180;
   const glUTC = (t) => Date.parse(t + ":00:00Z");
   const glDay = (t) => { const d = new Date(t + 3 * 3600e3).toISOString().slice(0, 10); return fmtDay.format(dOf(d)).replace("،", "") + (d > todayISO() ? "، توقع" : ""); };
@@ -5879,6 +5908,16 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const O = RIV_OTHER(), q = O && O.R.rows ? O.R.rows.findIndex((r) => r.d === d) : -1, y = q >= 0 ? dayMax(O.R, q) : null;
         const pc = (v) => (v || 0) < 1 ? "دون ١٪" : num(v) + "٪";
         return { tone, t: t + ".", x: y ? `وللمقارنة، أعلى احتمال في النموذج ${O.n} لليوم نفسه: الشمالية ${pc(y[0])}، والوسطى ${pc(y[1])}، والجنوبية ${pc(y[2])}.` : "" };
+      } },
+    airCard: { sl: "airDay", move: ["airNow"], wheel: false, fert: false, win: false,
+      how: "اضغط ▶ لترى الهواء وهو يتحرك: حيث تلتقي الأسهم ويحمرّ اللون يصعد الهواء فتُهيأ الفرصة للسحب إن وُجدت رطوبة، وحيث تتفرق الأسهم ويزرقّ اللون يهبط الهواء فتضعف. الحكم أعلاه لليوم كله، والسطر تحته للساعة المعروضة.",
+      read(d) {
+        const A = M.st.air_ec, r = A && (A.days || []).find((x) => x.d === d); if (!r) return null;
+        const all = (a) => a.length >= 11, L = (a) => arList(a.slice(0, 5)) + (a.length > 5 ? " وغيرها" : "");
+        if (!r.up.length) return { tone: r.dn.length ? "dry" : "mid", t: all(r.dn) ? "الهبوط يغلب على المملكة كلها في هذا اليوم، فالسحب الواسعة مستبعدة."
+          : "لا يغلب الصعود على أي منطقة في هذا اليوم" + (r.dn.length ? `، والهبوط أوضح ما يكون على ${L(r.dn)}.` : ".") };
+        return { tone: "wet", t: (all(r.up) ? "الصعود يغلب على معظم المملكة في هذا اليوم" : `الصعود يغلب في هذا اليوم على ${L(r.up)}`)
+          + (r.dn.length ? `، والهبوط على ${L(r.dn)}.` : "."), x: "والصعود يهيئ الجو للسحب، ولا يمطر إلا مع رطوبة كافية." };
       } },
     waveCard: { sl: "waveDay", fert: false, move: ["waveNow"],
       how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات، وتابع الفيروزي (الأخاديد) وهو يتقدم من الغرب: الأخدود الذي يقترب من شمال المملكة أو البحر الأحمر يرفع الهواء، والمرتفع المرجاني فوقنا يكبت السحب. والأخدود لا يمطر إلا إذا وجد رطوبة.",
