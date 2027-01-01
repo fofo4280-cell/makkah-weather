@@ -3286,7 +3286,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); airCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); mixCard(); airCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
     setTimeout(dvAll, 0);
     // the daily report alone in the first tab, and the page opens on it (Fahad 16 Dec 2026: «اعزل التقرير في تبويب لوحده
     // وضعه في اول صفحة التذبذب»)
@@ -3803,6 +3803,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     waveDayLabel: () => ["موجات روسبي عند ٥٠٠ هكتوباسكال — النموذج الأمريكي", "الفيروزي أخدود منخفض والمرجاني مرتفع، والأسهم اتجاه الرياح"],
     // the river and its storm chance follow the model named in mjo.json (Fahad, 19 Dec 2026: rivers from ICON alone)
     rivDayLabel: () => [`النهر الجوي — ${RIV_MODEL()}`, ""],
+    mixDayLabel: () => ["اجتماع عناصر المطر — النموذج الأوروبي", ""],
     airDayLabel: () => ["حركة الهواء — النموذج الأوروبي", ""],
     rstDayLabel: () => [`العواصف الرعدية على مسار النهر — ${RIV_MODEL()}`, ""],
     pwDayLabel: () => [`رطوبة الجزيرة العربية — النموذج ${M.st && M.st.pw_model === "ecmwf" ? "الأوروبي" : "الأمريكي"}`, "الماء القابل للهطول نسبة إلى معدله: الأخضر والأزرق أرطب من المعتاد"],
@@ -4823,6 +4824,31 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       .replace(/واللوحة تحت الخريطة تتبع ساحل الحجاز.*?ساحل الحجاز\. (?=دُرّب)/, "") : rivHintOf("rstHint");
     show();
   }
+  // which ingredients of rain meet over each region, day by day (Fahad, 1 Jan 2027; rainmix.js draws it)
+  const MIX_ENV = (d) => {        // the fifth one, the same for the whole Kingdom: the core of the warm event at 160 E or beyond
+    const W = ((M.st.lowwarm || {}).pool || {}).wce, r = W && (W.rows || []).find((x) => x.d === d); if (!r) return null;
+    return r.core == null ? { on: false, t: "البيئة المدارية: لا قلب واضح للحدث الدافئ في هذا اليوم" }
+      : r.core >= 160 ? { on: true, t: "البيئة المدارية محفزة: قلب الحدث الدافئ عند ١٦٠ شرقًا أو أبعد" } : { on: false, t: "البيئة المدارية غير محفزة: قلب الحدث الدافئ قبل ١٦٠ شرقًا" };
+  };
+  function mixCard() {
+    const A = M.st && M.st.mix_ec, card = $("mixCard");
+    card.hidden = !(window.SWRF_MIX && window.SWRF_AIR && A && A.days && A.days.length && GL.mixBad !== A);
+    if (card.hidden) return;
+    if (!GL.mix) GL.mix = SWRF_MIX.make($("mixMove"), { label: "عناصر المطر المجتمعة على كل منطقة", tap: glTap(card, (la, lo) => GL.mix.value(la, lo)) });
+    card._globe = GL.mix; card.classList.add("gl-on");
+    const sl = $("mixDay"), dOfT = (t) => new Date(t).toISOString().slice(0, 10);
+    const near = (t) => dOfT(Math.round((t - 15 * 36e5) / 864e5) * 864e5);
+    sl.max = A.days.length - 1;
+    if (mixCard.run !== A.days[0].d + A.days.length) { mixCard.run = A.days[0].d + A.days.length; sl.value = Math.max(0, A.days.findIndex((x) => x.d >= todayISO())); }
+    const show = () => {
+      const d = A.days[Math.min(sl.max, +sl.value || 0)].d, e = MIX_ENV(d);
+      GL.mix.to(SWRF_MIX.ms(d)); $("mixDayLabel").textContent = dayLab(d);
+      $("mixNow").innerHTML = e ? `<div class="mix-env"><i class="${e.on ? "on" : ""}"></i>${e.t}.</div>` : "";
+    };
+    sl.oninput = show; sl._tOf = (i) => A.days[i] && A.days[i].d + "T15";
+    GL.mix.load(A, { model: "النموذج الأوروبي", day: (t) => fmtDay.format(dOf(near(t))).replace("،", ""), env: (t) => MIX_ENV(near(t)), fail: () => { GL.mixBad = A; mixCard(); } });
+    show();
+  }
   // the rising and sinking air (Fahad, 1 Jan 2027: «اعتمد هذا»): the page draws it itself (airmove.js) from ecair.webp;
   // without the block or the file the card is not shown
   function airCard() {
@@ -5084,7 +5110,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   }
 
   // ---------- the turning globes (globe.js; Fahad, 30 Dec 2026) ----------
-  const GL = { pool: null, riv: null, rst: null, air: null };
+  const GL = { pool: null, riv: null, rst: null, air: null, mix: null };
   const nearLon = (d) => ((d + 540) % 360 + 360) % 360 - 180;
   const glUTC = (t) => Date.parse(t + ":00:00Z");
   const glDay = (t) => { const d = new Date(t + 3 * 3600e3).toISOString().slice(0, 10); return fmtDay.format(dOf(d)).replace("،", "") + (d > todayISO() ? "، توقع" : ""); };
@@ -5908,6 +5934,17 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const O = RIV_OTHER(), q = O && O.R.rows ? O.R.rows.findIndex((r) => r.d === d) : -1, y = q >= 0 ? dayMax(O.R, q) : null;
         const pc = (v) => (v || 0) < 1 ? "دون ١٪" : num(v) + "٪";
         return { tone, t: t + ".", x: y ? `وللمقارنة، أعلى احتمال في النموذج ${O.n} لليوم نفسه: الشمالية ${pc(y[0])}، والوسطى ${pc(y[1])}، والجنوبية ${pc(y[2])}.` : "" };
+      } },
+    mixCard: { sl: "mixDay", move: ["mixNow"], wheel: false, fert: false, win: false,
+      how: "انظر أولًا إلى أشد المناطق لونًا، ثم إلى الرموز تحت اسمها لتعرف ما الحاضر وما الناقص، واضغط ▶ لترى اليوم الذي تجتمع فيه العناصر.",
+      read(d) {
+        const r = ((M.st.mix_ec || {}).days || []).find((x) => x.d === d); if (!r) return null;
+        const W = ["الرفع", "الرطوبة العميقة", "النهر الجوي", "الأخدود"], sum = (a) => a.reduce((x, y) => x + y, 0);
+        const by = (n) => Object.keys(r.r).filter((k) => sum(r.r[k]) === n), four = by(4), three = by(3), two = by(2);
+        const miss = [...new Set(three.map((k) => r.r[k].indexOf(0)))];
+        if (!four.length && !three.length) return { tone: two.length ? "mid" : "dry", t: two.length ? `لا يجتمع أكثر من عنصرين في هذا اليوم، وذلك على ${arList(two)}، ففرصة المطر الواسع ضعيفة.` : "العناصر متفرقة في هذا اليوم، فالمطر الواسع مستبعد." };
+        return { tone: "wet", t: [four.length ? `العناصر الأربعة تجتمع على ${arList(four)}` : "", three.length ? `${four.length ? "وثلاثة منها" : "ثلاثة عناصر تجتمع"} على ${arList(three)}` : ""].filter(Boolean).join("، ") + ".",
+          x: (miss.length === 1 ? `والناقص حيث اجتمعت ثلاثة هو ${W[miss[0]]}. ` : "") + `في اختبار الموسم الماضي وقع المطر الواسع في ${[four.length ? "٨٩٪ من حالات اجتماع الأربعة" : "", three.length ? "٣٣٪ من حالات اجتماع ثلاثة" : ""].filter(Boolean).join("، و")}، وتقل الدقة كلما ابتعد اليوم.` };
       } },
     airCard: { sl: "airDay", move: ["airNow"], wheel: false, fert: false, win: false,
       how: "اضغط ▶ لترى الهواء وهو يتحرك: حيث تلتقي الأسهم ويحمرّ اللون يصعد الهواء فتُهيأ الفرصة للسحب إن وُجدت رطوبة، وحيث تتفرق الأسهم ويزرقّ اللون يهبط الهواء فتضعف. الحكم أعلاه لليوم كله، والسطر تحته للساعة المعروضة.",

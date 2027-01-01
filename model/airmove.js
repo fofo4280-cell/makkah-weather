@@ -14,7 +14,7 @@
 
   let baseP = null;
   const base = () => baseP || (baseP = (async () => {
-    const r = await fetch("air-base.json?v=1"); if (!r.ok) throw new Error("air-base " + r.status);
+    const r = await fetch("air-base.json?v=2"); if (!r.ok) throw new Error("air-base " + r.status);
     const B = await r.json(), relief = await pic(B.relief);
     try { await Promise.all([500, 700].map((w) => document.fonts.load(`${w} 20px "IBM Plex Sans Arabic"`, "مكة"))); } catch (_) {}
     return { ...B, relief, L: new Path2D(B.land), O: new Path2D(B.bord), R: new Path2D(B.reg) };
@@ -188,5 +188,5 @@
     });
     return me;
   }
-  window.SWRF_AIR = { make, ms };
+  window.SWRF_AIR = { make, ms, base };
 })();

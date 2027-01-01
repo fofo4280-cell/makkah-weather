@@ -168,6 +168,7 @@
     "خرائط الرطوبة والحرارة فوق المملكة": "Humidity and temperature",
     "النهر الجوي من بحر العرب": "Atmospheric river from the Arabian Sea",
     "العواصف الرعدية على مسار النهر": "Thunderstorms along the river",
+    "اجتماع عناصر المطر على المناطق": "Rain ingredients by region",
     "حركة الهواء: أين يصعد وأين يهبط": "Rising and sinking air",
     "تدفق البحر الأحمر نحو السواحل": "Red Sea flow toward the coasts",
     "توغّل طاقة الحمل من البحر الأحمر": "Red Sea convective energy reaching inland",
