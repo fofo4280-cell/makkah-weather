@@ -3,7 +3,7 @@
 // sand to teal = water of the air column, ink lines = height at 500 hPa, coral dashes = axis of the trough, moving strokes =
 // wind at 850 hPa, coral when it blows from the south. The axis pales after day 5 and again after day 7, as it loses skill.
 // A second view on the button «التقارب والتشتت» (Fahad, 2 Jan 2027: «لو وضعنا مكانها تشتت الرياح وتقاربها وهي تتحرك مع الاخدود»):
-// arrows of the gathering part of the wind in place of the strokes, from ecmeetc.webp, fetched when first asked for.
+// where the air gathers and rises or spreads and sinks (ECMWF vertical motion at 700 hPa) and its wind, from ecmeetc.webp, fetched when first asked for.
 // No times inside the map. The object answers the same calls as airmove.js, so ▶, the video and the joined picture use it.
 (() => {
   const FAM = '"IBM Plex Sans Arabic",Tahoma,sans-serif', INK = "#0b2029", CORAL = "#fa765a", UP = 6, H3 = 108e5, DAY = 864e5;
@@ -52,7 +52,7 @@
     return b.t.map((_, k) => {
       x.drawImage(i, 0, -b.ny * k);
       const d = x.getImageData(0, 0, b.nx, b.ny).data, o = { gu: new Float32Array(n), gv: new Float32Array(n), g: new Float32Array(n) };
-      for (let p = 0; p < n; p++) { o.gu[p] = (d[4 * p] - 128) / 20; o.gv[p] = (d[4 * p + 1] - 128) / 20; o.g[p] = (d[4 * p + 2] - 128) / 40; }
+      for (let p = 0; p < n; p++) { const r = (d[4 * p + 2] - 128) / 16; o.gu[p] = (d[4 * p] - 128) / 16; o.gv[p] = (d[4 * p + 1] - 128) / 16; o.g[p] = r * Math.abs(r); }
       return o;
     });
   }
@@ -81,12 +81,12 @@
     }
     // where the map units of a grid place are
     const X = (i) => (G.lon0 + i / 2 - G.B.geo[0]) * G.B.geo[2], Y = (j) => (G.B.geo[1] - G.lat0 + j / 2) * G.B.geo[3];
-    function lines(z) {        // heights every 30 m
+    function lines(z, step = 30, one = 0) {        // heights every 30 m, or the one level `one`
       const n = 2, { R, w, h } = fine(z, n), P = new Path2D();
       const pt = (x, y) => [X(x / n), Y(y / n)];
       for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
         const o = j * w + i, a = R[o], b = R[o + 1], c = R[o + w + 1], d = R[o + w], lo = Math.min(a, b, c, d), hi = Math.max(a, b, c, d);
-        for (let l = Math.ceil(lo / 30) * 30; l < hi; l += 30) {
+        for (let l = step ? Math.ceil(lo / step) * step : one; l < hi && l >= lo; l += step || 1e9) {
           const e = [];
           if ((a < l) !== (b < l)) e.push(pt(i + (l - a) / (b - a), j)); if ((b < l) !== (c < l)) e.push(pt(i + 1, j + (l - b) / (c - b)));
           if ((d < l) !== (c < l)) e.push(pt(i + (l - d) / (c - d), j + 1)); if ((a < l) !== (d < l)) e.push(pt(i, j + (l - a) / (d - a)));
@@ -148,26 +148,37 @@
       }
       C.globalAlpha = 1;
     }
-    // the spreading part of the wind: each stroke runs toward where the air gathers; coral where it gathers, blue where it spreads
-    function arrows(C, u, v, c0, clock, sure) {
-      const [W, N, kx, ky] = G.B.geo, gx = (lo) => (lo - G.lon0) * 2, gy = (la) => (G.lat0 - la) * 2, L = 2.6;
+    // the places where the air gathers and rises (coral) or spreads and sinks (blue), by 2 hPa/h or more, and on a fixed net the
+    // wind of that gathering: direction and length are those of the place
+    const RISE = 2;
+    let zone = { id: "" };
+    function zones(C, t) {
+      const g = wind(t).g, n = 8, id = `${t}|${S.gen}`;
+      if (zone.id !== id) {
+        const { R, w, h } = fine(g, n), cv = zone.cv || document.createElement("canvas"); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        const x = cv.getContext("2d"), im = x.createImageData(w, h), d = im.data;
+        for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) {
+          const v = R[i], m = Math.abs(v), o = 4 * i, up = v > 0; if (m < RISE) continue;
+          const line = ((up ? k + j : k - j + 9000) % 9) < 2.6;
+          d[o] = up ? 224 : 47; d[o + 1] = up ? 72 : 111; d[o + 2] = up ? 48 : 168; d[o + 3] = 255 * (up ? (line ? Math.min(.8, .35 + m / 18) : .1) : (line ? .38 : .05));
+        }
+        x.putImageData(im, 0, 0); zone = { id, cv, L: lines(g, 0, RISE) };
+      }
+      const p = .5 / n; C.drawImage(zone.cv, X(-p), Y(-p), X(G.nx - 1 + p) - X(-p), Y(G.ny - 1 + p) - Y(-p));
+      C.strokeStyle = "#e04830"; C.lineWidth = 3; C.lineCap = C.lineJoin = "round"; C.stroke(zone.L);
+    }
+    function arrows(C, a, sure) {
+      const [W, N, kx, ky] = G.B.geo, gx = (lo) => (lo - G.lon0) * 2, gy = (la) => (G.lat0 - la) * 2;
       C.lineCap = C.lineJoin = "round";
-      const nx = 19, ny = 15;
-      for (let i = 0; i < nx * ny; i++) {
-        const z = clock + noise(i + 500) * L, c = Math.floor(z / L), q = z - c * L;
-        let lo = 24 + 36 * ((i % nx) + .5 + .8 * (noise(i * 3.1 + c * 17.3) - .5)) / nx, la = 12 + 27 * (((i / nx) | 0) + .5 + .8 * (noise(i * 5.7 + c * 29.9) - .5)) / ny;
-        const P = [[lo, la]], n = Math.floor(q * 30); let a = 0, b = 0;
-        for (let k = 0; k < n; k++) { a = bil(u, gx(lo), gy(la)); b = bil(v, gx(lo), gy(la)); const s = Math.hypot(a, b) || 1, m = Math.min(1, s / 1.2) * .042; lo += a / s * m; la += b / s * m; P.push([lo, la]); }
-        const sp = Math.hypot(a, b), g = bil(c0, gx(lo), gy(la)); if (sp < .25 || P.length < 6) continue;
-        let al = Math.min(1, q / .5, (L - q) / .6) * Math.min(1, (sp - .25) / .5) * Math.min(1, Math.max(0, (Math.abs(g) - .2) / .4)); if (al < .05) continue;
-        const Q = P.slice(-26).map(([x, y]) => [(x - W) * kx, (N - y) * ky]), e = Q[Q.length - 1], f = Q[Math.max(0, Q.length - 6)], t = Math.atan2(e[1] - f[1], e[0] - f[0]), col = g > 0 ? "#e0533a" : "#2f6fa8", h = 13;
-        const line = new Path2D(); Q.forEach((p, k) => (k ? line.lineTo(...p) : line.moveTo(...p)));
-        line.moveTo(e[0] - h * Math.cos(t - .55), e[1] - h * Math.sin(t - .55)); line.lineTo(...e); line.lineTo(e[0] - h * Math.cos(t + .55), e[1] - h * Math.sin(t + .55));
-        al *= sure; C.globalAlpha = al * .8; C.strokeStyle = "#fbf8f1"; C.lineWidth = 7.5; C.stroke(line); C.globalAlpha = al; C.strokeStyle = col; C.lineWidth = 4; C.stroke(line);
+      for (let la = 13, r = 0; la < 39; la += 2, r++) for (let lo = 24.8 + (r % 2) * 1.2; lo < 60; lo += 2.4) {
+        const u = bil(a.gu, gx(lo), gy(la)), v = bil(a.gv, gx(lo), gy(la)), s = Math.hypot(u, v), g = bil(a.g, gx(lo), gy(la)), m = Math.abs(g); if (s < 1 || m < 1.2) continue;
+        const l = Math.min(5, s) * 11.5, dx = u / s, dy = -v / s, x = (lo - W) * kx, y = (N - la) * ky, x1 = x + dx * l / 2, y1 = y + dy * l / 2, h = Math.min(13, 5 + l * .2), t = Math.atan2(dy, dx), L = new Path2D();
+        L.moveTo(x - dx * l / 2, y - dy * l / 2); L.lineTo(x1, y1); L.moveTo(x1 - h * Math.cos(t - .55), y1 - h * Math.sin(t - .55)); L.lineTo(x1, y1); L.lineTo(x1 - h * Math.cos(t + .55), y1 - h * Math.sin(t + .55));
+        C.globalAlpha = sure * Math.min(1, (s - 1) / .5) * Math.min(1, m - 1.2); C.strokeStyle = "#fbf8f1"; C.lineWidth = 7; C.stroke(L); C.strokeStyle = g > 0 ? "#c93a22" : "#2f6fa8"; C.lineWidth = 3.6; C.stroke(L);
       }
       C.globalAlpha = 1;
     }
-    const moving = (C, t, clock) => { const a = wind(t); if (conv()) arrows(C, a.gu, a.gv, a.g, clock, sureAt(t)); else streaks(C, a.u, a.v, clock); };
+    const moving = (C, t, clock) => { const a = wind(t); if (conv()) { const k = sureAt(t); C.globalAlpha = k; zones(C, t); arrows(C, a, k); } else streaks(C, a.u, a.v, clock); };
     let uv = { t: null };
     const wind = (t) => (uv.t === t && uv.n === S.gen && uv.c === !!G.C ? uv : (uv = { t, n: S.gen, c: !!G.C, u: blend(t, "u"), v: blend(t, "v"), ...(G.C ? { gu: blend(t, "gu"), gv: blend(t, "gv"), g: blend(t, "g") } : {}) }));
     const sizeTo = (c, w, h) => { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; return true; } return false; };

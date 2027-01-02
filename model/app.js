@@ -4858,7 +4858,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (card.hidden) return;
     const day = (t) => { const q = new Date(Math.round(t / 108e5) * 108e5); return `${fmtDay.format(dOf(q.toISOString().slice(0, 10))).replace("،", "")}، ${HR_LAB[q.getUTCHours()]}`; };
     if (!GL.meet) GL.meet = SWRF_MEET.make($("meetMove"), { label: "محور الأخدود ورطوبة الهواء والرياح التي تسوقها",
-      tap: glTap(card, (la, lo) => { const v = GL.meet.value(la, lo); if (v && v.g != null) return `ماء الهواء ${num(v.q)} ملم، و${v.g >= .3 ? "الهواء يتقارب ويصعد" : v.g <= -.3 ? "الهواء يتشتت ويهبط" : "لا تقارب واضحًا ولا تشتت"}`; return v ? `ماء الهواء ${num(v.q)} ملم، و${Math.hypot(v.u, v.v) < 3 ? "الرياح خفيفة" : v.v > 3 ? "الرياح جنوبية" : v.v < -3 ? "الرياح شمالية" : v.u > 0 ? "الرياح غربية" : "الرياح شرقية"}` : ""; }) });
+      tap: glTap(card, (la, lo) => { const v = GL.meet.value(la, lo); if (v && v.g != null) return `ماء الهواء ${num(v.q)} ملم، و${v.g >= 1 ? "الهواء يتقارب ويصعد" : v.g <= -1 ? "الهواء يتشتت ويهبط" : "لا تقارب واضحًا ولا تشتت"}`; return v ? `ماء الهواء ${num(v.q)} ملم، و${Math.hypot(v.u, v.v) < 3 ? "الرياح خفيفة" : v.v > 3 ? "الرياح جنوبية" : v.v < -3 ? "الرياح شمالية" : v.u > 0 ? "الرياح غربية" : "الرياح شرقية"}` : ""; }) });
     card._globe = GL.meet; card.classList.add("gl-on");
     const sl = $("meetDay"), T = A.t.map(SWRF_MEET.ms);
     const show = () => {
