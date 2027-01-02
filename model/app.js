@@ -4858,7 +4858,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (card.hidden) return;
     const day = (t) => { const q = new Date(Math.round(t / 108e5) * 108e5); return `${fmtDay.format(dOf(q.toISOString().slice(0, 10))).replace("،", "")}، ${HR_LAB[q.getUTCHours()]}`; };
     if (!GL.meet) GL.meet = SWRF_MEET.make($("meetMove"), { label: "محور الأخدود ورطوبة الهواء والرياح التي تسوقها",
-      tap: glTap(card, (la, lo) => { const v = GL.meet.value(la, lo); return v ? `ماء الهواء ${num(v.q)} ملم، و${Math.hypot(v.u, v.v) < 3 ? "الرياح خفيفة" : v.v > 3 ? "الرياح جنوبية" : v.v < -3 ? "الرياح شمالية" : v.u > 0 ? "الرياح غربية" : "الرياح شرقية"}` : ""; }) });
+      tap: glTap(card, (la, lo) => { const v = GL.meet.value(la, lo); if (v && v.g != null) return `ماء الهواء ${num(v.q)} ملم، و${v.g >= .3 ? "الهواء يتقارب ويصعد" : v.g <= -.3 ? "الهواء يتشتت ويهبط" : "لا تقارب واضحًا ولا تشتت"}`; return v ? `ماء الهواء ${num(v.q)} ملم، و${Math.hypot(v.u, v.v) < 3 ? "الرياح خفيفة" : v.v > 3 ? "الرياح جنوبية" : v.v < -3 ? "الرياح شمالية" : v.u > 0 ? "الرياح غربية" : "الرياح شرقية"}` : ""; }) });
     card._globe = GL.meet; card.classList.add("gl-on");
     const sl = $("meetDay"), T = A.t.map(SWRF_MEET.ms);
     const show = () => {
@@ -4866,10 +4866,15 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       // the trough nearest to the Kingdom at this hour, by where its axis crosses 27 N
       const x = A.ax[i].map((a) => a[1] - 4 * a[2]).filter((q) => q > 20 && q < 60).sort((a, b) => Math.abs(a - 43) - Math.abs(b - 43))[0];
       const at = x == null ? "لا أخدود واضحًا قرب المملكة" : x < 36 ? "الأخدود غرب المملكة" : x <= 50 ? "الأخدود فوق المملكة" : "الأخدود شرق المملكة";
-      const r = A.rg[i], s = A.sh[i], on = s >= 5 ? `، وأمامه رطوبة ورياح جنوبية على ${num(s)}٪ منها${r.length ? "، أوسعها " + arList(r.slice(0, 4)) : ""}` : x == null ? "" : "، ولا يلتقي فوقها برطوبة تُذكر";
+      const cv = A.c && M.meetLayer === "conv", cs = cv ? A.c.sh[i] : 0, cr = cv ? A.c.rg[i] : [];
+      const r = A.rg[i], s = A.sh[i], on = cv ? (cs >= 5 ? `، ويتقارب الهواء فوق رطوبة كافية على ${num(cs)}٪ منها${cr.length ? "، أوسعها " + arList(cr.slice(0, 4)) : ""}` : "، ولا تقارب يُذكر فوق رطوبة كافية") : s >= 5 ? `، وأمامه رطوبة ورياح جنوبية على ${num(s)}٪ منها${r.length ? "، أوسعها " + arList(r.slice(0, 4)) : ""}` : x == null ? "" : "، ولا يلتقي فوقها برطوبة تُذكر";
       GL.meet.to(T[i]); $("meetNow").innerHTML = `<div><b>${at}${on}.</b>${lead > 7 ? " هذه إشارة مبكرة قد يتغير موضعها وموعدها." : lead > 5 ? " والموضع تقريبي لبعد اليوم." : ""}</div>`;
       $("meetDayLabel").textContent = dayLab(t.slice(0, 10)) + `، ${h === 0 ? "" : "الساعة "}${HR_LAB[h]}`;
     };
+    const seg = $("meetLayer"), bs = seg.querySelectorAll("button");
+    seg.hidden = !A.c; if (!A.c) M.meetLayer = "wind";
+    const layer = (l) => { M.meetLayer = l; bs.forEach((b) => b.classList.toggle("on", b.dataset.l === l)); GL.meet.mode(l).then((ok) => { if (!ok && M.meetLayer === "conv") { seg.hidden = true; layer("wind"); } }); show(); };
+    bs.forEach((b) => { b.onclick = () => layer(b.dataset.l); });
     sl.max = A.t.length - 1;
     if (meetCard.run !== A.t[0]) {        // a new run: the frame of this hour
       meetCard.run = A.t[0];
@@ -4877,8 +4882,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       sl.value = Math.max(0, A.t.findLastIndex((t) => t <= now));
     }
     sl.oninput = show; sl._tOf = (i) => A.t[i];
-    GL.meet.load(A, `${CL}fig/${A.f}?v=${encodeURIComponent(M.st.updated + (A.ver || ""))}`, { model: "النموذج الأوروبي", day, fail: () => { GL.meetBad = A; meetCard(); } });
-    show();
+    const ver = "?v=" + encodeURIComponent(M.st.updated + (A.ver || ""));
+    GL.meet.load(A, `${CL}fig/${A.f}${ver}`, { model: "النموذج الأوروبي", day, conv: A.c && `${CL}fig/${A.c.f}${ver}`, fail: () => { GL.meetBad = A; meetCard(); } });
+    layer(M.meetLayer || "wind");
   }
   // the rising and sinking air (Fahad, 1 Jan 2027: «اعتمد هذا»): the page draws it itself (airmove.js) from ecair.webp;
   // without the block or the file the card is not shown
