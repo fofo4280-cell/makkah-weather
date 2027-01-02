@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20270102mt4">
+<link rel="stylesheet" href="style.css?v=20270102vd1">
 </head>
 <body>
 <div class="app">
@@ -388,6 +388,18 @@
           <div id="mjofChart" hidden></div>
           <p class="hint">الأزرق يدعم الأمطار والأحمر يكبتها. انظر إلى لون المملكة في اليوم المختار، وحرّك الشريط لترى تقدّم التذبذب شرقًا خلال الأيام القادمة. وفي «الأمطار المرتبطة به» الأخضر زيادة في الأمطار بسبب التذبذب والبني نقص. آخر أيام التوقع أقل ثقة.</p>
         </div>
+        <div data-sec="daily" class="card" id="vdCard" hidden>
+          <h3>لوحة الحكم: أين المطر ومتى؟</h3>
+          <div class="vd-days" id="vdDays" role="tablist" aria-label="اليوم"></div>
+          <p class="vd-ans" id="vdAns" aria-live="polite"></p>
+          <div class="vd-body">
+            <div class="vd-map" id="vdMap" dir="ltr"></div>
+            <div class="vd-side">
+              <div id="vdList"></div>
+              <p class="hint" id="vdHint"></p>
+            </div>
+          </div>
+        </div>
         <div data-sec="daily" class="card report" id="mjoReport" hidden></div>
         <div data-sec="off" class="card" id="tx_yesterday" hidden>
           <h3>أمس بين التوقع والواقع</h3>
@@ -553,10 +565,10 @@
 <script src="globe.js?v=20261230gl1"></script>
 <script src="stormmove.js?v=20270101sw1"></script>
 <script src="airmove.js?v=20270101mx1"></script>
-<script src="rainmix.js?v=20270101mx1"></script>
+<script src="rainmix.js?v=20270102vd1"></script>
 <script src="meetmap.js?v=20270102mt4"></script>
 <script src="home.js?v=20261230hm1"></script>
-<script src="app.js?v=20270102mt3"></script>
+<script src="app.js?v=20270102vd1"></script>
 <script src="mapvideo.js?v=20270102mt2"></script>
 <script src="compmaps.js?v=20270102mt2"></script>
 </body>

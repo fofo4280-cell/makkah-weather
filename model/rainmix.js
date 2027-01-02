@@ -122,5 +122,5 @@
     });
     return me;
   }
-  window.SWRF_MIX = { make, ms };
+  window.SWRF_MIX = { make, ms, NAME };
 })();
