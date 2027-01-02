@@ -19,7 +19,7 @@ from scipy.ndimage import gaussian_filter as smooth
 
 import airmove as A
 
-NEED = [("q", p) for p in A.LEV] + [("r", "700"), ("gh", "500"), ("v", "500")]
+NEED = [("q", p) for p in A.LEV] + [("r", "700"), ("gh", "500"), ("v", "500"), ("r", "500"), ("w", "500")]   # the last two for verdict.py
 J = (A.LAT >= 9) & (A.LAT <= 36)
 W5, W = (A.LON >= 5) & (A.LON <= 70), (A.LON >= 30) & (A.LON <= 60)
 LIM = (.5, 60., .1, 50.)
@@ -68,6 +68,7 @@ def run(cycle, air):
     with ThreadPoolExecutor(8) as ex:
         raw = list(ex.map(lambda s: A._raw(cycle, s, NEED), steps))
     F = {s: {**air["F"][s], **{c + q: A._decode(b) for (c, q), b in zip(NEED, r)}} for s, r in zip(steps, raw)}
+    air["F6"] = F                                  # for verdict.py
     t = {s: air["T"][0] + timedelta(hours=s) for s in steps}
     R, out = regions(), []
     for d in sorted({x.date() for x in t.values()}):
