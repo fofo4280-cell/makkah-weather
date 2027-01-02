@@ -7,7 +7,7 @@ the west, the moisture of the air column and the wind at 850 hPa that carries it
                      panel 1 red = water of the column (mm) x 3, green, blue = wind east and north (m/s) x 4 + 128
                      panel 2 red, green = (height at 500 hPa - 4800 m) x 20 as high and low byte
     fig/ecmeetc.webp  lossless, one panel per time, for the button «التقارب والتشتت» (Fahad, 2 Jan 2027): red, green = the
-                     gathering wind east and north (m/s) x 20 + 128, blue = gathering (1e-5/s) x 40 + 128
+                     gathering wind east and north (m/s) x 16 + 128, blue = rise r (hPa/h): sign(r) x sqrt(|r|) x 16 + 128
 The block `meet_ec` in mjo.json: {"f", "nx", "ny", "lat0", "lon0", "t": Makkah hours, "ax": per time [[id, x at 31 N, slope,
 south, north, depth]], "sh": per time the share of the Kingdom (%) where trough and moisture meet, "rg": its regions,
 "c": {"f", "sh", "rg"} the same for the places where the air gathers over moisture (left out when it could not be made)}.
@@ -16,8 +16,10 @@ Axis: at each latitude 25-37 N the place where the height stands lowest under th
 east); the places of 5 latitudes or more that follow each other (<= 2.5 deg apart) make a line. A trough is a line that can be
 followed for 24 hours and is clear (7 latitudes, mean >= 30 m) at three times or more: clear when it comes in, it is still
 followed while it weakens over the Kingdom. Meeting: 0-16 deg east of an axis, water >= 20 mm, southerly wind >= 3 m/s.
-Gathering: half of (divergence at 300 - divergence at 850), positive where the air gathers below and spreads above; the daily
-cycle of the run and what is wider than a trough (12 deg) are taken out; counted from 0.5e-5/s on. The arrows are its wind.
+Gathering: the vertical motion of ECMWF itself at 700 hPa (1 deg mean, hPa/h, up is positive): by the continuity of mass it is
+the air that gathers below that level; counted from 2 hPa/h on. The arrows are the wind of that gathering. (The first form,
+divergence at 300 and 850 hPa without the daily and the wide part, agreed with that motion on 62 % of its coral places only:
+Fahad, 2 Jan 2027, «رسم التقارب والتشتت غير دقيق».)
 Tests (213 days of analyses, 212 forecasts per lead, satellite rain of 151 days): docs/PROJECT.md on main.
 """
 import json
@@ -30,14 +32,14 @@ from scipy.ndimage import gaussian_filter as smooth
 
 import airmove as A
 
-NEED = [("gh", "500"), ("tcwv", ""), ("u", "850"), ("v", "850"), ("d", "850"), ("d", "300")]
+NEED = [("gh", "500"), ("tcwv", ""), ("u", "850"), ("v", "850"), ("w", "700")]
 STEPS = list(range(0, 145, 3)) + list(range(150, 361, 6))
 BOX = (10.0, 41.0, 22.0, 62.0)                # south, north, west, east, a margin round the page's map
 ROWS = np.arange(25., 37.1, 1.)
 SEEN = (16., 64.)
 LOW, SPAN0, MEAN0 = 10., 5, 15.               # a line that only carries on a trough
 MIN, MEAN, SPAN, KEEP = 20., 30., 7, 24       # a clear one
-WET, SOUTH, AHEAD, GATHER = 20., 3., 16., .5
+WET, SOUTH, AHEAD, GATHER = 20., 3., 16., 2.
 
 
 def depth(z, la, lo):
@@ -116,23 +118,6 @@ def ahead(ax, LA, LO):
     return o
 
 
-def gathering(lo8, up3, steps):
-    """1e-5/s at every time, 0.25 deg: where the air gathers at 850 hPa and spreads at 300 hPa, from their divergences"""
-    h, W = np.array(steps) % 24, []
-    for D in (lo8, up3):
-        D = np.array(D, "f4")
-        mean = D.mean(0)
-        for q in np.unique(h):
-            k = h == q
-            if k.sum() > 4:
-                D[k] -= .9 * (D[k].mean(0) - mean)
-        W.append(D)
-    W = (W[1] - W[0]) / 2
-    W = np.array([smooth(w - smooth(w, 48), 3) for w in W])
-    W[1:-1] = (W[:-2] + 2 * W[1:-1] + W[2:]) / 4
-    return W * 1e5
-
-
 def run(cycle, fig):
     t0 = datetime.strptime(cycle, "%Y%m%d%H")
     la, lo = A.LAT[::2], A.LON[::2]
@@ -151,7 +136,7 @@ def run(cycle, fig):
                 if raw:
                     v = [A._decode(b) for b in raw]
                     F[s] = [q[::2, ::2] for q in v[:4]]
-                    DV[s] = [smooth(q, 5) for q in v[4:]]
+                    DV[s] = -36 * smooth(v[4], 4)
     H = [s for s in STEPS if s in F]
     if len(H) < len(STEPS) - 3 or H[0] != 0 or H[-1] < 348 or max(np.diff(H)) > 12:
         raise RuntimeError(f"meet: {len(H)} of {len(STEPS)} steps")
@@ -177,12 +162,12 @@ def run(cycle, fig):
     b.update(t=[(t0 + timedelta(hours=s + 3)).strftime("%Y-%m-%dT%H") for s in H], sh=sh, rg=rg,
              ax=[[[a[0]] + [round(q, 2) for q in a[1:5]] + [round(a[5])] for a in ax] for ax in AX])
     try:
-        W = gathering([DV[s][0] for s in H], [DV[s][1] for s in H], H)
-        U, V = A.spreading([w * 36 * .3 for w in W])              # hPa/h of a 300 hPa layer, as airmove.spreading reads it
+        W = np.array([DV[s] for s in H])
+        U, V = A.spreading(W)
         g = np.ix_(*(np.where(q)[0][::o] for q, o in (((la >= BOX[0]) & (la <= BOX[1]), -1), ((lo >= BOX[2]) & (lo <= BOX[3]), 1))))
         byte = lambda a: np.clip(np.rint(a + 128), 0, 255).astype(np.uint8)  # noqa: E731
         from PIL import Image
-        Image.fromarray(np.concatenate([np.dstack([byte(u[g] * 20), byte(v[g] * 20), byte(w[::2, ::2][g] * 40)]) for u, v, w in zip(U, V, W)])
+        Image.fromarray(np.concatenate([np.dstack([byte(u[g] * 16), byte(v[g] * 16), byte(np.sign(w[::2, ::2][g]) * np.sqrt(abs(w[::2, ::2][g])) * 16)]) for u, v, w in zip(U, V, W)])
                         ).save(os.path.join(fig, "ecmeetc.webp"), "WEBP", lossless=True, method=6)
         c = places([(w[::2, ::2][np.ix_(j, i)] >= GATHER) & q for w, q in zip(W, wet)])
         b["c"] = {"f": "ecmeetc.webp", "sh": c[0], "rg": c[1]}
