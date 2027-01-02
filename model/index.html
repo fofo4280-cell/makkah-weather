@@ -388,6 +388,18 @@
           <div id="mjofChart" hidden></div>
           <p class="hint">الأزرق يدعم الأمطار والأحمر يكبتها. انظر إلى لون المملكة في اليوم المختار، وحرّك الشريط لترى تقدّم التذبذب شرقًا خلال الأيام القادمة. وفي «الأمطار المرتبطة به» الأخضر زيادة في الأمطار بسبب التذبذب والبني نقص. آخر أيام التوقع أقل ثقة.</p>
         </div>
+        <div data-sec="daily" class="card" id="vdCard" hidden>
+          <h3>لوحة الحكم: أين المطر ومتى؟</h3>
+          <div class="vd-days" id="vdDays" role="tablist" aria-label="اليوم"></div>
+          <p class="vd-ans" id="vdAns" aria-live="polite"></p>
+          <div class="vd-body">
+            <div class="vd-map" id="vdMap" dir="ltr"></div>
+            <div class="vd-side">
+              <div id="vdList"></div>
+              <p class="hint" id="vdHint"></p>
+            </div>
+          </div>
+        </div>
         <div data-sec="daily" class="card report" id="mjoReport" hidden></div>
         <div data-sec="off" class="card" id="tx_yesterday" hidden>
           <h3>أمس بين التوقع والواقع</h3>

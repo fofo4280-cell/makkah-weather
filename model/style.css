@@ -692,6 +692,25 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
 .air-key span { display: flex; align-items: center; gap: 8px; }
 .air-key i { width: 12px; height: 12px; border-radius: 50%; } .air-key .up { background: #e0523f; } .air-key .dn { background: #2f7fb8; }
 
+/* «لوحة الحكم» (Fahad, 2 Jan 2027): the first thing on the page; two colours, the rest is left plain */
+.vd-days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 8px 0 12px; }
+.vd-days button { min-height: 54px; padding: 6px 2px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--muted); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+.vd-days b { font-size: .84rem; font-weight: 600; white-space: nowrap; }
+.vd-days .on { border-color: #f3e7cf; color: #fff; }
+.vd-days i, .vd-side h4 i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #6a737b; }
+.vd-days .sure, .vd-side h4 .sure { background: #e0523f; border-color: #e0523f; }
+.vd-days .watch, .vd-side h4 .watch { background: #eec27f; border-color: #eec27f; }
+#p-mjo .vd-ans { margin: 0 0 12px; font-size: 1.16rem; font-weight: 700; line-height: 1.7; color: #fff; }
+.vd-map { border-radius: 12px; overflow: hidden; background: #fcfbf8; }
+.vd-map svg { display: block; width: 100%; height: auto; }
+.vd-side h4 { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-size: .96rem; }
+.vd-row { padding: 9px 0; border-top: 1px solid var(--line); }
+.vd-r1 { display: flex; justify-content: space-between; align-items: baseline; }
+.vd-r1 span { font-weight: 700; font-size: .92rem; } .vd-row.sure .vd-r1 span { color: #ff8a78; } .vd-row.watch .vd-r1 span { color: #eec27f; }
+.vd-r1 { gap: 10px; } .vd-r1 em { flex: 1; font-style: normal; font-size: .86rem; color: #e6e6e6; }
+#p-mjo .vd-row p, #p-mjo .vd-no, #p-mjo .vd-far { margin: 0; font-size: .88rem; line-height: 1.75; color: #c9c9c9; }
+#p-mjo .vd-far { margin-bottom: 8px; color: var(--muted); }
+
 /* laptop and desktop (Fahad, 24 Dec 2026): the page uses the screen's width; each map stands large on the left with its
    buttons, day slider and verdict beside it. Everything here is behind min-width, so the phone keeps its own layout. */
 @media (min-width: 1000px) {
@@ -736,6 +755,9 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
   .mw .seg button { font-size: .88rem; padding: 8px; }
   .mw .ksa-zoom { top: 11%; }
 
+  .vd-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 28px; align-items: start; direction: ltr; }
+  .vd-body > * { direction: rtl; } .vd-body > .vd-map { grid-column: 1; direction: ltr; position: sticky; top: 76px; } .vd-side { grid-column: 2; }
+  .vd-side h4:first-child { margin-top: 0; } .vd-days b { font-size: 1rem; } #p-mjo .vd-ans { font-size: 1.4rem; }
   #tx_fertility_svg:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 420px); gap: 0 28px; direction: ltr; align-items: start; }
   #tx_fertility_svg > * { direction: rtl; }
   #tx_fertility_svg { grid-template-rows: auto minmax(0, 1fr); }
