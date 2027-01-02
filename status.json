@@ -1,0 +1,189 @@
+{
+ "phase": "cycle",
+ "steps": [
+  {
+   "id": "gfs",
+   "label": "تنزيل بيانات جي إف إس",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2027-01-02T15:55:36Z",
+   "ended": "2027-01-02T16:01:36Z"
+  },
+  {
+   "id": "wps",
+   "label": "المعالجة المسبقة",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2027-01-02T16:01:36Z",
+   "ended": "2027-01-02T16:01:57Z"
+  },
+  {
+   "id": "real",
+   "label": "التهيئة",
+   "state": "done",
+   "state_prev": "running",
+   "started": "2027-01-02T16:01:57Z",
+   "ended": "2027-01-02T16:02:11Z"
+  },
+  {
+   "id": "wrf",
+   "label": "تشغيل النموذج",
+   "state": "running",
+   "state_prev": "running",
+   "started": "2027-01-02T16:02:15Z",
+   "note": "الساعة 6 من 33"
+  },
+  {
+   "id": "post",
+   "label": "الخرائط والنشر",
+   "state": "pending"
+  }
+ ],
+ "history": [
+  {
+   "cycle": "2027010112",
+   "ok": 1,
+   "minutes": 213,
+   "cores": 4,
+   "finished": "2027-01-01T22:33Z"
+  },
+  {
+   "cycle": "2027010112",
+   "ok": 1,
+   "minutes": 184,
+   "cores": 4,
+   "finished": "2027-01-01T18:59Z"
+  },
+  {
+   "cycle": "2026123112",
+   "ok": 1,
+   "minutes": 147,
+   "cores": 4,
+   "finished": "2026-12-31T20:36Z"
+  },
+  {
+   "cycle": "2026123112",
+   "ok": 1,
+   "minutes": 132,
+   "cores": 4,
+   "finished": "2026-12-31T18:07Z"
+  },
+  {
+   "cycle": "2026123012",
+   "ok": 1,
+   "minutes": 239,
+   "cores": 4,
+   "finished": "2026-12-30T22:36Z"
+  },
+  {
+   "cycle": "2026123012",
+   "ok": 1,
+   "minutes": 161,
+   "cores": 4,
+   "finished": "2026-12-30T18:36Z"
+  },
+  {
+   "cycle": "2026122912",
+   "ok": 1,
+   "minutes": 169,
+   "cores": 4,
+   "finished": "2026-12-29T21:01Z"
+  },
+  {
+   "cycle": "2026122912",
+   "ok": 1,
+   "minutes": 136,
+   "cores": 4,
+   "finished": "2026-12-29T18:11Z"
+  },
+  {
+   "cycle": "2026122812",
+   "ok": 1,
+   "minutes": 187,
+   "cores": 4,
+   "finished": "2026-12-28T22:14Z"
+  },
+  {
+   "cycle": "2026122812",
+   "ok": 1,
+   "minutes": 192,
+   "cores": 4,
+   "finished": "2026-12-28T19:06Z"
+  },
+  {
+   "cycle": "2026122712",
+   "ok": 1,
+   "minutes": 171,
+   "cores": 4,
+   "finished": "2026-12-27T21:28Z"
+  },
+  {
+   "cycle": "2026122712",
+   "ok": 1,
+   "minutes": 160,
+   "cores": 4,
+   "finished": "2026-12-27T18:35Z"
+  },
+  {
+   "cycle": "2026122612",
+   "ok": 1,
+   "minutes": 199,
+   "cores": 4,
+   "finished": "2026-12-26T21:22Z"
+  },
+  {
+   "cycle": "2026122612",
+   "ok": 1,
+   "minutes": 126,
+   "cores": 4,
+   "finished": "2026-12-26T18:02Z"
+  },
+  {
+   "cycle": "2026122512",
+   "ok": 1,
+   "minutes": 120,
+   "cores": 4,
+   "finished": "2026-12-25T20:13Z"
+  },
+  {
+   "cycle": "2026122512",
+   "ok": 1,
+   "minutes": 136,
+   "cores": 4,
+   "finished": "2026-12-25T18:11Z"
+  },
+  {
+   "cycle": "2026122412",
+   "ok": 1,
+   "minutes": 215,
+   "cores": 4,
+   "finished": "2026-12-24T21:30Z"
+  },
+  {
+   "cycle": "2026122412",
+   "ok": 1,
+   "minutes": 117,
+   "cores": 4,
+   "finished": "2026-12-24T17:53Z"
+  },
+  {
+   "cycle": "2026122312",
+   "ok": 1,
+   "minutes": 133,
+   "cores": 4,
+   "finished": "2026-12-23T20:57Z"
+  },
+  {
+   "cycle": "2026122312",
+   "ok": 1,
+   "minutes": 170,
+   "cores": 4,
+   "finished": "2026-12-23T18:41Z"
+  }
+ ],
+ "cycle": "2027010212",
+ "message": "الدورة قيد التشغيل",
+ "started": "2027-01-02T15:55:32Z",
+ "updated": "2027-01-02T17:20:35Z",
+ "finished": "2027-01-02T15:55:31Z"
+}
