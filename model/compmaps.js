@@ -209,6 +209,7 @@
     "النهر الجوي من بحر العرب": "Atmospheric river",
     "العواصف الرعدية على مسار النهر": "Thunderstorms on the river path",
     "اجتماع عناصر المطر على المناطق": "Rain ingredients by region",
+    "لقاء الأخدود بالرطوبة": "Trough meeting moisture",
     "حركة الهواء: أين يصعد وأين يهبط": "Rising and sinking air",
     "تدفق البحر الأحمر نحو السواحل": "Red Sea flow to the coasts",
     "توغّل طاقة الحمل من البحر الأحمر": "Red Sea convective energy inland",

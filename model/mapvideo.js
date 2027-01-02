@@ -169,6 +169,7 @@
     "النهر الجوي من بحر العرب": "Atmospheric river from the Arabian Sea",
     "العواصف الرعدية على مسار النهر": "Thunderstorms along the river",
     "اجتماع عناصر المطر على المناطق": "Rain ingredients by region",
+    "لقاء الأخدود بالرطوبة": "Trough meeting moisture",
     "حركة الهواء: أين يصعد وأين يهبط": "Rising and sinking air",
     "تدفق البحر الأحمر نحو السواحل": "Red Sea flow toward the coasts",
     "توغّل طاقة الحمل من البحر الأحمر": "Red Sea convective energy reaching inland",
@@ -417,9 +418,11 @@
     const gA = gb ? tOf(a) : 0, gB = gb ? tOf(b) : 0;
     const size = gb ? { W: gb.cv.width, H: gb.cv.height, per: 1, fps: GF, live: true } : {};
     const frames = gb ? Math.max(1, days - 1) * GF + GF : days;
+    // a map that moves by the hour: its steps are not days (2 Jan 2027)
+    const dayN = gb && r._tOf ? new Set(Array.from({ length: days }, (_, i) => String(r._tOf(a + i)).slice(0, 10))).size : days;
     let skipped = 0;
     const onFrame = gb ? async (i) => {
-      if (i % GF === 0) msg(`جارٍ تجهيز اليوم ${AR(Math.min(days, i / GF + 1))} من ${AR(days)}…`);
+      if (i % GF === 0) msg(`جارٍ تجهيز ${dayN < days ? "المشهد" : "اليوم"} ${AR(Math.min(days, i / GF + 1))} من ${AR(days)}…`);
       return gb.at(gA + (gB - gA) * Math.min(1, i / (Math.max(1, days - 1) * GF)));
     } : async (i) => {
       msg(`جارٍ تجهيز اليوم ${AR(i + 1)} من ${AR(frames)}…`);
@@ -453,8 +456,8 @@
       <a class="vid-act ${canShare ? "alt" : ""}" href="${url}" download="${name.replace(/"/g, "")}">تنزيل الفيديو</a></div>
       <p class="vid-msg vid-tip">للإرسال في واتساب بأعلى جودة: نزّل الفيديو، ثم في المحادثة اختر «＋» ثم «مستند» واختر الملف، فيصل كما هو دون ضغط. وإن أرسلته فيديو عاديًا فاختر الجودة العالية قبل الإرسال.</p>`;
     if (canShare) out.querySelector(".vid-share").onclick = () => navigator.share({ files: [file], title: name.replace(/\.mp4$/, "") }).catch(() => {});
-    const mb = blob.size / 1048576, nd = gb ? days : frames - skipped;
-    msg(`جاهز: ${AR(nd)} ${nd > 10 ? "يومًا" : "أيام"} في ${AR(Math.round((nd + (gb ? 0 : 1)) * SEC_PER_DAY))} ${Math.round((nd + (gb ? 0 : 1)) * SEC_PER_DAY) > 10 ? "ثانية" : "ثوانٍ"}، الحجم ${AR(mb < 10 ? mb.toFixed(1).replace(".", "٫") : Math.round(mb))} ميغابايت.${skipped ? ` تعذّر تحميل ${AR(skipped)} من الأيام فتُركت.` : ""}`);
+    const mb = blob.size / 1048576, nd = gb ? dayN : frames - skipped, sec = gb ? Math.round(frames / GF) : Math.round((nd + 1) * SEC_PER_DAY);
+    msg(`جاهز: ${nd === 1 ? "يوم واحد" : nd === 2 ? "يومان" : AR(nd) + (nd > 10 ? " يومًا" : " أيام")} في ${AR(sec)} ${sec > 10 ? "ثانية" : "ثوانٍ"}، الحجم ${AR(mb < 10 ? mb.toFixed(1).replace(".", "٫") : Math.round(mb))} ميغابايت.${skipped ? ` تعذّر تحميل ${AR(skipped)} من الأيام فتُركت.` : ""}`);
   }
 
   // for the live map of the model page (the satellite loop, Fahad 2 Dec 2026: «ابي احفظها فيديو وعليها شعاري»):

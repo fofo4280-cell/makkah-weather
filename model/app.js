@@ -3286,7 +3286,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); mixCard(); airCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); mixCard(); meetCard(); airCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
     setTimeout(dvAll, 0);
     // the daily report alone in the first tab, and the page opens on it (Fahad 16 Dec 2026: «اعزل التقرير في تبويب لوحده
     // وضعه في اول صفحة التذبذب»)
@@ -3804,6 +3804,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     // the river and its storm chance follow the model named in mjo.json (Fahad, 19 Dec 2026: rivers from ICON alone)
     rivDayLabel: () => [`النهر الجوي — ${RIV_MODEL()}`, ""],
     mixDayLabel: () => ["اجتماع عناصر المطر — النموذج الأوروبي", ""],
+    meetDayLabel: () => ["لقاء الأخدود بالرطوبة — النموذج الأوروبي", ""],
     airDayLabel: () => ["حركة الهواء — النموذج الأوروبي", ""],
     rstDayLabel: () => [`العواصف الرعدية على مسار النهر — ${RIV_MODEL()}`, ""],
     pwDayLabel: () => [`رطوبة الجزيرة العربية — النموذج ${M.st && M.st.pw_model === "ecmwf" ? "الأوروبي" : "الأمريكي"}`, "الماء القابل للهطول نسبة إلى معدله: الأخضر والأزرق أرطب من المعتاد"],
@@ -4847,6 +4848,36 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     };
     sl.oninput = show; sl._tOf = (i) => A.days[i] && A.days[i].d + "T15";
     GL.mix.load(A, { model: "النموذج الأوروبي", day: (t) => fmtDay.format(dOf(near(t))).replace("،", ""), env: (t) => MIX_ENV(near(t)), fail: () => { GL.mixBad = A; mixCard(); } });
+    show();
+  }
+  // the trough meeting the moisture, 15 days of ECMWF (Fahad, 2 Jan 2027; meetmap.js draws it from ecmeet.webp); without the
+  // block or the file the card is not shown
+  function meetCard() {
+    const A = M.st && M.st.meet_ec, card = $("meetCard");
+    card.hidden = !(window.SWRF_MEET && A && A.t && A.t.length > 1 && GL.meetBad !== A);
+    if (card.hidden) return;
+    const day = (t) => { const q = new Date(Math.round(t / 108e5) * 108e5); return `${fmtDay.format(dOf(q.toISOString().slice(0, 10))).replace("،", "")}، ${HR_LAB[q.getUTCHours()]}`; };
+    if (!GL.meet) GL.meet = SWRF_MEET.make($("meetMove"), { label: "محور الأخدود ورطوبة الهواء والرياح التي تسوقها",
+      tap: glTap(card, (la, lo) => { const v = GL.meet.value(la, lo); return v ? `ماء الهواء ${num(v.q)} ملم، و${Math.hypot(v.u, v.v) < 3 ? "الرياح خفيفة" : v.v > 3 ? "الرياح جنوبية" : v.v < -3 ? "الرياح شمالية" : v.u > 0 ? "الرياح غربية" : "الرياح شرقية"}` : ""; }) });
+    card._globe = GL.meet; card.classList.add("gl-on");
+    const sl = $("meetDay"), T = A.t.map(SWRF_MEET.ms);
+    const show = () => {
+      const i = Math.min(sl.max, +sl.value || 0), t = A.t[i], h = +t.slice(11), lead = (T[i] - T[0]) / 864e5;
+      // the trough nearest to the Kingdom at this hour, by where its axis crosses 27 N
+      const x = A.ax[i].map((a) => a[1] - 4 * a[2]).filter((q) => q > 20 && q < 60).sort((a, b) => Math.abs(a - 43) - Math.abs(b - 43))[0];
+      const at = x == null ? "لا أخدود واضحًا قرب المملكة" : x < 36 ? "الأخدود غرب المملكة" : x <= 50 ? "الأخدود فوق المملكة" : "الأخدود شرق المملكة";
+      const r = A.rg[i], s = A.sh[i], on = s >= 5 ? `، وأمامه رطوبة ورياح جنوبية على ${num(s)}٪ منها${r.length ? "، أوسعها " + arList(r.slice(0, 4)) : ""}` : x == null ? "" : "، ولا يلتقي فوقها برطوبة تُذكر";
+      GL.meet.to(T[i]); $("meetNow").innerHTML = `<div><b>${at}${on}.</b>${lead > 7 ? " هذه إشارة مبكرة قد يتغير موضعها وموعدها." : lead > 5 ? " والموضع تقريبي لبعد اليوم." : ""}</div>`;
+      $("meetDayLabel").textContent = dayLab(t.slice(0, 10)) + `، ${h === 0 ? "" : "الساعة "}${HR_LAB[h]}`;
+    };
+    sl.max = A.t.length - 1;
+    if (meetCard.run !== A.t[0]) {        // a new run: the frame of this hour
+      meetCard.run = A.t[0];
+      const now = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 13);
+      sl.value = Math.max(0, A.t.findLastIndex((t) => t <= now));
+    }
+    sl.oninput = show; sl._tOf = (i) => A.t[i];
+    GL.meet.load(A, `${CL}fig/${A.f}?v=${encodeURIComponent(M.st.updated + (A.ver || ""))}`, { model: "النموذج الأوروبي", day, fail: () => { GL.meetBad = A; meetCard(); } });
     show();
   }
   // the rising and sinking air (Fahad, 1 Jan 2027: «اعتمد هذا»): the page draws it itself (airmove.js) from ecair.webp;
@@ -5945,6 +5976,18 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         if (!four.length && !three.length) return { tone: two.length ? "mid" : "dry", t: two.length ? `لا يجتمع أكثر من عنصرين في هذا اليوم، وذلك على ${arList(two)}، ففرصة المطر الواسع ضعيفة.` : "العناصر متفرقة في هذا اليوم، فالمطر الواسع مستبعد." };
         return { tone: "wet", t: [four.length ? `العناصر الأربعة تجتمع على ${arList(four)}` : "", three.length ? `${four.length ? "وثلاثة منها" : "ثلاثة عناصر تجتمع"} على ${arList(three)}` : ""].filter(Boolean).join("، ") + ".",
           x: (miss.length === 1 ? `والناقص حيث اجتمعت ثلاثة هو ${W[miss[0]]}. ` : "") + `في اختبار الموسم الماضي وقع المطر الواسع في ${[four.length ? "٨٩٪ من حالات اجتماع الأربعة" : "", three.length ? "٣٣٪ من حالات اجتماع ثلاثة" : ""].filter(Boolean).join("، و")}، وتقل الدقة كلما ابتعد اليوم.` };
+      } },
+    meetCard: { sl: "meetDay", move: ["meetNow"], wheel: false, fert: false, win: false,
+      how: "اضغط ▶ وتابع الخط المتقطع وهو يتقدم من الغرب: كلما اقترب من المملكة وفوقها لون فيروزي وخطوط مرجانية متحركة من الجنوب، تهيأت الفرصة للمطر أمامه، وخلفه يجف الهواء. الحكم أعلاه لليوم كله، والسطر تحته للساعة المعروضة.",
+      read(d) {
+        const A = M.st.meet_ec; if (!A) return null;
+        const I = A.t.map((t, i) => i).filter((i) => A.t[i].slice(0, 10) === d); if (!I.length) return null;
+        const i = I.reduce((a, b) => (A.sh[b] > A.sh[a] ? b : a)), s = A.sh[i], r = A.rg[i], lead = (Date.parse(d) - Date.parse(A.t[0].slice(0, 10))) / 864e5;
+        const far = lead > 7 ? " وهذه إشارة مبكرة، فدقة موضع الأخدود بعد سبعة أيام ضعيفة." : lead > 5 ? " وقد يتقدم الموعد أو يتأخر لبعد اليوم." : "";
+        if (s < 5) return { tone: "dry", t: "لا يلتقي الأخدود بالرطوبة فوق المملكة في هذا اليوم، فالمطر الواسع مستبعد.", x: (far || "وقد يقع مطر محلي محدود على المرتفعات.").trim() };
+        const w = `${r.length ? `، وأوسعه على ${arList(r.slice(0, 4))}` : ""}، وذروته ${HR_LAB[+A.t[i].slice(11)]}.`;
+        return s < 20 ? { tone: "mid", t: `لقاء محدود بين الأخدود والرطوبة على ${num(s)}٪ من المملكة${w}`, x: "في اختبار الموسم الماضي وقع المطر الواسع في يوم واحد من ٢٠ يومًا كهذا." + far }
+          : { tone: "wet", t: `الأخدود يلتقي بالرطوبة على ${num(s)}٪ من المملكة${w}`, x: "في اختبار الموسم الماضي وقع المطر الواسع في ١٢ يومًا من ٣١ يومًا كهذا." + far };
       } },
     airCard: { sl: "airDay", move: ["airNow"], wheel: false, fert: false, win: false,
       how: "اضغط ▶ لترى الهواء وهو يتحرك: حيث تلتقي الأسهم ويحمرّ اللون يصعد الهواء فتُهيأ الفرصة للسحب إن وُجدت رطوبة، وحيث تتفرق الأسهم ويزرقّ اللون يهبط الهواء فتضعف. الحكم أعلاه لليوم كله، والسطر تحته للساعة المعروضة.",
