@@ -1,0 +1,11 @@
+[2027-01-02T15:55:49Z] cycle 2027010212 on 4 cores
+[2027-01-02T15:55:52Z] === step gfs: start
+[2027-01-02T16:01:36Z] === step gfs: done
+[2027-01-02T16:01:36Z] === step wps: start
+[2027-01-02T16:01:53Z] === step wps: done
+[2027-01-02T16:01:53Z] === step real: start
+[2027-01-02T16:01:53Z] metgrid levels: 34, soil levels: 4
+wrfinput_d01: sea temperature of 2027-01-01 at 824 points, mean +0.00 K, range -6.42 to +1.41
+wrfinput_d02: no sea in this grid
+[2027-01-02T16:02:05Z] === step real: done
+[2027-01-02T16:02:08Z] === step wrf: start
