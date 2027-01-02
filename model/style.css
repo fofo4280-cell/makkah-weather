@@ -686,6 +686,7 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
 .meet-key { display: flex; justify-content: space-between; gap: 6px; padding: 9px 10px; color: #3f4c58; font-size: .78rem; white-space: nowrap; }
 .meet-key span { display: flex; align-items: center; gap: 6px; }
 .meet-key i { width: 64px; height: 11px; border-radius: 3px; background: linear-gradient(270deg, #f1e7d6 0 14.3%, #e6e3d3 0 28.6%, #cfe3da 0 42.9%, #a9d8cd 0 57.1%, #79c5ba 0 71.4%, #48a9a4 0 85.7%, #23848c 0); }
+.meet-key u { text-decoration: none; } .meet-map.conv .meet-key .o { background: #2f6fa8 !important; }
 .meet-key b { width: 18px; height: 4px; border-radius: 2px; background: #e0533a; } .meet-key .o { background: #3c6f86; }
 .air-key { display: flex; justify-content: center; gap: 28px; padding: 9px 14px; color: #3f4c58; font-size: .88rem; }
 .air-key span { display: flex; align-items: center; gap: 8px; }

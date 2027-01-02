@@ -2,6 +2,8 @@
 // الموقع», «ارسمها لاكبر قدر ممكن من الأيام يغطيه الاوروبي»). Numbers come from server/climate/meetmap.py (ECMWF, 15 days):
 // sand to teal = water of the air column, ink lines = height at 500 hPa, coral dashes = axis of the trough, moving strokes =
 // wind at 850 hPa, coral when it blows from the south. The axis pales after day 5 and again after day 7, as it loses skill.
+// A second view on the button «التقارب والتشتت» (Fahad, 2 Jan 2027: «لو وضعنا مكانها تشتت الرياح وتقاربها وهي تتحرك مع الاخدود»):
+// arrows of the gathering part of the wind in place of the strokes, from ecmeetc.webp, fetched when first asked for.
 // No times inside the map. The object answers the same calls as airmove.js, so ▶, the video and the joined picture use it.
 (() => {
   const FAM = '"IBM Plex Sans Arabic",Tahoma,sans-serif', INK = "#0b2029", CORAL = "#fa765a", UP = 6, H3 = 108e5, DAY = 864e5;
@@ -42,13 +44,27 @@
     });
   }
 
+  async function readC(b, url) {
+    const i = await pic(url, true), n = b.nx * b.ny, c = document.createElement("canvas");
+    if (i.width !== b.nx || i.height !== b.ny * b.t.length) throw new Error("gathering data and its block differ");
+    c.width = b.nx; c.height = b.ny;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    return b.t.map((_, k) => {
+      x.drawImage(i, 0, -b.ny * k);
+      const d = x.getImageData(0, 0, b.nx, b.ny).data, o = { gu: new Float32Array(n), gv: new Float32Array(n), g: new Float32Array(n) };
+      for (let p = 0; p < n; p++) { o.gu[p] = (d[4 * p] - 128) / 20; o.gv[p] = (d[4 * p + 1] - 128) / 20; o.g[p] = (d[4 * p + 2] - 128) / 40; }
+      return o;
+    });
+  }
+
   function make(host, spec) {
     host.classList.add("storm-map", "meet-map"); host.dir = "rtl";
     host.innerHTML = `<canvas class="st-cv" role="img" aria-label="${spec.label}"></canvas>
-      <div class="meet-key"><span>هواء جاف<i></i>رطب</span><span><b></b>رياح جنوبية</span><span><b class="o"></b>غيرها</span></div><p class="gl-wait">جارٍ تجهيز الخريطة…</p>`;
+      <div class="meet-key"><span>هواء جاف<i></i>رطب</span><span><b></b><u>رياح جنوبية</u></span><span><b class="o"></b><u>غيرها</u></span></div><p class="gl-wait">جارٍ تجهيز الخريطة…</p>`;
     const view = host.querySelector("canvas"), wait = host.querySelector(".gl-wait");
     const me = { ok: false, ready: Promise.resolve(false), cv: document.createElement("canvas") };
-    const S = { key: "", gen: 0, t: null, goal: null, from: 0, at: 0, dur: 1, raf: 0, last: 0, seen: false, start: null };
+    const S = { key: "", gen: 0, t: null, goal: null, from: 0, at: 0, dur: 1, raf: 0, last: 0, seen: false, start: null, mode: "wind" };
+    const WORDS = { wind: ["رياح جنوبية", "غيرها"], conv: ["تتقارب", "تتشتت"] }, conv = () => S.mode === "conv" && !!G.C;
     let G = null; const tmp = document.createElement("canvas"), still = document.createElement("canvas"), sv = document.createElement("canvas");
     me.cv.width = 990; me.cv.height = 1024;
 
@@ -96,9 +112,9 @@
       C.strokeStyle = col === INK ? "#fbf8f1" : INK; C.lineWidth = px * .2; C.strokeText(s, x, y); C.fillStyle = col; C.fillText(s, x, y);
     }
     // the troughs of a moment: between two model hours each line passes evenly, and it fades where it begins or ends
+    const sureAt = (t) => { const lead = (t - G.T[0]) / DAY; return lead <= 5 ? 1 : lead <= 5.5 ? 1 - .7 * (lead - 5) : lead <= 7 ? .65 : lead <= 7.5 ? .65 - .5 * (lead - 7) : .4; };
     function axes(t) {
-      const [k, f] = seg(t), A = G.ax[k], B = G.ax[k + 1], o = [], lead = (t - G.T[0]) / DAY;
-      const sure = lead <= 5 ? 1 : lead <= 5.5 ? 1 - .7 * (lead - 5) : lead <= 7 ? .65 : lead <= 7.5 ? .65 - .5 * (lead - 7) : .4;
+      const [k, f] = seg(t), A = G.ax[k], B = G.ax[k + 1], o = [], sure = sureAt(t);
       for (const id of new Set([...A, ...B].map((a) => a[0]))) {
         const a = A.find((q) => q[0] === id), b = B.find((q) => q[0] === id), p = a || b, q = b || a;
         o.push({ v: p.map((z, i) => z + (q[i] - z) * f), al: (a ? 1 - f : 0) + (b ? f : 0), sure });
@@ -132,8 +148,28 @@
       }
       C.globalAlpha = 1;
     }
+    // the spreading part of the wind: each stroke runs toward where the air gathers; coral where it gathers, blue where it spreads
+    function arrows(C, u, v, c0, clock, sure) {
+      const [W, N, kx, ky] = G.B.geo, gx = (lo) => (lo - G.lon0) * 2, gy = (la) => (G.lat0 - la) * 2, L = 2.6;
+      C.lineCap = C.lineJoin = "round";
+      const nx = 19, ny = 15;
+      for (let i = 0; i < nx * ny; i++) {
+        const z = clock + noise(i + 500) * L, c = Math.floor(z / L), q = z - c * L;
+        let lo = 24 + 36 * ((i % nx) + .5 + .8 * (noise(i * 3.1 + c * 17.3) - .5)) / nx, la = 12 + 27 * (((i / nx) | 0) + .5 + .8 * (noise(i * 5.7 + c * 29.9) - .5)) / ny;
+        const P = [[lo, la]], n = Math.floor(q * 30); let a = 0, b = 0;
+        for (let k = 0; k < n; k++) { a = bil(u, gx(lo), gy(la)); b = bil(v, gx(lo), gy(la)); const s = Math.hypot(a, b) || 1, m = Math.min(1, s / 1.2) * .042; lo += a / s * m; la += b / s * m; P.push([lo, la]); }
+        const sp = Math.hypot(a, b), g = bil(c0, gx(lo), gy(la)); if (sp < .25 || P.length < 6) continue;
+        let al = Math.min(1, q / .5, (L - q) / .6) * Math.min(1, (sp - .25) / .5) * Math.min(1, Math.max(0, (Math.abs(g) - .2) / .4)); if (al < .05) continue;
+        const Q = P.slice(-26).map(([x, y]) => [(x - W) * kx, (N - y) * ky]), e = Q[Q.length - 1], f = Q[Math.max(0, Q.length - 6)], t = Math.atan2(e[1] - f[1], e[0] - f[0]), col = g > 0 ? "#e0533a" : "#2f6fa8", h = 13;
+        const line = new Path2D(); Q.forEach((p, k) => (k ? line.lineTo(...p) : line.moveTo(...p)));
+        line.moveTo(e[0] - h * Math.cos(t - .55), e[1] - h * Math.sin(t - .55)); line.lineTo(...e); line.lineTo(e[0] - h * Math.cos(t + .55), e[1] - h * Math.sin(t + .55));
+        al *= sure; C.globalAlpha = al * .8; C.strokeStyle = "#fbf8f1"; C.lineWidth = 7.5; C.stroke(line); C.globalAlpha = al; C.strokeStyle = col; C.lineWidth = 4; C.stroke(line);
+      }
+      C.globalAlpha = 1;
+    }
+    const moving = (C, t, clock) => { const a = wind(t); if (conv()) arrows(C, a.gu, a.gv, a.g, clock, sureAt(t)); else streaks(C, a.u, a.v, clock); };
     let uv = { t: null };
-    const wind = (t) => (uv.t === t && uv.g === S.gen ? uv : (uv = { t, g: S.gen, u: blend(t, "u"), v: blend(t, "v") }));
+    const wind = (t) => (uv.t === t && uv.n === S.gen && uv.c === !!G.C ? uv : (uv = { t, n: S.gen, c: !!G.C, u: blend(t, "u"), v: blend(t, "v"), ...(G.C ? { gu: blend(t, "gu"), gv: blend(t, "gv"), g: blend(t, "g") } : {}) }));
     const sizeTo = (c, w, h) => { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; return true; } return false; };
 
     function draw() {
@@ -141,8 +177,8 @@
       const h = Math.round(w * G.B.h / G.B.w), z = w / G.B.w, id = `${S.t}|${w}|${S.gen}`;
       sizeTo(view, w, h);
       if (S.shown !== id) { S.shown = id; sizeTo(still, w, h); const c = still.getContext("2d"); c.setTransform(z, 0, 0, z, 0, 0); ground(c, S.t); }
-      const C = view.getContext("2d"), a = wind(S.t); C.setTransform(1, 0, 0, 1, 0, 0); C.drawImage(still, 0, 0);
-      C.setTransform(z, 0, 0, z, 0, 0); streaks(C, a.u, a.v, calm() ? 1 : performance.now() / 1000); top(C, S.t);
+      const C = view.getContext("2d"); C.setTransform(1, 0, 0, 1, 0, 0); C.drawImage(still, 0, 0);
+      C.setTransform(z, 0, 0, z, 0, 0); moving(C, S.t, calm() ? 1 : performance.now() / 1000); top(C, S.t);
     }
     function loop(now) {
       S.raf = 0; if (!me.ok || host.hidden) return;
@@ -163,12 +199,12 @@
 
     me.load = (b, url, scene) => {
       S.scene = scene; if (S.key === url) { kick(); return me.ready; }
-      S.key = url; const gen = ++S.gen; me.ok = false; wait.hidden = false; go();
+      S.cp = null; S.curl = scene.conv; S.key = url; const gen = ++S.gen; me.ok = false; wait.hidden = false; go();
       me.ready = new Promise((ok) => { S.start = ok; }).then(() => (gen === S.gen ? Promise.all([base(), read(b, url)]) : [])).then(([B, F]) => {
         if (gen !== S.gen) return false;
         G = { ...b, B, F, T: b.t.map(ms) };
         view.style.aspectRatio = `${B.w}/${B.h}`; me.cv.height = 2 * Math.round((128 + B.h * me.cv.width / B.w + 72) / 2);
-        me.ok = true; wait.hidden = true; S.shown = null; if (S.goal != null) S.t = S.goal; kick(); return true;
+        me.ok = true; wait.hidden = true; S.shown = null; if (S.goal != null) S.t = S.goal; if (S.mode === "conv") me.mode("conv"); kick(); return true;
       }).catch((e) => { console.warn("[meet]", e); if (gen === S.gen) { S.key = ""; if (scene.fail) scene.fail(); } return false; });
       if (S.near) go();
       return me.ready;
@@ -179,27 +215,35 @@
       if (S.t == null || !me.ok || calm()) S.t = t;
       kick();
     };
+    // "wind" or "conv"; resolves to false when the gathering could not be read
+    me.mode = (m) => {
+      S.mode = m; host.querySelectorAll(".meet-key u").forEach((e, i) => { e.textContent = WORDS[m][i]; }); host.classList.toggle("conv", m === "conv");
+      kick(); if (m !== "conv" || !me.ok || !S.curl) return Promise.resolve(m !== "conv" || !!S.curl);
+      const gen = S.gen, g = G;
+      return S.cp || (S.cp = readC(g, S.curl).then((R) => { if (gen === S.gen) { g.F.forEach((o, k) => Object.assign(o, R[k])); g.C = true; kick(); } return true; })
+        .catch((e) => { console.warn("[meet]", e); S.cp = null; return false; }));
+    };
     me.hide = (b) => { host.hidden = b; if (!b) kick(); };
     me.on = () => !host.hidden && me.ok; me.goal = () => S.goal; me.now = () => S.t;
     // a moment on demand, for the video and the joined picture: its day and model stand above the map, the key under it
     me.at = async (t) => {
-      go(); await me.ready; if (!me.ok) return null;
-      const cv = me.cv, W = cv.width, C = cv.getContext("2d"), z = W / G.B.w, y0 = 128, mh = Math.round(G.B.h * z), a = wind(t);
+      go(); await me.ready; if (!me.ok) return null; if (S.mode === "conv") await S.cp;
+      const cv = me.cv, W = cv.width, C = cv.getContext("2d"), z = W / G.B.w, y0 = 128, mh = Math.round(G.B.h * z), K = WORDS[conv() ? "conv" : "wind"];
       const text = (s, x, y, px, col, w, al) => { C.font = `${w} ${px}px ${FAM}`; C.fillStyle = col; C.textAlign = al; C.direction = "rtl"; C.textBaseline = "alphabetic"; C.fillText(s, x, y); };
       C.setTransform(1, 0, 0, 1, 0, 0); C.globalAlpha = 1; C.fillStyle = "#f6f4ef"; C.fillRect(0, 0, W, cv.height);
       if (logo) { C.save(); C.beginPath(); C.arc(W - 62, 62, 34, 0, 7); C.clip(); C.drawImage(logo, W - 96, 28, 68, 68); C.restore(); }
       text("فهد العيسي", W - 110, 54, 28, INK, 700, "right"); text(S.scene.model, W - 110, 94, 25, "#5f6b76", 400, "right");
       text(S.scene.day(t), 30, 76, 34, INK, 700, "left");
-      C.save(); C.setTransform(z, 0, 0, z, 0, y0); C.beginPath(); C.rect(0, 0, G.B.w, G.B.h); C.clip(); ground(C, t); streaks(C, a.u, a.v, t / H3 % 5000); top(C, t); C.restore();
+      C.save(); C.setTransform(z, 0, 0, z, 0, y0); C.beginPath(); C.rect(0, 0, G.B.w, G.B.h); C.clip(); ground(C, t); moving(C, t, t / H3 % 5000); top(C, t); C.restore();
       const y = y0 + mh + 44; text("هواء جاف", W - 30, y, 26, "#3f4c58", 500, "right");
       COL.forEach((c, i) => { C.fillStyle = `rgb(${c})`; C.fillRect(W - 190 - i * 44, y - 21, 44, 24); }); text("رطب", W - 470, y, 26, "#3f4c58", 500, "right");
-      [[400, "#e0533a", "رياح جنوبية"], [160, "#3c6f86", "غيرها"]].forEach(([x, c, s]) => { C.strokeStyle = c; C.lineWidth = 6; C.lineCap = "round"; C.beginPath(); C.moveTo(x, y - 8); C.lineTo(x - 30, y - 8); C.stroke(); text(s, x - 44, y, 26, "#3f4c58", 500, "right"); });
+      [[430, "#e0533a", K[0]], [206, conv() ? "#2f6fa8" : "#3c6f86", K[1]]].forEach(([x, c, s]) => { C.strokeStyle = c; C.lineWidth = 6; C.lineCap = "round"; C.beginPath(); C.moveTo(x, y - 8); C.lineTo(x - 30, y - 8); C.stroke(); text(s, x - 44, y, 26, "#3f4c58", 500, "right"); });
       return cv;
     };
     // the water of the air column and the wind at a place at the shown moment
     me.value = (la, lo) => {
       if (!me.ok || S.t == null) return null; const x = (lo - G.lon0) * 2, y = (G.lat0 - la) * 2, a = wind(S.t); if (x < 0 || y < 0 || x > G.nx - 1 || y > G.ny - 1) return null;
-      return { q: bil(blend(S.t, "q"), x, y), u: bil(a.u, x, y), v: bil(a.v, x, y) };
+      return { q: bil(blend(S.t, "q"), x, y), u: bil(a.u, x, y), v: bil(a.v, x, y), g: conv() ? bil(a.g, x, y) : null };
     };
     let dn = null;
     view.addEventListener("pointerdown", (e) => { dn = [e.clientX, e.clientY]; });
