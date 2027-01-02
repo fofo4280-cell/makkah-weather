@@ -34,6 +34,14 @@ def days_like_icon(out, run):
     return 8
 
 
+def _page(out):
+    try:
+        with open(os.path.join(out, "mjo.json")) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
 def main():
     import daily
     import ecmwf
@@ -73,6 +81,11 @@ def main():
         done["air_ec"] = airmove.run(run, fig, air)
         import rainmix          # which ingredients of rain meet over each region (Fahad, 1 Jan 2027)
         done["mix_ec"] = rainmix.run(run, air)
+        try:                   # the verdict board (Fahad, 2 Jan 2027); the two maps above never wait on its failure
+            import verdict
+            done["vd_ec"] = verdict.run(run, air, _page(out).get("vd_ec"))
+        except Exception as e:  # noqa: BLE001
+            print("verdict board: not made", repr(e)[:200], flush=True)
     except Exception as e:  # noqa: BLE001
         print("air or rain ingredients: not drawn", repr(e)[:200], flush=True)
     try:                       # the trough meeting the moisture, to the end of the run (Fahad, 2 Jan 2027)
