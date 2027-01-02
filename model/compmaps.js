@@ -72,7 +72,7 @@
   // ---------- reading the picture addresses of one map ----------
   // the slider is stepped with the picture setter switched off: the card's own code sets the addresses (recorded here),
   // nothing is fetched, then everything is put back as it was
-  const MODEL = { phCard: "GFS", hovCard: "GFS", poolCard: "GFS", twCard: "GFS", keCard: "GFS", tcCard: "GFS" };   // cards whose explanation names no model
+  const MODEL = { phCard: "GFS", hovCard: "GFS", poolCard: "GFS", tcCard: "GFS" };   // cards whose explanation names no model
   const slotOf = (el) => el.closest(".tw-stage, .wv-stage") || el;
   // the phase chart and the Hovmoller: step the phase chart's slider and keep, for each day, the chart as an SVG
   // picture, or the Hovmoller picture with the place of its day line
@@ -447,7 +447,7 @@
     card.classList.toggle("sec-off", !!on && on.dataset.s !== "daily");
   }
 
-  const SHORT = { poolCard: "الحدث الدافئ والبارد حول الكرة", ksaCard: "الرطوبة", twCard: "روسبي عند ٢٠٠", keCard: "كلفن عند ٢٠٠", tcCard: "تصادم الرياح السطحية" };
+  const SHORT = { poolCard: "الحدث الدافئ والبارد حول الكرة", ksaCard: "الرطوبة", tcCard: "تصادم الرياح السطحية" };
   let chosen = new Set((() => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; } })());
   let list = [], sig = "";
   function renderPick() {

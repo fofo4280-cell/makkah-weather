@@ -3143,64 +3143,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     draw();
     return true;
   }
-  function txRiv() {
-    const T = M.st.tabx || {}, full = T.rivtt_info, box = $("txRiv");
-    if (!box || !full || !full.c) return false;
-    // the timetable from ICON since 19 Dec 2026 (rivtt_info.src); the hint names the model it was read from
-    const hn = $("rivttHint");
-    if (hn) { hn.dataset.h0 = hn.dataset.h0 || hn.textContent;
-      hn.textContent = full.src === "icon" ? hn.dataset.h0.replace("من النموذج الأوروبي كل ٦ ساعات", "من النموذج الألماني كل ٦ ساعات") : hn.dataset.h0; }
-    // the region buttons (Fahad, 2 Dec 2026: «النهر عندما يمر احد مدن الوسطى»): the west first, then the rest
-    const groups = [...new Set(full.c.map((c) => c.g || "الغرب"))];
-    let grp = txRiv.grp && groups.includes(txRiv.grp) ? txRiv.grp : groups[0], info, sel;
-    const pick = () => {
-      info = { ...full, c: full.c.filter((c) => (c.g || "الغرب") === grp) };
-      sel = info.c.findIndex((c) => c.k === "jeddah" || c.k === "riyadh");
-      const first = info.c.map((c, i) => [TX.spells(c.v)[0], i]).filter(([s]) => s).sort((a, b) => a[0].a - b[0].a)[0];
-      if (first && !(sel >= 0 && TX.spells(info.c[sel].v).length)) sel = first[1];   // Jeddah / Riyadh when the river reaches it
-      if (sel < 0) sel = 0;
-    };
-    const seg = $("txRivSeg");
-    const segDraw = () => {
-      if (!seg) return;
-      seg.hidden = groups.length < 2;
-      // a dot on a region the river reaches in these days
-      seg.innerHTML = groups.map((g) => { const hit = full.c.some((c) => (c.g || "الغرب") === g && TX.spells(c.v).length);
-        return `<button type="button" class="${g === grp ? "on" : ""}" data-g="${g}">${g}${hit ? ' <i class="dot"></i>' : ""}</button>`; }).join("");
-      seg.querySelectorAll("button").forEach((b) => b.onclick = () => { grp = txRiv.grp = b.dataset.g; pick(); segDraw(); draw(); });
-    };
-    pick();
-    const draw = () => {
-      box.innerHTML = TX.rivSVG(info, sel, txRiv.cur);
-      $("txRivCity").innerHTML = TX.rivDetail(info, sel);
-      const svg = box.querySelector("svg");
-      box.querySelector(".tx-tap").onclick = (e) => {
-        // a tap picks the city of its row and moves the river map to the day of its column
-        const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
-        const p = pt.matrixTransform(svg.getScreenCTM().inverse()), d = svg.dataset;
-        const r = Math.floor((p.y - +d.top) / +d.rh);
-        if (r >= 0 && r < info.c.length) sel = r;
-        const j = Math.floor((+d.w - +d.name - p.x) / +d.step);
-        if (j >= 0 && j < info.t.length && p.x < +d.w - +d.name) {
-          const R = RIV() || {}, k = (R.days || []).indexOf(info.t[j].slice(0, 10)), sl = $("rivDay");
-          if (k >= 0 && sl) { sl.value = k; sl.dispatchEvent(new Event("input")); return; }   // the map redraws this
-        }
-        draw();
-      };
-    };
-    txRiv.draw = draw;
-    $("txRivKey").innerHTML = TX.KEY;
-    segDraw();
-    draw();
-    return true;
-  }
   // the time the tab's maps show (the first visible slider of the tab), and moving them all to a time
   const tabSl = (sec) => [...document.querySelectorAll(`#p-mjo [data-sec="${sec}"] input[type=range]`)].filter((o) => o._tOf && !("own" in o.dataset) && !o.closest("[hidden]"));
-  function tabTime(sec) {
-    if (TBUS.t && TBUS.t[sec]) return TBUS.t[sec];          // the time the person last moved the tab to
-    const r = tabSl(sec)[0];
-    return r ? r._tOf(+r.value) : null;
-  }
   function tabGo(sec, t) {
     // the slider whose nearest frame is closest to t (an hourly map before a daily one); the bus moves the rest
     let best = null, bd = Infinity;
@@ -3209,71 +3153,14 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (!best) return false;
     best[0].value = best[1]; best[0].dispatchEvent(new Event("input")); return true;
   }
-  // a board with region buttons, a row (or city) to pick, and the tab's time as a cursor (convection clock, humidity)
-  function txBoard(o) {
-    const groups = [...new Set(o.items.map((c) => c.g))];
-    let grp = o.st.grp && groups.includes(o.st.grp) ? o.st.grp : groups[0], rows, sel = 0;
-    const pick = () => { rows = o.items.filter((c) => c.g === grp); sel = Math.max(0, rows.findIndex((c) => c.k === o.st.k)); if (o.st.k == null || rows[sel].k !== o.st.k) sel = o.first(rows); };
-    const seg = $(o.seg);
-    const segDraw = () => {
-      seg.hidden = groups.length < 2;
-      seg.innerHTML = groups.map((g) => `<button type="button" class="${g === grp ? "on" : ""}" data-g="${g}">${g}${o.hit(g) ? ' <i class="dot"></i>' : ""}</button>`).join("");
-      seg.querySelectorAll("button").forEach((b) => b.onclick = () => { grp = o.st.grp = b.dataset.g; o.st.k = null; pick(); segDraw(); draw(); });
-    };
-    const draw = () => {
-      const box = $(o.box), cur = tabTime(o.sec);
-      box.innerHTML = o.svg(rows, sel, cur);
-      if (o.chips) $(o.chips).innerHTML = rows.map((c, i) => `<button type="button" class="${i === sel ? "on" : ""}" data-i="${i}">${c.n}</button>`).join("");
-      if (o.chips) $(o.chips).querySelectorAll("button").forEach((b) => b.onclick = () => { sel = +b.dataset.i; o.st.k = rows[sel].k; draw(); });
-      $(o.det).innerHTML = o.detail(rows[sel]);
-      const svg = box.querySelector("svg");
-      box.querySelector(".tx-tap").onclick = (e) => {
-        const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
-        const p = pt.matrixTransform(svg.getScreenCTM().inverse()), d = svg.dataset;
-        if (d.rh) { const r = Math.floor((p.y - +d.top) / +d.rh); if (r >= 0 && r < rows.length) { sel = r; o.st.k = rows[r].k; } }
-        const j = Math.floor((+d.w - +d.name - p.x) / +d.step), t = p.x < +d.w - +d.name ? o.timeOf(j) : null;
-        if (!(t && tabGo(o.sec, t))) draw();   // the maps move, and the bus redraws the board
-      };
-    };
-    o.st.draw = draw;
-    $(o.key).innerHTML = o.keyHTML;
-    pick(); segDraw(); draw();
-    return true;
-  }
-  function txClock() {
-    const info = (M.st.tabx || {}).convclock_info;
-    if (!$("txClock") || !info || !info.z || !info.z.length) return false;
-    const st = txClock.st || (txClock.st = {}), lit = (z) => z.f.some((fr) => fr.some((v) => v != null && v >= .15));
-    return txBoard({ st, sec: "conv", items: info.z, seg: "txClockSeg", box: "txClock", det: "txClockZone", key: "txClockKey", keyHTML: TX.CKEY,
-      hit: (g) => info.z.some((z) => z.g === g && lit(z)),
-      first: (rows) => { const i = rows.findIndex(lit); return i < 0 ? 0 : i; },
-      svg: (rows, sel, cur) => TX.clockSVG(info, rows, sel, cur), detail: (z) => TX.clockDetail(info, z),
-      timeOf: (j) => { const d = info.d[Math.floor(j / 8)]; return d && j >= 0 ? d + "T" + String(TX.HRS[j % 8]).padStart(2, "0") : null; } });
-  }
-  function txHum() {
-    const info = (M.st.tabx || {}).humcol_info;
-    if (!$("txHum") || !info || !info.c || !info.c.length) return false;
-    const st = txHum.st || (txHum.st = { k: "makkah" });
-    const wet = (c) => c.r.some((row) => { const i7 = info.lv.indexOf(700), i8 = info.lv.indexOf(850); return (row[i7] || 0) >= 80 && (row[i8] || 0) >= 80; });
-    return txBoard({ st, sec: "pw", items: info.c, seg: "txHumSeg", chips: "txHumCity", box: "txHum", det: "txHumDay", key: "txHumKey", keyHTML: TX.HKEY,
-      hit: (g) => info.c.some((c) => c.g === g && wet(c)),
-      first: (rows) => { const i = rows.findIndex((c) => c.k === "makkah"); return i >= 0 ? i : Math.max(0, rows.findIndex(wet)); },
-      svg: (rows, sel, cur) => TX.humSVG(info, rows[sel], cur), detail: (c) => TX.humDetail(info, c),
-      timeOf: (j) => info.t[j] ? info.t[j].slice(0, 13) : null });
-  }
-  // the river map's day (its pictures are at 3 PM Makkah) moves the timetable's line
-  function txRivAt(day) {
-    txRiv.cur = day ? day + "T15:00" : null;
-    if (txRiv.draw) txRiv.draw();
-  }
   function tabxCards() {
     const T = M.st.tabx || {};
-    for (const k of ["yesterday", "fertility", "humcol", "rivtt", "convclock"]) {
+    for (const k of ["fertility"]) {
       const c = $("tx_" + k); if (!c) continue;
       c.hidden = !T[k]; if (!T[k]) continue;
       const u = `${CL}fig/${k}.png?v=${encodeURIComponent(T[k])}`;
       // drawn by the page when the numbers are there, the picture otherwise
-      const svg = k === "fertility" ? txFert() : k === "rivtt" ? txRiv() : k === "convclock" ? txClock() : k === "humcol" ? txHum() : false;
+      const svg = txFert();
       const fw = $("tx_" + k + "_a").closest(".figwrap"), sv = $("tx_" + k + "_svg");
       if (fw) fw.hidden = svg; if (sv) sv.hidden = !svg;
       if (!svg) { $("tx_" + k + "_img").src = u; $("tx_" + k + "_a").href = u; }
@@ -3286,7 +3173,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       }
       mjoText(); mjoPhase(); mjoPwTable();
     }
-    tabxCards(); mjoMap(); pwMapCard(); olrCard(); firCard(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); kwCard(); vdCard(); mixCard(); meetCard(); airCard(); tcCard(); rsCard(); jetCard(); tpCard(); lweCard(); nwCard(); poolCard(); rivCard(); rstCard(); tropCard(); mjofCard(); waveCard(); tvCard(); tvStrip(); twCard(); beltCard();
+    tabxCards(); wkCard(); phSum(); setTimeout(dayBadges, 0); geoTapSetup(); ksaCard(); ktCard(); vdCard(); mixCard(); meetCard(); airCard(); tcCard(); rsCard(); jetCard(); tpCard(); nwCard(); poolCard(); rivCard(); rstCard(); waveCard(); tvCard(); duoCards();
     setTimeout(dvAll, 0);
     // the daily report alone in the first tab, and the page opens on it (Fahad 16 Dec 2026: «اعزل التقرير في تبويب لوحده
     // وضعه في اول صفحة التذبذب»)
@@ -3304,9 +3191,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const on = bar.querySelector("button.on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "center" });
     if (!keepScroll) $("p-mjo").scrollTop = 0;
     // tabs follow Dr. Khalid's chain (Fahad 11 Dec 2026): src -> resp -> river -> fert, Kingdom tools in "local"
-    if (k === "report") [txClock.st, txHum.st].forEach((bs) => { if (bs && bs.draw) setTimeout(bs.draw, 120); });   // the boards' cursor: the maps' time
     // four tabs (Fahad's own split, 11 Dec 2026 4:28 PM): src, river, resp (+ fertility), report (+ Kingdom details)
-    const nb = k === "src" ? ["twDay", "keDay"] : k === "resp" ? ["waveDay"] : [];
+    const nb = k === "resp" ? ["waveDay"] : [];
     nb.forEach((id) => { const el = $(id); if (el && el.oninput) el.dispatchEvent(new Event("input")); });  // neighbours of the shown day
   }
   if ($("mjoTabs")) $("mjoTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-s]"); if (b) mjoSec(b.dataset.s); });
@@ -3516,11 +3402,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // from CFS clouds and winds, one verdict: is the support active now, when it ends or changes, when it returns
   function tvCard() {
     const T = (M.st || {}).tv;
-    const hc = $("tvHovCard");
-    if (hc) {
-      hc.hidden = !T;
-      if (T) { const u = `${CL}fig/tv_hov.png?v=${encodeURIComponent(M.st.updated)}`; $("tvHovFig").src = u; $("tvHovLink").href = u; }
-    }
     if (!T || !T.verdict) return;
     const v = T.verdict, dd = (s) => fmtDMo.format(dOf(s));
     const CL_W = { sup: "يدعم أمطار المملكة", p2: "لا يدعم أمطار المملكة (الطور ٢)", supr: "يكبح أمطار المملكة", weak: "ضعيف لا يرجّح شيئًا" };
@@ -3667,38 +3548,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     return `<h3>الحكم المداري</h3><p class="osc-chip ${cls === "sup" ? "on" : "off"}">${chip}</p>` + r;
   }
 
-  // «شريط المسار»: the strip + one Arabic line (where the core is, where it goes, when support comes)
-  function tvStrip() {
-    const T = (M.st || {}).tv, c = $("tvStripCard");
-    if (!c) return;
-    c.hidden = !(T && T.obs && T.obs.length);
-    if (c.hidden) return;
-    $("tvStrip").innerHTML = OSC.stripChart(T);
-    const v = T.verdict || {}, o = T.obs[T.obs.length-1], ref = T.obs[T.obs.length-6], dd = (x) => fmtDMo.format(dOf(x));
-    // the same areas as the card's «حركة القلب» row
-    const reg = (l) => { l = ((l % 360) + 360) % 360; return l >= 300 ? "الأمريكتين" : l < 45 ? "شرق أفريقيا" : l < 100 ? "المحيط الهندي" : l < 150 ? "القارة البحرية" : l < 210 ? "غرب الهادئ" : "وسط الهادئ"; };
-    let t;
-    const K = v.core;
-    if (K) {   // same wording as the card's «حركة القلب» row (core tracker)
-      const at = K.lon > 180 ? `${num(Math.round(360 - K.lon))}° غربًا` : `${num(Math.round(K.lon))}° شرقًا`;
-      const sp = K.spd != null ? num(Math.round(Math.abs(K.spd))) : "";
-      t = `القلب عند ${at} في ${reg(K.lon)} ` + (K.dir === "east" ? `ويتقدم شرقًا بنحو ${sp} م/ث` : K.dir === "west" ? `ويتراجع غربًا بنحو ${sp} م/ث`
-          : K.dir === "stall" ? "ومتعثر في مكانه" : "وقد تشكّل هناك قبل أيام قليلة");
-    } else if (o.amp < 1) t = "التذبذب ضعيف الآن بلا قلب واضح";
-    else {
-      const dl = ref ? ((o.env - ref.env + 540) % 360) - 180 : 0;
-      t = `القلب فوق ${reg(o.env)} ${dl > 5 ? "ويتقدم شرقًا" : dl < -5 ? "ويتراجع غربًا" : "شبه ثابت"}`;
-    }
-    if (v.now === "sup") t += v.until ? `، والدعم مستمر حتى نحو ${dd(v.until)}` : "، والدعم مستمر";
-    else {
-      if (v.change_to === "weak" && v.change) t += `، ويضعف نحو ${dd(v.change)}`;
-      if (v.ret) {
-        const f = (T.fc || []).find((x) => x.d === v.ret);
-        t += `، ثم ${f && f.amp >= 1 ? `يظهر الدعم فوق ${reg(f.env)}` : "يعود الدعم"} نحو ${dd(v.ret)} (ثقة ${v.ret_conf || "منخفضة"})`;
-      } else t += "، ولا عودة للدعم في مدى التوقع الموثوق";
-    }
-    $("tvStripLine").textContent = t + ".";
-  }
 
   function mjoPhase() {
     // the phase chart IS the doctor's wheel (Fahad 11 Dec 2026 chose «عجلة مؤشر الدكتور» as the one reference)
@@ -3738,24 +3587,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     }
   }
 
-  // Arabia's precipitable water, moved from the warm-event card to «الرطوبة» under the table (Fahad, 20 Nov 2026)
-  function pwMapCard() {
-    const st = M.st, days = st.days || [];
-    const show = (k) => {
-      const url = `${CL}fig/pw_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
-      $("pwFig").src = url; $("pwFigLink").href = url;
-      $("pwDayLabel").textContent = days[k] ? dayLab(days[k]) : "";
-      const lg = (st.figs || {}).pw;
-      if (!lg) { $("pwLegend").innerHTML = ""; return; }
-      const grad = lg.stops.map((x) => `${x.c} ${(x.p * 100).toFixed(1)}%`).join(", ");
-      $("pwLegend").innerHTML = legendHTML(lg);
-    };
-    $("pwDay").max = Math.max(0, days.length - 1);
-    if (!pwMapCard.done) { $("pwDay").value = todayIdx(days); pwMapCard.done = true; }
-    $("pwDay").oninput = (e) => show(+e.target.value);
-    $("pwDay")._tOf = (i) => days[i] && days[i] + "T15";
-    show(+$("pwDay").value || 0);
-  }
 
   // the day and date written over every map that has a day slider, kept in step with the slider and the play button
   // (Fahad, 20 Nov 2026: «أي خريطة فيها تشغيل أيام في اعلى الصورة اكتب التاريخ واليوم»)
@@ -3794,12 +3625,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     ? `الرياح فيها من النموذج الألماني والطاقة من ${r.src === "gfs" ? "الأمريكي" : "الأوروبي"}`
     : `من ${r && r.src === "gfs" ? "النموذج الأمريكي" : "النموذج الأوروبي"}`;
   const MAP_BOX = {
-    twDayLabel: () => ["عائلة روسبي عند ٢٠٠ هكتوباسكال — النموذج الأمريكي", "المرجاني فوق المملكة يدعم الأمطار، والفيروزي يكبتها"],
-    keDayLabel: () => ["موجات كلفن عند ٢٠٠ هكتوباسكال — النموذج الأمريكي", "المرجاني فوق المملكة يدعم الأمطار، والفيروزي يكبتها"],
-    beltDayLabel: () => ["اللوحة الاستوائية الشاملة — النموذج الأمريكي", "حول الأرض من ٣٥ جنوبًا إلى ٣٥ شمالًا، والخطوط مراكز الموجات"],
-    mjofDayLabel: () => [($("mjofLayer").querySelector(".on") || {}).dataset?.l === "mjop"
-      ? "الأمطار المرتبطة بالتذبذب — النموذج الأمريكي" : "مكوّن التذبذب المعزول عند ٨٠٠ هكتوباسكال — النموذج الأمريكي",
-      "المرجاني يدعم الأمطار والفيروزي يكبتها، فانظر إلى لون المملكة"],
     waveDayLabel: () => ["موجات روسبي عند ٥٠٠ هكتوباسكال — النموذج الأمريكي", "الفيروزي أخدود منخفض والمرجاني مرتفع، والأسهم اتجاه الرياح"],
     // the river and its storm chance follow the model named in mjo.json (Fahad, 19 Dec 2026: rivers from ICON alone)
     rivDayLabel: () => [`النهر الجوي — ${RIV_MODEL()}`, ""],
@@ -3807,7 +3632,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     meetDayLabel: () => ["لقاء الأخدود بالرطوبة — النموذج الأوروبي", ""],
     airDayLabel: () => ["حركة الهواء — النموذج الأوروبي", ""],
     rstDayLabel: () => [`العواصف الرعدية على مسار النهر — ${RIV_MODEL()}`, ""],
-    pwDayLabel: () => [`رطوبة الجزيرة العربية — النموذج ${M.st && M.st.pw_model === "ecmwf" ? "الأوروبي" : "الأمريكي"}`, "الماء القابل للهطول نسبة إلى معدله: الأخضر والأزرق أرطب من المعتاد"],
   };
   function dayBadges() {
     document.querySelectorAll('#p-mjo span[id$="DayLabel"]').forEach((lab) => {
@@ -3901,20 +3725,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     });
   }
 
-  function mjoMap() {
-    if (!M.st) return;
-    if (!M.bound) {
-      M.bound = true;
-      document.querySelectorAll("#mjoLayer button").forEach((b) => b.onclick = () => {
-        document.querySelectorAll("#mjoLayer button").forEach((x) => x.classList.toggle("on", x === b));
-        M.layer = b.dataset.l; mjoShow();
-      });
-      $("mjoDay").oninput = (e) => { M.day = +e.target.value; mjoShow(); };
-    }
-    $("mjoDay").max = (M.st.days || []).length - 1;
-    if (!M.dayInit) { M.dayInit = true; M.day = todayIdx(M.st.days); $("mjoDay").value = M.day; }
-    mjoShow();
-  }
 
   // the Kingdom maps (Fahad, 17 Nov 2026): humidity at 700 and 500 hPa, where the surface winds meet with the surface
   // lows, and the 500 hPa temperature; GFS alone, 12 UTC (3 PM Makkah) of each day
@@ -4130,115 +3940,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     show();
   }
 
-  // the winds at 700 and 500 hPa over the Kingdom (Fahad, 18 Nov 2026): the speed map comes from the nightly run, the
-  // arrows are drawn here from ksa_wind.bin (0.5 deg, u and v), one every ~34 screen pixels, so zooming in shows more
-  const KW = { lay: "7", z: 0, pt: null, data: null };
-  const KW_DIRS = ["شمالية", "شمالية شرقية", "شرقية", "جنوبية شرقية", "جنوبية", "جنوبية غربية", "غربية", "شمالية غربية"];
-  function kwAt(k, lev, lat, lon) {
-    const W = M.st.ksa.wind, D = KW.data; if (!D) return null;
-    const fy = (W.lat0 - lat) / W.d, fx = (lon - W.lon0) / W.d;
-    if (fy < 0 || fx < 0 || fy > W.ny - 1 || fx > W.nx - 1) return null;
-    const j = Math.min(W.ny - 2, Math.floor(fy)), i = Math.min(W.nx - 2, Math.floor(fx)), ty = fy - j, tx = fx - i;
-    const c0 = lev === "7" ? 0 : 2, at = (c, jj, ii) => D[((k * 4 + c) * W.ny + jj) * W.nx + ii] * W.scale;
-    const bil = (c) => (at(c, j, i) * (1 - tx) + at(c, j, i + 1) * tx) * (1 - ty) + (at(c, j + 1, i) * (1 - tx) + at(c, j + 1, i + 1) * tx) * ty;
-    return [bil(c0), bil(c0 + 1)];
-  }
-  function kwDraw() {
-    const cv = $("kwArrows"), inner = $("kwInner"), K = M.st && M.st.ksa;
-    if (!K || !K.wind || !KW.data) return;
-    const Wd = inner.clientWidth, Hd = $("kwFig").clientHeight || inner.clientHeight; if (!Wd || !Hd) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = Math.round(Wd * dpr); cv.height = Math.round(Hd * dpr); cv.style.height = Hd + "px";
-    const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, Wd, Hd);
-    if (K.baked) return;   // the arrows are drawn in the pictures (our identity, 17 Dec 2026)
-    const [w, e, s, n] = K.extent || [33, 57.5, 14, 33.5], k = kwCard.at ? kwCard.at().k : +$("kwDay").value || 0, top = KW.lay === "7" ? 20 : 35;
-    const S = 34;
-    c.lineCap = "round"; c.lineJoin = "round";
-    for (let y = S / 2; y < Hd; y += S) for (let x = S / 2; x < Wd; x += S) {
-      if (CARDED(K) && ((x > Wd * 0.45 && y < Hd * 0.18) || (x < Wd * 0.45 && y > Hd * 0.86))) continue;   // title and legend boxes of the picture
-      const lat = n - (y / Hd) * (n - s), lon = w + (x / Wd) * (e - w), uv = kwAt(k, KW.lay, lat, lon); if (!uv) continue;
-      const sp = Math.hypot(uv[0], uv[1]); if (sp < 0.5) continue;
-      const dx = uv[0] / Math.cos(lat * Math.PI / 180), dy = -uv[1], m = Math.hypot(dx, dy);
-      const L = S * (0.38 + 0.42 * Math.min(1, sp / top)), ux = dx / m, uy = dy / m;
-      const x0 = x - ux * L / 2, y0 = y - uy * L / 2, x1 = x + ux * L / 2, y1 = y + uy * L / 2, h = 5.5;
-      const path = () => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1);
-        c.moveTo(x1 - ux * h - uy * h * 0.6, y1 - uy * h + ux * h * 0.6); c.lineTo(x1, y1); c.lineTo(x1 - ux * h + uy * h * 0.6, y1 - uy * h - ux * h * 0.6); };
-      path(); c.strokeStyle = "rgba(10,14,20,.75)"; c.lineWidth = 3.4; c.stroke();
-      path(); c.strokeStyle = "#ffffff"; c.lineWidth = 1.5; c.stroke();
-    }
-  }
-  function kwTapText() {
-    if (!KW.pt) return;
-    const K = M.st.ksa, [fx, fy] = KW.pt, at = kwCard.at ? kwCard.at() : { k: +$("kwDay").value || 0, h: 15 };
-    const g_ = picToMap((K.box || {})["kw" + KW.lay], K.extent || [33, 57.5, 14, 33.5], fx, fy);
-    if (!g_) { $("kwCoord").hidden = true; return; }
-    const lon = g_.lon, lat = g_.lat, k = at.k;
-    const r = (a) => AR_DIG(Math.round(a));
-    SND_AT.kw = () => ({ d: K.days[k], h: at.h }); sndTap("kw", lat, lon);
-    let wind = "";
-    // the tap values are the day's 3 PM winds (ksa_wind.bin): read only on the 3 PM frame
-    for (const lev of (at.h === 15 ? ["7", "5"] : [])) {
-      const uv = kwAt(k, lev, lat, lon); if (!uv) continue;
-      const sp = Math.hypot(uv[0], uv[1]), from = KW_DIRS[Math.round((((Math.atan2(-uv[0], -uv[1]) * 180 / Math.PI) + 360) % 360) / 45) % 8];
-      wind += `<div>الرياح عند ${lev === "7" ? "٧٠٠" : "٥٠٠"}: <b>${sp < 1 ? "هادئة" : `${from} ${r(sp)} م/ث`}</b></div>`;
-    }
-    const txt = `${lat.toFixed(4)}, ${lon.toFixed(4)}`, box = $("kwCoord"); box.hidden = false;
-    box.innerHTML = `<span><div>خط العرض <b>${AR_DIG(lat.toFixed(2))}</b> شمالًا، خط الطول <b>${AR_DIG(lon.toFixed(2))}</b> شرقًا</div>${wind}</span><button type="button">نسخ</button>`;
-    box.querySelector("button").onclick = async (e2) => {
-      try { await navigator.clipboard.writeText(txt); e2.target.textContent = "نُسخت"; } catch (_) { e2.target.textContent = "تعذّر النسخ"; }
-      setTimeout(() => { e2.target.textContent = "نسخ"; }, 1500);
-    };
-  }
-  function kwSetup() {
-    if (kwSetup.done) return; kwSetup.done = true;
-    const LV = [1, 1.5, 2, 3], sc = $("kwScroll"), inner = $("kwInner"), img = $("kwFig");
-    const zoom = (d) => {
-      const nz = Math.max(0, Math.min(LV.length - 1, KW.z + d)); if (nz === KW.z) return;
-      const cx = (sc.scrollLeft + sc.clientWidth / 2) / sc.scrollWidth, cy = (sc.scrollTop + sc.clientHeight / 2) / sc.scrollHeight;
-      if (KW.z === 0) sc.style.height = sc.clientHeight + "px";
-      KW.z = nz; inner.style.width = LV[KW.z] * 100 + "%"; inner.dataset.z = KW.z;
-      if (KW.z === 0) sc.style.height = "";
-      const fx = KW.pt ? KW.pt[0] : cx, fy = KW.pt ? KW.pt[1] : cy;
-      sc.scrollLeft = fx * sc.scrollWidth - sc.clientWidth / 2; sc.scrollTop = fy * sc.scrollHeight - sc.clientHeight / 2;
-      $("kwIn").disabled = KW.z === LV.length - 1; $("kwOut").disabled = KW.z === 0;
-      kwDraw();
-    };
-    $("kwIn").onclick = () => zoom(1); $("kwOut").onclick = () => zoom(-1);
-    img.addEventListener("load", kwDraw);
-    if (window.ResizeObserver) new ResizeObserver(() => kwDraw()).observe(inner);
-    img.addEventListener("click", (ev) => {
-      const r = img.getBoundingClientRect(), fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
-      if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
-      KW.pt = [fx, fy];
-      const pin = $("kwPin"); pin.hidden = false; pin.style.left = fx * 100 + "%"; pin.style.top = fy * 100 + "%";
-      kwTapText();
-    });
-    document.querySelectorAll("#kwLayer button").forEach((b) => b.onclick = () => {
-      document.querySelectorAll("#kwLayer button").forEach((x) => x.classList.toggle("on", x === b));
-      KW.lay = b.dataset.l; kwShow();
-    });
-    $("kwDay").oninput = kwShow;
-  }
-  // the winds every 3 hours (Fahad 17 Dec 2026: «اعد حركة 3 ساعات لخرائط الرطوبة والرياح»): frames kw7h/kw5h_KK_HH.webp
-  // at the hours of the humidity frames (K.hrs entries carrying t.kw7); the day's 3 PM picture when there are none
-  const kwFrames = (K) => { const F = []; (K.hrs || []).forEach((hs, k) => (hs || []).forEach((o) => { if (o.t && o.t.kw7 != null) F.push({ k, h: o.h, o }); })); return F; };
-  function kwShow() {
-    const st = M.st, K = st.ksa, KF = kwFrames(K), i = +$("kwDay").value || 0, fr = KF.length ? KF[i] || KF[0] : null;
-    const k = fr ? fr.k : i, kd = "kw" + KW.lay, hp = (n) => String(n).padStart(2, "0");
-    $("kwFig").src = fr ? `${CL}fig/${kd}h_${hp(k)}_${hp(fr.h)}.webp?v=${encodeURIComponent(st.updated)}`
-      : `${CL}fig/${kd}_${hp(k)}.png?v=${encodeURIComponent(st.updated)}`;
-    if (fr && KF[i + 1]) { const n = KF[i + 1], im = new Image(); im.src = `${CL}fig/${kd}h_${hp(n.k)}_${hp(n.h)}.webp?v=${encodeURIComponent(st.updated)}`; }
-    const d = K.days[k];
-    $("kwDayLabel").textContent = d ? dayLab(d) + (fr ? `، ${fr.h === 0 ? "" : "الساعة "}${HR_LAB[fr.h]}` : "، الساعة ٣ عصرًا") : "";
-    $("kwLegend").innerHTML = st.figs && st.figs[kd] && !CARDED(K) ? legendHTML(st.figs[kd]) : "";
-    $("kwLegend").hidden = CARDED(K);
-    $("kwHint").textContent = fixModel(KW.lay === "7"
-      ? "الرياح عند ٧٠٠ هكتوباسكال (نحو ٣ كم فوق سطح البحر) من توقع جي إف إس. هذه الطبقة توجّه السحب الركامية وتنقل الرطوبة إلى المرتفعات."
-      : "الرياح عند ٥٠٠ هكتوباسكال (نحو ٥٫٥ كم) من توقع جي إف إس. هذه الطبقة تُظهر مسار الأخاديد والمنخفضات العلوية وتوجّه السحب العميقة.", { model: K.wind_model || K.model })
-      + (K.baked ? " الأسهم تشير إلى الجهة التي تهب نحوها الرياح، وطولها يزيد مع سرعتها، والألوان والخطوط سرعة الرياح كل ٥ م/ث، والأعمدة تحت الخريطة سرعتها فوق المدن." + (fr ? " الخريطة كل ٣ ساعات؛ اضغط ▶ لتتحرك." : "") + " كبّر الخريطة والمس أي موضع لترى إحداثياته، وفي الثالثة عصرًا اتجاه الرياح وسرعتها فيه."
-        : " الأسهم تشير إلى الجهة التي تهب نحوها الرياح، وطولها يزيد مع سرعتها، والألوان والخطوط سرعة الرياح كل ٥ م/ث. كبّر الخريطة فتظهر أسهم أكثر في المنطقة التي تنظر إليها، والمس أي موضع لترى إحداثياته واتجاه الرياح وسرعتها فيه.");
-    kwDraw(); kwTapText(); dvShow("kwCard");
-  }
   // the temperature over the Kingdom in its own card (Fahad 17 Dec 2026: «أضف بجانب خريطة الحرارة على 500 الحرارة
   // السطحية وخذها من الأوروبي ايضا واعزلها في تبويب منفصل عن الرطوبة وكل 3 ساعات ايضا»): 2 m and 500 hPa, ECMWF,
   // frames kt2h/kt5h_KK_HH.webp at the run's steps (ksa.hrs), the day's 3 PM picture when a day has no frames
@@ -4320,33 +4021,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("ktDay").oninput = show;
     $("ktDay")._tOf = (i) => { if (KF.length) { const f = KF[i]; return f && K.days[f.k] + "T" + String(f.h).padStart(2, "0"); } return K.days[i] && K.days[i] + "T15"; };
     show();
-  }
-  async function kwCard() {
-    const st = M.st, K = st.ksa;
-    $("kwCard").hidden = !(K && K.wind && K.days && K.days.length);
-    if ($("kwCard").hidden) return;
-    kwSetup();
-    if (!CARDED(K)) kmapNames($("kwInner"), K.extent || [33, 57.5, 14, 33.5]);
-    const KF = kwFrames(K);
-    kwCard.at = () => { if (KF.length) { const f = KF[+$("kwDay").value] || KF[0]; return { k: f.k, h: f.h }; } return { k: +$("kwDay").value || 0, h: 15 }; };
-    $("kwDay").max = KF.length ? KF.length - 1 : Math.max(0, K.days.length - 1);
-    $("kwDay")._tOf = (i) => { if (KF.length) { const f = KF[i]; return f && K.days[f.k] + "T" + String(f.h).padStart(2, "0"); } return K.days[i] && K.days[i] + "T15"; };
-    if (!kwCard.done) {
-      const t0 = todayIdx(K.days);
-      if (KF.length) {   // today's frame nearest the hour now (Makkah)
-        let i = Math.max(0, KF.findIndex((f) => f.k >= t0));
-        if (K.days[t0] === todayISO()) { const H = new Date(Date.now() + 3 * 3600e3).getUTCHours(); while (KF[i + 1] && KF[i + 1].k === t0 && KF[i + 1].h <= H) i++; }
-        $("kwDay").value = i;
-      } else $("kwDay").value = t0;
-      kwCard.done = true;
-    }
-    if (!KW.data || KW.v !== st.updated) {
-      try {
-        const r = await fetch(`${CL}${K.wind.file}?v=${encodeURIComponent(st.updated)}`);
-        KW.data = new Int16Array(await r.arrayBuffer()); KW.v = st.updated;
-      } catch (e) { KW.data = null; }
-    }
-    kwShow();
   }
 
   // where the afternoon winds collide around Taif (Fahad, 17 Nov 2026): the Al-Hada / Ash-Shafa edge or east and
@@ -4653,38 +4327,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         : "<div>لا تتوفر بيانات لهذا اليوم.</div>";
     });
   }
-  // the atmospheric river from the Arabian Sea, ECMWF only (Fahad, 22 Nov 2026: «النهر المتدفق بلون مميز يتحرك بتقدم
-  // الأيام بدون أسهم»): one picture per day (riv_KK.png), the day's line and the first arrival; only the shown day and
-  // the next one are fetched (never all frames at once)
-  // Arabian Sea tropical systems (Fahad, 2 Dec 2026: «هذا احد اهم المؤثرات ع طقس الجزيرة.. مثله مثل الاخاديد»):
-  // tropic.py reads GFS and ECMWF each alone every cycle; the card shows the tracks map, one line per model and a table
-  function tropCard() {
-    const st = M.st || {}, T = st.tc;
-    const ok = !!(T && T.models && (T.models.gfs || T.models.ecmwf));
-    $("tropCard").hidden = !ok;
-    const tab = document.querySelector('#mjoTabs [data-s="trop"]'); if (tab) tab.hidden = !ok;
-    if (!ok) return;
-    if (T.fig) $("tropFig").src = `${CL}fig/tc_00.png?v=${encodeURIComponent(T.updated || st.updated)}`;
-    $("tropFig").parentElement.hidden = !T.fig;
-    const any = ["gfs", "ecmwf"].some((m) => T.models[m] && (T.models[m].systems || []).some((s) => s.tropical));
-    $("tropChip").textContent = T.alert ? T.alert.replace(/\.?$/, ".") : any ? "حالة مدارية في التوقع، بعيدة عن الجزيرة حتى الآن" : "لا حالة مدارية في بحر العرب خلال ١٥ يومًا";
-    $("tropChip").className = "osc-chip " + (T.alert || any ? "on" : "off");
-    const L = T.lines || {};
-    $("tropNow").innerHTML = ["gfs", "ecmwf"].filter((m) => L[m]).map((m) => `<div>${L[m]}</div>`).join("") + (T.joint ? `<div><b>${T.joint}</b></div>` : "");
-    const NAME = { gfs: "الأمريكي", ecmwf: "الأوروبي" };
-    const CLS = ["منطقة ضغط منخفض", "منخفض مداري", "منخفض مداري عميق", "عاصفة مدارية", "عاصفة مدارية شديدة", "إعصار", "إعصار شديد جدًا", "إعصار فائق"];
-    const dd = (t) => fmtDayD.format(dOf(new Date(Date.parse(t + ":00:00Z") + 3 * 3600e3).toISOString().slice(0, 10)));
-    const rows = [];
-    for (const m of ["gfs", "ecmwf"]) {
-      for (const s of ((T.models[m] || {}).systems || []).filter((x) => x.tropical).slice(0, 2)) {
-        const nr = ["oman", "yemen", "jazan"].map((k) => s.near[k] ? `${s.near[k].name} ${num(s.near[k].km)} كم` : "").filter(Boolean).join("، ");
-        const wet = (s.ksa || []).map((x) => x.name + (x.heavy ? " (قد تكون غزيرة)" : "")).join("، ") || "لا تصل رطوبتها مع رفع";
-        rows.push(`<tr><td>${NAME[m]}</td><td>${dd(s.start)}</td><td>${CLS[s.peak.cls]}، ${num(Math.round(s.peak.p))} هكتوباسكال، ${num(s.peak.kt)} عقدة، ${dd(s.peak.t)}</td><td>${nr}</td><td>${wet}</td></tr>`);
-      }
-    }
-    $("tropTblWrap").hidden = !rows.length;
-    $("tropTbl").innerHTML = rows.length ? `<thead><tr><th>النموذج</th><th>التكوّن</th><th>الذروة</th><th>أقرب اقتراب</th><th>الأمطار في السعودية</th></tr></thead><tbody>${rows.join("")}</tbody>` : "";
-  }
 
   // the explanation under the map names the shown model (the page's text is written for the German one)
   const RIV_H0 = {};
@@ -4732,7 +4374,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         if (rows[k + 1]) { const n = new Image(); n.src = url(k + 1); }
       }
       $("rivDayLabel").textContent = r.d ? dayLab(r.d) : "";
-      txRivAt(r.d);
       const fut = r.d && r.d > todayISO() ? " (توقع)" : "";
       $("rivNow").hidden = true;   // the verdict box under the map carries the day's line (16 Dec 2026)
       $("rivNow").innerHTML = (r.text ? `<div><b>${r.text}${fut}.</b></div>` : "<div>لا تتوفر بيانات لهذا اليوم.</div>")
@@ -5043,13 +4684,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // "after 3 days" with the Arabic number agreement
   function after(k) { return k === 1 ? "بعد يوم" : k === 2 ? "بعد يومين" : k <= 10 ? `بعد ${num(k)} أيام` : `بعد ${num(k)} يومًا`; }
 
-  // the upper (200 hPa) warm/cold event map was removed on 25 Nov 2026 (Fahad, after Dr. Khalid: «نحتاج فقط السطحية»);
-  // the low-level event and its convective energy are two tabs, each with its own map
-  const LW_HINT = "الحدث الدافئ والبارد قرب الأرض: حرارة الهواء ورطوبته معًا عند ٢ متر و٨٠٠ هكتوباسكال مقارنة بمعدل التاريخ (٢٠٢١-٢٠٢٥)، الثالثة عصرًا. الأحمر بيئة تهيئ للحمل العميق، والأزرق حدث بارد يكبته، والخطوط البيضاء الرياح عند ٨٠٠ هكتوباسكال. اختُبر على ٣٨٢ يومًا حول مكة وتهامة والطائف: في الحدث البارد (١ سالب أو أقل) لم يبلغ المطر ٢٠ ملم في أي يوم، فهو يلغي المطر في التقرير، أما الدافئ فمعزز يرفع الثقة مع المكونات الأخرى ولا يصنع مطرًا وحده. المس أي موضع لترى خط العرض وخط الطول.";
-  const LWD_HINT = "تغير مؤشر الحدث الدافئ والبارد قرب الأرض خلال ٢٤ ساعة حتى الثالثة عصرًا. المرجاني اشتداد الحدث الدافئ أو ضعف البارد، والفيروزي العكس.";
-  const LWE_HINT = "طاقة الحمل في الحدث: مؤشر الحدث الدافئ والبارد قرب الأرض مضروبًا في جذر طاقة عدم الاستقرار (من ١٨٠ هكتوباسكال فوق الأرض إلى سطحها)، الثالثة عصرًا. الأحمر الداكن حدث دافئ معه طاقة عالية، أي هواء مهيأ للحمل العميق، والأزرق حدث بارد يكبت الحمل مهما كانت الطاقة. في اختبارنا لم تُضف الطاقة إلى المؤشر وحده إلا قليلًا، فهي تبيّن أين تتركز الطاقة داخل الحدث الدافئ. المس أي موضع لترى خط العرض وخط الطول.";
-  // the index of a page day in the low-level event's own list of days
-  const lwIdx = (st, k) => { const lw = st.lowwarm; const i = lw && lw.days ? lw.days.indexOf((st.days || [])[k]) : -1; return String(Math.max(0, i)).padStart(2, "0"); };
   // the dark regional maps (Fahad, 3 Dec 2026): on once the server draws them (its colour keys come with them)
   const darkMaps = (st) => !!(st && st.figs && st.figs.lw);
   // the verdict line above a map: a coloured dot (blue supports rain, orange holds it back, grey neutral) and a sentence
@@ -5061,53 +4695,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     if (text) el.innerHTML = `<i class="${tone || "mid"}"></i><span>${text}${sub ? `<small>${sub}</small>` : ""}</span>`;
   }
   const arList = (a) => a.length <= 1 ? a.join("") : a.slice(0, -1).join("، ") + " و" + a[a.length - 1];
-  // the low-level event over the Kingdom's regions on a day: warm (1 or more) and cold (-1 or less)
-  function lwVerdict(st, k, lay) {
-    const lw = st.lowwarm, R = lw && lw.regions;
-    const i = lw && lw.days ? lw.days.indexOf((st.days || [])[k]) : -1;
-    if (!R || i < 0) return mapVerdict("lwV", "", "");
-    const val = (n) => lay === "lwd" ? (i > 0 && R[n][i - 1] != null ? R[n][i] - R[n][i - 1] : null) : R[n][i];
-    const names = Object.keys(R).filter((n) => val(n) != null);
-    const lim = lay === "lwd" ? 0.8 : 1;
-    const up = names.filter((n) => val(n) >= lim).sort((a, b) => val(b) - val(a));
-    const dn = names.filter((n) => val(n) <= -lim).sort((a, b) => val(a) - val(b));
-    const cut = (a) => a.length > 4 ? arList(a.slice(0, 3).concat([`${num(a.length - 3)} مناطق أخرى`])) : arList(a);
-    if (lay === "lwd") {
-      if (!up.length && !dn.length) return mapVerdict("lwV", "mid", "لا تغير يذكر فوق المملكة خلال ٢٤ ساعة");
-      return mapVerdict("lwV", up.length >= dn.length ? "dry" : "wet",
-        up.length ? `يشتد الدفء فوق ${cut(up)}` : `يزداد البرود فوق ${cut(dn)}`,
-        up.length && dn.length ? `ويزداد البرود فوق ${cut(dn)}` : "");
-    }
-    if (!up.length && !dn.length) return mapVerdict("lwV", "mid", "محايد فوق المملكة: لا حدث دافئ ولا بارد");
-    if (up.length) return mapVerdict("lwV", "dry", `حدث دافئ فوق ${cut(up)}`, dn.length ? `وحدث بارد فوق ${cut(dn)}` : "");
-    return mapVerdict("lwV", "wet", `حدث بارد فوق ${cut(dn)}`, "");
-  }
-  // a card taken off the page (data-sec="off") loads no picture: since 30 Dec 2026 the nightly run does not draw them
-  const offCard = (id) => $(id).dataset.sec === "off";
-  function mjoShow() {
-    const st = M.st, k = M.day, lay = M.layer;
-    const lw = st.lowwarm && st.lowwarm.days && st.lowwarm.days.length ? st.lowwarm : null;
-    $("lwCard").hidden = !lw;
-    if (!lw || offCard("lwCard")) return;
-    const url = `${CL}fig/${lay}_${lwIdx(st, k)}.png?v=${encodeURIComponent(st.updated)}`;
-    $("mjoFig").src = url; $("mjoFigLink").href = url;
-    $("mjoHint").textContent = lay === "lwd" ? LWD_HINT : LW_HINT;
-    const dk = darkMaps(st);
-    $("mjoFigWrap").classList.toggle("dk", dk); $("mjoFigWrap").classList.toggle("lw-mid", !dk);
-    lwVerdict(st, k, lay);
-    $("lwLegend").hidden = !(dk && st.figs[lay]);
-    if (dk && st.figs[lay]) $("lwLegend").innerHTML = legendHTML(st.figs[lay]);
-    // the 800 hPa streamlines on their own see-through picture, shown on request (Fahad, 3 Dec 2026)
-    $("lwTools").hidden = !dk;
-    const fl = $("lwFlowImg"), on = dk && !!M.lwFlow;
-    $("lwFlow").setAttribute("aria-pressed", on ? "true" : "false");
-    $("lwFlow").textContent = on ? "إخفاء خطوط الرياح" : "إظهار خطوط الرياح";
-    $("lwFlow").onclick = () => { M.lwFlow = !M.lwFlow; mjoShow(); };
-    fl.hidden = !on;
-    if (on) fl.src = `${CL}fig/lwf_${lwIdx(st, k)}.png?v=${encodeURIComponent(st.updated)}`;
-    const d = st.days[k];
-    $("mjoDayLabel").textContent = d ? dayLab(d) : "";
-  }
 
 
   // the warm pool around the globe (Fahad, 11 Dec 2026, after Dr. Khalid's two SCORPION maps: the warm/cold event index
@@ -5372,29 +4959,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("poolWheelRead").textContent = W.read || "";
   }
 
-  // the convective energy of the event, its own tab (Fahad, 25 Nov 2026); maps fig/lwe_KK.png from that night on
-  function lweCard() {
-    const st = M.st, days = st.days || [];
-    const lw = st.lowwarm && st.lowwarm.days && st.lowwarm.days.length ? st.lowwarm : null;
-    const have = !!(lw && (lw.energy || (st.fig_count && st.fig_count.lwe)));
-    $("lweCard").hidden = !have;
-    if (!have || offCard("lweCard")) return;
-    $("lweHint").textContent = LWE_HINT;
-    const show = () => {
-      const k = +$("lweDay").value || 0;
-      const url = `${CL}fig/lwe_${lwIdx(st, k)}.png?v=${encodeURIComponent(st.updated)}`;
-      $("lweFig").src = url; $("lweFigLink").href = url;
-      const dk = darkMaps(st);
-      $("lweFigWrap").classList.toggle("dk", dk); $("lweFigWrap").classList.toggle("lw-mid", !dk);
-      $("lweLegend").hidden = !(dk && st.figs.lwe);
-      if (dk && st.figs.lwe) $("lweLegend").innerHTML = legendHTML(st.figs.lwe);
-      $("lweDayLabel").textContent = days[k] ? dayLab(days[k]) : "";
-    };
-    $("lweDay").max = Math.max(0, days.length - 1);
-    if (!lweCard.init) { lweCard.init = true; $("lweDay").value = todayIdx(days); }
-    $("lweDay").oninput = show;
-    show();
-  }
 
   // Rossby waves at 500 hPa: daily figure, and the troughs near the Kingdom
   function legendHTML(lg) {
@@ -5615,22 +5179,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     zoomOpen(img.currentSrc || img.src, img);
   });
 
-  function firCard() {
-    const st = M.st || {}, F = st.fir;
-    const ok = !!(F && F.mjo && F.mjo.track && F.mjo.track.length);
-    $("firCard").hidden = !ok;
-    if (!ok) return;
-    $("firMjo").innerHTML = OSC.firChart(F.mjo);
-    $("firOlr").innerHTML = F.olr && F.olr.track ? OSC.firChart(F.olr) : "";
-    const SEC = { E1: "القطاع الشرقي الأول (الطوران ٣ و٤)", E2: "القطاع الشرقي الثاني (الطوران ٥ و٦)", W1: "القطاع الغربي الأول (الطوران ٧ و٨)", W2: "القطاع الغربي الثاني (الطوران ١ و٢)" };
-    const dd = (d) => fmtDayD.format(dOf(d));
-    const lonT = (l) => l <= 180 ? `${num(Math.round(l))} شرقًا` : `${num(Math.round(360 - l))} غربًا`;
-    const line = (x, nm) => `<div><b>${nm}:</b> ${SEC[x.sector]} منذ ${dd(x.since)}، والنشاط عند نحو ${lonT(x.lon)}، بقوة ${x.amp >= x.median ? "فوق" : "دون"} المعتاد.</div>`;
-    $("firNow").innerHTML = line(F.mjo, "موجة التذبذب") + (F.olr && F.olr.sector ? line(F.olr, "السحب") : "") + `<div>آخر يوم محسوب: ${dd(F.mjo.edge)}.</div>`;
-    const sup = F.mjo.sector[0] === "W", hs = F.mjo.half_since || F.mjo.since;
-    $("firWin").textContent = sup ? `موجة التذبذب في القطاعين الغربيين الداعمين للمملكة منذ ${dd(hs)}. أي أخدود يمر خلاله فرصته أعلى من المعتاد.` : `موجة التذبذب في القطاعين الشرقيين الكابحين منذ ${dd(hs)}.`;
-    $("firWin").className = "osc-chip " + (sup ? "on" : "off"); $("firWin").hidden = false;
-  }
 
 
   // «النوافذ الأسبوعية» (weekly.py; Fahad, 9 Dec 2026): weeks 2-4 of the GEFS 35-day run x the MJO projection
@@ -5660,197 +5208,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     $("wkChip").textContent = chip; $("wkChip").className = "osc-chip " + (best.p >= 45 ? "on" : "off"); $("wkChip").hidden = false;
   }
 
-  function olrCard() {
-    const st = M.st || {};
-    const ok = !!st.olr;
-    $("olrCard").hidden = !ok;
-    if (!ok || offCard("olrCard")) return;
-    const days = st.olr.days || [st.olr.t1];
-    const mk = (t) => new Date(Date.parse(t) + 3 * 3600e3).toISOString().slice(0, 10);   // Makkah date of the window end
-    const show = () => {
-      const k = Math.min(+$("olrDay").value || 0, days.length - 1);
-      const url = `${CL}fig/olr_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
-      $("olrFig").src = url; $("olrLink").href = url;
-      $("olrDayLabel").textContent = (k === 0 ? "آخر ٢٤ ساعة، " : "متوقع، ") + dayLab(mk(days[k]));
-    };
-    $("olrTime").hidden = days.length < 2;
-    $("olrDay").max = days.length - 1;
-    $("olrDay").oninput = show;
-    $("olrDay")._tOf = (i) => days[i] && mk(days[i]) + "T12";
-    show();
-  }
 
-  function mjofCard() {
-    const st = M.st, m = st.mjof;
-    $("mjofCard").hidden = !m;
-    if (!m || offCard("mjofCard")) return;
-    // the verdict over the Kingdom on the day shown: the component's mean over the Kingdom against its usual size
-    // (z_ref, the spread of the past days), and the rain linked to it
-    const mjofVerdict = (k) => {
-      const i = m.days.indexOf((st.days || [])[k]);
-      if (i < 0) return mapVerdict("mjofV", "", "");
-      if ((M.mjofLayer || "mjoz") === "mjop") {
-        const r = m.r_ksa && m.r_ksa[i];
-        if (r == null) return mapVerdict("mjofV", "", "");
-        // against its usual size over the Kingdom (the spread of the past days), like the component above
-        const past = m.r_ksa.slice(0, Math.max(1, m.days.indexOf(m.t0))).filter((v) => v != null);
-        const mu = past.reduce((a, b) => a + b, 0) / past.length;
-        const rref = Math.max(0.05, Math.sqrt(past.reduce((a, b) => a + (b - mu) ** 2, 0) / past.length));
-        const q = r / rref;
-        return mapVerdict("mjofV", q >= 0.3 ? "rain" : q <= -0.3 ? "dry" : "mid",
-          q >= 1 ? "فوق المملكة: زيادة واضحة في الأمطار بسبب التذبذب" : q >= 0.3 ? "فوق المملكة: زيادة طفيفة في الأمطار بسبب التذبذب"
-            : q <= -1 ? "فوق المملكة: نقص واضح في الأمطار بسبب التذبذب" : q <= -0.3 ? "فوق المملكة: نقص طفيف في الأمطار بسبب التذبذب"
-              : "فوق المملكة: لا أثر يذكر للتذبذب في الأمطار");
-      }
-      const z = m.z_ksa[i], ref = m.z_ref || 6;
-      if (z == null) return mapVerdict("mjofV", "", "");
-      const q = z / ref;
-      mapVerdict("mjofV", q <= -0.3 ? "wet" : q >= 0.3 ? "dry" : "mid",
-        q <= -1 ? "فوق المملكة: داعم قوي للأمطار" : q <= -0.3 ? "فوق المملكة: داعم ضعيف للأمطار"
-          : q >= 1 ? "فوق المملكة: كابح قوي للأمطار" : q >= 0.3 ? "فوق المملكة: كابح ضعيف للأمطار" : "فوق المملكة: محايد");
-    };
-    const days = st.days || [];
-    let lay = M.mjofLayer || "mjoz";
-    const show = () => {
-      const k = +$("mjofDay").value || 0, kk = String(k).padStart(2, "0");
-      const url = `${CL}fig/${lay}_${kk}.png?v=${encodeURIComponent(st.updated)}`;
-      $("mjofFig").src = url; $("mjofLink").href = url;
-      $("mjofWrap").classList.toggle("dk", darkMaps(st));
-      mjofVerdict(k);
-      const d = days[k];
-      $("mjofDayLabel").textContent = d ? dayLab(d) : "";
-      if (st.figs && st.figs[lay]) $("mjofLegend").innerHTML = legendHTML(st.figs[lay]);
-    };
-    document.querySelectorAll("#mjofLayer button").forEach((b) => b.onclick = () => {
-      document.querySelectorAll("#mjofLayer button").forEach((x) => x.classList.toggle("on", x === b));
-      lay = M.mjofLayer = b.dataset.l; show();
-    });
-    $("mjofDay").max = Math.max(0, days.length - 1);
-    if (!mjofCard.done) { $("mjofDay").value = todayIdx(days); mjofCard.done = true; }
-    $("mjofDay").oninput = show;
-    $("mjofDay")._tOf = (i) => days[i] && days[i] + "T12";
-    show();
-    // the line: last 60 days and the forecast; bars: share of the Kingdom with 5 mm or more (GFS first day)
-    const n = m.days.length, from = Math.max(0, n - 76);
-    const D = m.days.slice(from), Z = m.z_ksa.slice(from), C = m.cover.slice(from);
-    const W = 340, H = 150, L = 34, R = 6, T = 10, B = 22, iw = W - L - R, ih = H - T - B;
-    const zr = Math.max(10, ...Z.map((v) => Math.abs(v))), x = (i) => L + (i + 0.5) * iw / D.length;
-    const yz = (v) => T + ih / 2 - (v / zr) * ih / 2;
-    const cmax = Math.max(0.2, ...C.filter((v) => v != null));
-    const today = D.indexOf(days[0]);
-    let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="مكوّن التذبذب فوق المملكة ومساحة الأمطار">`;
-    C.forEach((c, i) => { if (c != null && c > 0) { const h = (c / cmax) * ih; g += `<rect x="${x(i) - 1.6}" y="${T + ih - h}" width="3.2" height="${h}" fill="var(--sea)" opacity=".35"/>`; } });
-    g += `<line x1="${L}" x2="${W - R}" y1="${yz(0)}" y2="${yz(0)}" stroke="currentColor" opacity=".3"/>`;
-    if (today >= 0) g += `<line x1="${x(today)}" x2="${x(today)}" y1="${T}" y2="${T + ih}" stroke="currentColor" stroke-dasharray="3 3" opacity=".5"/>`;
-    g += `<polyline fill="none" stroke="#2950d6" stroke-width="1.8" points="${Z.map((v, i) => `${x(i).toFixed(1)},${yz(v).toFixed(1)}`).join(" ")}"/>`;
-    [zr, 0, -zr].forEach((v) => { g += `<text x="${L - 4}" y="${yz(v) + 3}" font-size="9" text-anchor="end" fill="currentColor" opacity=".7">${v < 0 ? "−" + num(Math.round(-v)) : num(Math.round(v))}</text>`; });
-    D.forEach((d, i) => { if (+d.slice(8) === 1 || i === today) g += `<text x="${x(i)}" y="${H - 6}" font-size="9" text-anchor="middle" fill="currentColor" opacity=".7">${num(+d.slice(8))}/${num(+d.slice(5, 7))}</text>`; });
-    $("mjofChart").innerHTML = g + "</svg>";
-  }
 
-  // the tropical belt, as the reference engine draws it: four maps on one frame (warm/cold event, the MJO component,
-  // the Kelvin and the Rossby families of the 200 hPa velocity potential) with the same marker lines through them
-  function lonTxt(x) {
-    x = ((Math.round(x) % 360) + 360) % 360;
-    return x === 0 || x === 180 ? `${num(x)}°` : x < 180 ? `${num(x)}° شرقًا` : `${num(360 - x)}° غربًا`;
-  }
-  // the Kelvin and Rossby maps as in Dr Khalid's charts: a week of analyses and the forecast, one frame a day,
-  // each new frame faded in over the last so the waves move on smoothly
-  // two cards since 29 Dec 2026 (Fahad: «افصل كل واحدة لحالها، بحيث أن خريطة روسبي تتحرك لوحدها وكلفن لوحدها»): their
-  // sliders carry data-own, so the tab's shared time neither moves them nor follows them
-  function twCard() { twOne("twCard", "twDay", "twr"); twOne("keCard", "keDay", "twk"); }
-  function twOne(card, sl, kind) {
-    const st = M.st, t = st.twf, r = $(sl);
-    $(card).hidden = !t;
-    if (!t) return;
-    const n = t.days.length;
-    const url = (k) => `${CL}fig/${kind}_${String(k).padStart(2, "0")}.png?v=${encodeURIComponent(st.updated)}`;
-    const show = () => {
-      const k = +r.value || 0, d = t.days[k], sg = $(card).querySelector(".tw-stage");
-      const [a, b] = sg.querySelectorAll("img"), front = a.classList.contains("on") ? a : b.classList.contains("on") ? b : null;
-      const back = front === a ? b : a, u = url(k);
-      if (!front || front.dataset.u !== u) {
-        back.onload = () => { if (back.naturalWidth) sg.style.aspectRatio = `${back.naturalWidth} / ${back.naturalHeight}`; back.classList.add("on"); if (front) front.classList.remove("on"); };  // the stage takes the picture's own shape, so no empty strip at the side
-        back.dataset.u = u; back.src = u;
-      }
-      nearby([k - 1, k + 1].filter((i) => i >= 0 && i < n).map(url), $(card));
-      const dd = d ? dayDiff(d) : 0;
-      const lab = k <= t.t0 ? "تحليل" : dd === 0 ? "اليوم" : "توقع";   // t0 is the evening analysis of yesterday
-      $(sl + "Label").textContent = d ? `${lab}: ${fmtDayD.format(dOf(d))}` : "";
-    };
-    r.max = n - 1;
-    if (!r._set) { const ti = t.days.indexOf(todayISO()); r.value = ti >= 0 ? ti : t.t0; r._set = true; }
-    r.oninput = show;
-    r._tOf = (i) => t.days[i] && t.days[i] + "T12";
-    show();
-  }
-  function beltCard() {
-    const st = M.st, days = st.days || [];
-    // hidden on 14 Nov 2026 at Fahad's request: the maps are rebuilt one by one with him
-    const have = false && !!(st.figs && st.figs.kel && st.marks);
-    $("beltCard").hidden = !have;
-    if (!have) return;
-    // one chart of the four maps stacked, with their colour bars and the marker key inside (since 15 Nov 2026);
-    // the separate maps for older data
-    const stack = !!st.belt_stack;
-    const panels = stack ? [["belt", "اللوحة الاستوائية الشاملة: أربع خرائط بإطار واحد"]] : [["wc", "مؤشر الحدث الدافئ والبارد (جهد السرعة عند ٢٠٠ هكتوباسكال)"],
-      ["mjoz", "مكوّن التذبذب عند ٨٠٠ هكتوباسكال"],
-      ["kel", "موجات كلفن المتجهة شرقًا: جهد السرعة عند ٢٠٠ هكتوباسكال"],
-      ["ros", "عائلة روسبي المتجهة غربًا: جهد السرعة عند ٢٠٠ هكتوباسكال"]];
-    // the four maps scroll together, so the longitudes stay under each other; a button fits them to the width
-    $("beltPanels").innerHTML = `<div class="seg" id="beltZoom"><button data-z="wide" class="${M.beltFit ? "" : "on"}">مكبّرة (اسحب يمينًا ويسارًا)</button><button data-z="fit" class="${M.beltFit ? "on" : ""}">العالم كله</button></div>
-      <div class="figwrap belt-scroll${M.beltFit ? " fit" : ""}" dir="ltr">` +
-      panels.map(([k, t], i) => `<div class="belt-panel${stack ? " stack" : ""}">${stack ? "" : `<h4 dir="rtl">${num(i + 1)}. ${t}</h4>`}<a id="belt_${k}_a" target="_blank" rel="noopener"><img id="belt_${k}" alt="${t}"></a></div>`).join("") +
-      `</div>` + (stack ? "" : panels.map(([k, t], i) => st.figs[k] ? `<div class="legend mjo-legend"><b>${num(i + 1)}.</b> ${legendHTML(st.figs[k])}</div>` : "").join(""));
-    document.querySelectorAll("#beltZoom button").forEach((b) => b.onclick = () => {
-      M.beltFit = b.dataset.z === "fit";
-      document.querySelectorAll("#beltZoom button").forEach((x) => x.classList.toggle("on", x === b));
-      document.querySelector(".belt-scroll").classList.toggle("fit", M.beltFit);
-    });
-    const show = () => {
-      const k = +$("beltDay").value || 0, kk = String(k).padStart(2, "0");
-      panels.forEach(([p]) => {
-        const url = `${CL}fig/${p}_${kk}.png?v=${encodeURIComponent(st.updated)}`;
-        $(`belt_${p}`).src = url; $(`belt_${p}_a`).href = url;
-      });
-      const d = days[k];
-      $("beltDayLabel").textContent = d ? dayLab(d) : "";
-      const m = st.marks[k] || {};
-      const chip = (c, t, x) => x == null ? "" : `<span><i style="background:${c}"></i>${t} ${lonTxt(x)}</span>`;
-      $("beltMarks").innerHTML = chip("#d9775a", "مركز التذبذب", m.core) + chip("#a3202a", "الحدث الدافئ", m.warm) + chip("#2b4a7f", "الحدث البارد", m.cold);
-    };
-    $("beltDay").max = Math.max(0, days.length - 1);
-    $("beltDay").oninput = show;
-    $("beltDay")._tOf = (i) => days[i] && days[i] + "T12";
-    show();
-    twChart();
-  }
 
-  // the Kelvin and Rossby families over the Kingdom: the last 60 days and the forecast; bars: the rain spread
-  function twChart() {
-    const st = M.st, t = st.tw, m = st.mjof;
-    if (!t) { $("twChart").innerHTML = ""; return; }
-    const days = st.days || [], n = t.days.length, from = Math.max(0, n - 76);
-    const D = t.days.slice(from), K = t.kel_ksa.slice(from), R = t.ros_ksa.slice(from);
-    const cov = {}; if (m) m.days.forEach((d, i) => { if (m.cover[i] != null) cov[d] = m.cover[i]; });
-    const W = 340, H = 160, L = 26, Rm = 6, T = 22, B = 22, iw = W - L - Rm, ih = H - T - B;
-    const vr = Math.max(3, ...K.map(Math.abs), ...R.map(Math.abs)), x = (i) => L + (i + 0.5) * iw / D.length;
-    const y = (v) => T + ih / 2 - (v / vr) * ih / 2;
-    const cs = D.map((d) => cov[d]), cmax = Math.max(0.2, ...cs.filter((v) => v != null));
-    const today = D.indexOf(days[0]);
-    let g = `<svg viewBox="0 0 ${W} ${H}" style="direction:ltr" role="img" aria-label="موجات كلفن وروسبي فوق المملكة">`;
-    cs.forEach((c, i) => { if (c != null && c > 0) { const h = (c / cmax) * ih; g += `<rect x="${x(i) - 1.6}" y="${T + ih - h}" width="3.2" height="${h}" fill="var(--sea)" opacity=".3"/>`; } });
-    g += `<line x1="${L}" x2="${W - Rm}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" opacity=".3"/>`;
-    if (today >= 0) g += `<line x1="${x(today)}" x2="${x(today)}" y1="${T}" y2="${T + ih}" stroke="currentColor" stroke-dasharray="3 3" opacity=".5"/>`;
-    const line = (A, c) => `<polyline fill="none" stroke="${c}" stroke-width="1.8" points="${A.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
-    g += line(K, "#e05a47") + line(R, "#1f7a80");
-    [vr, 0, -vr].forEach((v) => { g += `<text x="${L - 4}" y="${y(v) + 3}" font-size="9" text-anchor="end" fill="currentColor" opacity=".7">${v < 0 ? "−" + num(Math.round(-v)) : num(Math.round(v))}</text>`; });
-    D.forEach((d, i) => { if (+d.slice(8) === 1 || i === today) g += `<text x="${x(i)}" y="${H - 6}" font-size="9" text-anchor="middle" fill="currentColor" opacity=".7">${num(+d.slice(8))}/${num(+d.slice(5, 7))}</text>`; });
-    g += `<rect x="${W - 18}" y="5" width="12" height="3" fill="#1f7a80"/><text x="${W - 22}" y="10" font-size="9" text-anchor="end" fill="currentColor">روسبي</text>`;
-    g += `<rect x="${W - 70}" y="5" width="12" height="3" fill="#e05a47"/><text x="${W - 74}" y="10" font-size="9" text-anchor="end" fill="currentColor">كلفن</text>`;
-    g += `<text x="${L}" y="10" font-size="9" text-anchor="start" fill="currentColor" opacity=".7">فوق المملكة، السالب داعم</text>`;
-    $("twChart").innerHTML = g + "</svg>";
-  }
 
 
 
@@ -5930,18 +5290,9 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     return "في الصورة الكبرى: " + (out.length ? out.join("، و") + (w ? "، " + w : "") : w.replace(/^وهذا اليوم /, "هذا اليوم ")) + ".";
   }
   const twWord = (x, ref) => x <= -ref ? "داعمة بقوة" : x <= -ref / 3 ? "داعمة" : x < ref / 3 ? "محايدة" : x < ref ? "كابحة" : "كابحة بقوة";
-  // one wave family over the Kingdom on day d (its own card since 29 Dec 2026)
-  function twRead(d, key, nm) {
-    const T = M.st.tw, i = T && T.days ? T.days.indexOf(d) : -1; if (i < 0) return null;
-    const x = T[key + "_ksa"][i], ref = T[key + "_ref"] || 1; if (x == null) return null;
-    const tone = x <= -ref / 3 ? "wet" : x >= ref / 3 ? "dry" : "mid";
-    return { tone, t: `فوق المملكة في هذا اليوم: ${nm} ${twWord(x, ref)}`
-      + (tone === "wet" ? "، فالأعلى يساعد الصعود إن وُجدت معه رطوبة وأخدود." : tone === "dry" ? "، فالأعلى يكبت الصعود." : "، فلا أثر واضح منها.") };
-  }
   const maxBy = (xs, f) => xs.reduce((a, b) => (a == null || f(b) > f(a) ? b : a), null);
   // the 3-hourly frames of a day in a card's rows (o.hours [{h, ...}])
   const dayRow = (R, d) => R && R.rows ? R.rows.find((r) => r.d === d) : null;
-  const KW_PTS = [["مكة والطائف", 21.45, 40.1], ["أبها", 18.22, 42.5], ["الرياض", 24.7, 46.7], ["تبوك", 28.4, 36.6]];
   const DV = {
     phCard: { sl: "phDay", wheel: false,
       how: "حرّك الشريط ليمشي التوقع يومًا بعد يوم، وانظر أين تقع النقطة الأخيرة: داخل القوس المرجاني (الأطوار ٧ و٨ و١) دعم لأمطارنا، وفي ٢ و٣ و٤ كبح، وداخل الدائرة المتقطعة ضعف لا يُعتمد عليه.",
@@ -5993,12 +5344,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const x = [row._sub, EPK[row.epk]].filter(Boolean).join(". ");
         return { tone, t: t + ".", x: x ? x + "." : "" };
       } },
-    twCard: { sl: "twDay",
-      how: "انظر إلى لون المملكة وحرّك الأيام: المرجاني تباعد في الأعلى يساعد الهواء على الصعود، والفيروزي يكبته. روسبي تتحرك غربًا، فتابع متى يصل المرجاني إلينا. وهي عامل مساعد لا يكفي وحده للمطر.",
-      read(d) { return twRead(d, "ros", "روسبي"); } },
-    keCard: { sl: "keDay",
-      how: "انظر إلى لون المملكة وحرّك الأيام: المرجاني تباعد في الأعلى يساعد الهواء على الصعود، والفيروزي يكبته. كلفن تتحرك شرقًا، فتابع متى يصل المرجاني إلينا. وهي عامل مساعد لا يكفي وحده للمطر.",
-      read(d) { return twRead(d, "kel", "كلفن"); } },
     rivCard: { sl: "rivDay", wheel: false,
       how: "ابدأ بالكرة الأرضية واضغط ▶: كم يدخل النهر إلى بحر العرب، ثم انتقل إلى «السعودية» لترى إلى أي بوابة يمتد على ساحل البحر الأحمر (الجنوبية من جازان إلى الليث، والوسطى من الليث إلى رابغ، والشمالية من رابغ إلى حقل). والشريط تحت خريطة «السعودية» يقول متى يلتقي النهر بالحدث الدافئ وإشارة MJO؛ فاليوم المؤطر بالمرجاني هو يوم اجتماع الثلاثة.",
       read(d) {
@@ -6088,34 +5433,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const tone = U.length ? "wet" : D.length ? "dry" : "mid";
         const t = U.length ? `رفع علوي في هذا اليوم فوق ${arList(U.slice(0, 4))}، أقواه فوق ${U[0]}` : "لا رفع علوي واضح فوق المملكة في هذا اليوم";
         return { tone, t: t + (D.length ? `، وهبوط فوق ${arList(D.slice(0, 3))}` : "") + (v ? `، وأقوى التيار قرب الجزيرة نحو ${num(v)} م/ث` : "") + "." };
-      } },
-    kwCard: { sl: "kwDay", wheel: false, fert: false, win: false,
-      how: "الأسهم تشير إلى وجهة الرياح والألوان سرعتها. عند ٧٠٠ تابع الأسهم فوق الغرب والجنوب: القادمة من الجنوب والغرب تحمل هواء البحر الرطب إلى الجبال وتوجّه السحب. وعند ٥٠٠ تكشف الأسهم القوية مسار الأخدود. المس أي موضع لترى الرياح فيه.",
-      read(d) {
-        const K = M.st.ksa, k = K ? K.days.indexOf(d) : -1; if (k < 0 || !KW.data) return null;
-        const lev = KW.lay, out = [], dirs = {};
-        KW_PTS.forEach(([n, la, lo]) => {
-          const uv = kwAt(k, lev, la, lo); if (!uv) return;
-          const sp = Math.hypot(uv[0], uv[1]), di = Math.round((((Math.atan2(-uv[0], -uv[1]) * 180 / Math.PI) + 360) % 360) / 45) % 8;
-          dirs[n] = { sp, di, v: uv[1], u: uv[0] };
-          out.push(`${n} ${sp < 1 ? "هادئة" : `${KW_DIRS[di]} ${num(sp)} م/ث`}`);
-        });
-        if (!out.length) return null;
-        let tone = "mid", t;
-        if (lev === "7") {
-          const w = ["مكة والطائف", "أبها"].map((n) => dirs[n]).filter(Boolean);
-          const moist = w.filter((o) => o.sp >= 2 && [4, 5, 6].includes(o.di)).length, dry = w.filter((o) => o.sp >= 2 && [0, 1, 2].includes(o.di)).length;
-          tone = moist ? "wet" : dry ? "dry" : "mid";
-          t = moist ? "الرياح عند ٧٠٠ فوق الغرب والجنوب قادمة من الجنوب أو الغرب، فتحمل الرطوبة نحو المرتفعات"
-            : dry ? "الرياح عند ٧٠٠ فوق الغرب والجنوب قادمة من البر (شمالية أو شرقية)، فهي جافة لا تغذي السحب"
-            : "الرياح عند ٧٠٠ فوق الغرب والجنوب ضعيفة أو متقلبة، فلا تغذية واضحة للمرتفعات";
-        } else {
-          const n = ["تبوك", "الرياض"].map((x) => dirs[x]).filter(Boolean), fast = n.filter((o) => o.sp >= 20 && [5, 6].includes(o.di)).length;
-          tone = fast ? "wet" : "mid";
-          t = fast ? "رياح جنوبية غربية أو غربية قوية عند ٥٠٠ فوق الشمال أو الوسط، وهي علامة أخدود يمر بالمملكة"
-            : "لا رياح قوية من الجنوب الغربي عند ٥٠٠، فلا أخدود فعّال يمر بالمملكة في هذا اليوم";
-        }
-        return { tone, t: t + ".", x: `عند ${lev === "7" ? "٧٠٠" : "٥٠٠"} في الثالثة عصرًا: ${out.join("، ")}.` };
       } },
     tcCard: { sl: "tcDay", move: ["tcNow"], wheel: false, fert: false, win: false,
       how: "اضغط ▶ لتمشي الخريطة كل ٣ ساعات: الرملي فالمرجاني فالنبيذي حيث تتصادم الرياح السطحية فيصعد الهواء. التصادم فوق طاقة عدم استقرار جيدة يعني سحبًا رعدية، وعلى الحافة (الهدا والشفا) قد تنحدر السحب نحو مكة. الحكم أعلاه لليوم، وما بعده للساعة المعروضة وتفاصيلها.",
@@ -6257,8 +5574,6 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     r._pend = null;
     if (!sec || !t) return;
     (TBUS.t || (TBUS.t = {}))[sec.dataset.sec] = t;
-    const bs = sec.dataset.sec === "conv" ? txClock.st : sec.dataset.sec === "pw" ? txHum.st : null;
-    if (bs && bs.draw) setTimeout(bs.draw, 0);   // the boards' cursor follows the tab's time
     if (sec.dataset.sec === "resp" && txFert.go) txFert.go(t.slice(0, 10));   // the fertility day follows the maps (16 Dec 2026)
     // the map in hand first: the other maps of the tab follow once its frame has arrived, and only those on screen;
     // the ones out of sight keep the time and move when they scroll into view (no downloads for unseen maps)
@@ -6297,6 +5612,30 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   };
   $("p-mjo").addEventListener("scroll", tbusScroll, { passive: true });
   window.addEventListener("scroll", tbusScroll, { passive: true });
+  // two cards of one subject shown as one, with a button for each view (2 Jan 2027, the shortening Fahad agreed to): each
+  // keeps its own map, slider and reading; the hidden one loads nothing and takes the tab's time when it is opened
+  const DUO = [[["meetCard", "الأخدود والرطوبة"], ["airCard", "حركة الهواء"]], [["rsCard", "تدفق البحر الأحمر"], ["tpCard", "طاقة الحمل في الداخل"]],
+    [["ksaCard", "الخرائط"], ["pwCard", "جدول المناطق"]]];
+  function duoCards() {
+    DUO.forEach((G, gi) => {
+      const on = G.filter(([id]) => $(id) && !$(id).hidden);   // a view without data leaves the other alone, with no button
+      const cur = on.some(([id]) => id === (duoCards.at || {})[gi]) ? duoCards.at[gi] : (on[0] || [])[0];
+      G.forEach(([id]) => {
+        const c = $(id); if (!c) return;
+        c.classList.toggle("duo-off", id !== cur);
+        let b = c.querySelector(":scope > .duo");
+        if (!b) { b = document.createElement("div"); b.className = "seg duo"; c.insertBefore(b, c.firstChild); }
+        b.hidden = on.length < 2;
+        b.innerHTML = on.map(([k, t]) => `<button type="button" data-duo="${k}" class="${k === cur ? "on" : ""}" aria-pressed="${k === cur}">${t}</button>`).join("");
+        b.onclick = (e) => {
+          const x = e.target.closest("[data-duo]"); if (!x || x.dataset.duo === cur) return;
+          plStop(); (duoCards.at || (duoCards.at = {}))[gi] = x.dataset.duo; duoCards();
+          const o = $(x.dataset.duo); tbusScroll(); window.dispatchEvent(new Event("resize"));
+          const n = o.querySelector(`[data-duo="${x.dataset.duo}"]`); if (n) n.focus({ preventScroll: true });
+        };
+      });
+    });
+  }
   function addPlayers() {
     document.querySelectorAll(".mjo-time").forEach((row) => {
       if (row.querySelector(".pl-btns")) return;

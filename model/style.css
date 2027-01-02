@@ -603,8 +603,6 @@ body.zoom-on { overflow: hidden; }
 /* Kelvin and Rossby maps in the dark style (3 Dec 2026): orange holds rain back */
 .wv-key .ln.red { border-color: #ef7a2c; }
 /* Dr. Khalid's light paper look (11 Dec 2026): the whole belt fits the card width, no sideways scroll */
-#twCard .tw-panel, #keCard .tw-panel { width: 100%; }
-#twCard .tw-stage, #keCard .tw-stage { height: auto; width: 100%; aspect-ratio: 1960 / 1016; background: #f6f4ef; border-radius: 10px; overflow: hidden; }
 .tp-now { margin-bottom: 8px; }
 .tp-now.mapv-box { padding: 7px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: .88rem; line-height: 1.6; }
 
@@ -693,7 +691,11 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
 .air-key i { width: 12px; height: 12px; border-radius: 50%; } .air-key .up { background: #e0523f; } .air-key .dn { background: #2f7fb8; }
 
 /* «لوحة الحكم» (Fahad, 2 Jan 2027): the first thing on the page; two colours, the rest is left plain */
-.vd-days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 8px 0 12px; }
+.duo-off { display: none !important; }
+.seg.duo { background: var(--surface-2); border-radius: 14px; padding: 4px; margin-bottom: 14px; flex-wrap: nowrap; }
+.seg.duo button { border-color: transparent; }
+.seg.duo button.on { background: #f3e7cf; color: #14222c; font-weight: 600; }
+#p-mjo .vd-days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 8px 0 12px; }
 .vd-days button { min-height: 54px; padding: 6px 2px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--muted); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
 .vd-days b { font-size: .84rem; font-weight: 600; white-space: nowrap; }
 .vd-days .on { border-color: #f3e7cf; color: #fff; }
@@ -745,9 +747,9 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
   .mw > .mjo-time { order: 1; margin-bottom: 8px; }
   .mw > .fold-btn { justify-self: start; }
   .mw > .figwrap, .mw > .ksa-map, #phCard > #mjoPhase { grid-column: 2; grid-row: 1 / 15; order: 0; position: sticky; top: 76px; width: 100%; }
-  #poolCard { --ar: 1.77; } #twCard, #keCard { --ar: 1.9; }
+  #poolCard { --ar: 1.77; }
   #hovCard { --ar: 1.17; } #rivCard { --ar: 1.25; } #waveCard { --ar: 1.18; } #jetCard { --ar: 1.03; }
-  #rstCard { --ar: .89; } #rsCard { --ar: .86; } #tpCard, #ksaCard, #ktCard, #kwCard, #tcCard { --ar: .91; } #phCard { --ar: .95; }
+  #rstCard { --ar: .89; } #rsCard { --ar: .86; } #tpCard, #ksaCard, #ktCard, #tcCard { --ar: .91; } #phCard { --ar: .95; }
   #poolCard.gl-on, #rivCard.gl-on { --ar: .7; } #rstCard.gl-on { --ar: 1.06; } #airCard, #mixCard { --ar: .86; } #meetCard { --ar: 1.12; }
   #hovCard > .figwrap { top: 0; }
   #poolCard > #poolWind, #poolCard > #pacWind, #poolCard > #poolWheelBox { grid-column: 1 / -1; margin-top: 18px; }

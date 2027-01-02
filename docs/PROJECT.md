@@ -456,3 +456,7 @@ Card `#vdCard` (first in the tab `daily`, `vdCard()`/`vdMap()` in app.js, `vd-ba
 - This season (27 Nov - 31 Dec 2026, near-real-time satellite, 35 days, 10 zones): «مؤكد» 16 of 21 right, half of the observed rain outside watch. That record is doubtful: a quarter of its rain cases stand in very dry air (RH700 < 35 %, PW < 15 mm), none last season in the final product. The POD 27 % / FAR 74 % of the report's log used the same record.
 - 31 Dec 2026, the run of the day before: Makkah 8, Riyadh 5, Eastern 1, Madinah 1 of 10, Qassim excluded: better, still a miss in Madinah and Qassim.
 - Publishing: seed `runs` with the run a day older, or nothing can be «مؤكد» on the first day.
+
+### اختصار الموقع («اللمسة الأخيرة»، ٢ يناير ٢٠٢٧، فرع site-trim)
+- Removed from the page with their code: twCard, keCard (Rossby, Kelvin 200), kwCard (winds 700/500) and the 14 cards that were data-sec="off". The server still draws twr/twk and kw frames: stop them after publishing (the report's reading of the waves stays).
+- Merged: `DUO`/`duoCards()` in app.js shows two cards as one with a button for each view: meetCard+airCard, rsCard+tpCard, ksaCard+pwCard (the PW table). Each keeps its own map and slider; the hidden one has the class duo-off and loads nothing.
