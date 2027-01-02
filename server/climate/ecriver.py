@@ -75,6 +75,11 @@ def main():
         done["mix_ec"] = rainmix.run(run, air)
     except Exception as e:  # noqa: BLE001
         print("air or rain ingredients: not drawn", repr(e)[:200], flush=True)
+    try:                       # the trough meeting the moisture, to the end of the run (Fahad, 2 Jan 2027)
+        import meetmap
+        done["meet_ec"] = meetmap.run(run, fig)
+    except Exception as e:  # noqa: BLE001
+        print("trough and moisture: not drawn", repr(e)[:200], flush=True)
     with open(os.path.join(out, "ecriver.json"), "w") as f:
         json.dump(done, f, ensure_ascii=False, separators=(",", ":"))
     print("ECMWF river", run, "done:", good, "days,", frames, "storm frames", flush=True)
