@@ -4864,7 +4864,7 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
     const WD = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-arab", { timeZone: "UTC", weekday: "long" });
     const name = (d) => ofs(d) === 0 ? "اليوم" : ofs(d) === 1 ? "غدًا" : WD.format(dOf(d));
     const hr = (h) => `من ${HR_LAB[h[0] % 24]} إلى ${HR_LAB[h[1] % 24]}`;
-    const ten = (p) => { const k = Math.round(p / 10); return k <= 0 ? "أقل من ١ من ١٠" : `${num(k)} من ١٠`; };
+    const tenth = (p) => Math.min(9, Math.max(1, Math.floor(p / 10))), ten = (p) => `${num(tenth(p))} من ١٠`;      // never rounded up
     const SHORT = { "المدينة المنورة": "المدينة", "مكة المكرمة": "مكة والطائف", "ساحل المدينة المنورة": "ساحل ينبع", "ساحل مكة المكرمة": "ساحل جدة" }, nm = (n) => SHORT[n] || n;
     if (!days.some((x) => x.d === vdCard.d)) vdCard.d = (days.find((x) => top(x) === "sure") || days.find((x) => top(x) === "watch") || days[0]).d;
     const show = () => {
@@ -4872,7 +4872,8 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
       $("vdDays").innerHTML = days.map((q) => `<button type="button" role="tab" aria-selected="${q === x}" class="${q === x ? "on" : ""}" data-d="${q.d}"><b>${name(q.d)}</b><i class="${top(q)}"></i></button>`).join("");
       $("vdDays").querySelectorAll("button").forEach((b) => { b.onclick = () => { vdCard.d = b.dataset.d; show(); }; });
       const on = name(x.d) === "اليوم" || name(x.d) === "غدًا" ? name(x.d) : "يوم " + name(x.d);
-      $("vdAns").textContent = S.length ? `مطر مؤكد ${on} على ${arList(S.map(nm))}${W.length ? "، ومناطق أخرى تحت المتابعة" : ""}.`
+      $("vdAns").textContent = S.length ? `مطر مؤكد ${on} على ${arList(S.map(nm))}${W.length ? `، وأقوى المتابعة على ${arList(W.slice(0, 2).map(nm))}` : ""}.`
+        : W.length && x.r[W[0]].p < 30 ? `لا مطر مؤكدًا ${on}، بل فرص ضعيفة، أقواها على ${arList(W.slice(0, 2).map(nm))}.`
         : W.length ? `لا مطر مؤكدًا ${on}، والمتابعة على ${arList(W.slice(0, 4).map(nm))}${W.length > 4 ? " وغيرها" : ""}.` : `المطر مستبعد ${on} على كل المناطق.`;
       const row = (n) => {
         const r = x.r[n], has = VD_W.filter((_, k) => r.on[k]), no = VD_W.filter((_, k) => !r.on[k]);
@@ -4880,10 +4881,10 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
         const ch = r.pv == null ? "" : r.p - r.pv >= 20 ? " وارتفعت الثقة عن أمس." : r.pv - r.p >= 20 ? " وتراجعت الثقة عن أمس." : "";
         return `<div class="vd-row ${r.s}"><div class="vd-r1"><b>${nm(n)}</b>${r.h ? `<em>${hr(r.h)}</em>` : ""}<span>${ten(r.p)}</span></div><p>${why}.${ch}</p></div>`;
       };
-      const far = x.lead > 3 && W.length ? `<p class="vd-far">لا نؤكد حالة قبل ثلاثة أيام منها، والساعة تتحدد عندها.</p>` : "";
-      $("vdList").innerHTML = (S.length ? `<h4><i class="sure"></i>مؤكد</h4>${S.map(row).join("")}` : "") + (W.length ? `<h4><i class="watch"></i>متابعة</h4>${far}${W.map(row).join("")}` : "")
+      const weak = W.filter((n) => x.r[n].p < 30), far = x.lead > 3 && W.length ? `<p class="vd-far">لا نؤكد حالة قبل ثلاثة أيام منها، والساعة تتحدد عندها.</p>` : "";
+      $("vdList").innerHTML = (S.length ? `<h4><i class="sure"></i>مؤكد</h4>${S.map(row).join("")}` : "") + (W.length ? `<h4><i class="watch"></i>متابعة</h4>${far}${W.filter((n) => x.r[n].p >= 30).map(row).join("")}${weak.length ? `<div class="vd-row"><p>${weak.length === W.length ? "" : "و"}فرص أضعف من ٣ من ١٠ على ${arList(weak.map(nm))}.</p></div>` : ""}` : "")
         + (N.length ? `<h4><i class="no"></i>مستبعد</h4><p class="vd-no">${arList(N.map(nm))}.</p>` : "");
-      vdMap(x, nm);
+      vdMap(x, nm, ten);
     };
     $("vdHint").textContent = VD_HINT;
     show();
@@ -4891,19 +4892,19 @@ body.sat-live .leaflet-labels-pane, body.sat-live .leaflet-lightning-pane{displa
   // the three coasts' names stand over the sea with a line to their strip; the interior of Makkah moves off its coast
   const VD_AT = { "ساحل تبوك": ["", 25.75, 35.75, 26.6, 36.4], "ساحل المدينة المنورة": ["", 23.75, 36.55, 24.3, 38], "ساحل مكة المكرمة": ["", 21.6, 36.95, 21.6, 39.1], "مكة المكرمة": ["", 22.1, 41.5], "الباحة": ["", 19.55, 37.9, 20.15, 41.35] };
   const VD_H = (h) => `${num(h % 12 || 12)}${h % 24 < 12 ? "ص" : "م"}`;
-  const VD_HINT = "";
-  async function vdMap(x, nm) {
+  const VD_HINT = "الحكم من عناصر المطر في النموذج الأوروبي: الرفع، والرطوبة، والنهر الجوي، والأخدود، مع رفع الجو الأعلى ورطوبته، لا من مطر النموذج نفسه. ويتجدد مع كل تحديث له صباحًا ومساءً. والمطر هنا ١ ملم فأكثر على عُشر المنطقة أو أكثر، و«٨ من ١٠» تعني أن المطر نزل في ٨ من كل ١٠ حالات تشبه هذه. مؤكد: ٨ من ١٠ فأكثر، قبل الحالة بثلاثة أيام أو أقل، وبعد أن أيّده تشغيل اليوم السابق. ومستبعد: أقل من ١ من ١٠. اختُبر كل موسم من الموسمين الماضيين، نوفمبر إلى مارس، بحكم ضُبط على الموسم الآخر: صدق «مؤكد» في ٦٩٪ من حالاته في موسم ٢٠٢٤–٢٠٢٥ القليل المطر، و٩٢٪ في موسم ٢٠٢٥–٢٠٢٦، ونزل المطر في نحو ٣٢٪ من حالات المتابعة، وفي ١٪ من حالات الاستبعاد. والمؤكد يلتقط نحو ربع حالات المطر، وأكثر الباقي يقع في المتابعة. والساعات تسع ساعات تضم في المتوسط ٦٠٪ من مطر اليوم، ولا تُكتب قبل الحالة بأكثر من ثلاثة أيام لأن دقتها تضعف. وقد يقع مطر محلي محدود على جبل أو ساحل في منطقة مستبعدة.";
+  async function vdMap(x, nm, ten) {
     let B, Z; try { [B, Z] = await Promise.all([SWRF_AIR.base(), vdMap.z || (vdMap.z = fetch("vd-base.json?v=1").then((r) => { if (!r.ok) throw new Error("vd-base"); return r.json(); }).catch((e) => { vdMap.z = null; throw e; }))]); } catch (e) { $("vdMap").hidden = true; return; }
     if (vdCard.d !== x.d) return;
     const [W, N, kx, ky] = B.geo, F = { ...B.fill, ...Z }, P = { ...SWRF_MIX.NAME, ...VD_AT };
     const lab = Object.keys(x.r).filter((n) => P[n]).map((n) => {
       const [, la, lo, la2, lo2] = P[n], r = x.r[n], X = (lo - W) * kx, Y = (N - la) * ky, w = r.s === "no" ? 0 : 1, t = nm(n);
       const ln = la2 ? `<line x1="${X + (w ? 40 : 28)}" y1="${Y}" x2="${(lo2 - W) * kx}" y2="${(N - la2) * ky}" stroke="#3f4f5c" stroke-width="1.2"/>` : "";
-      const bw = Math.max(t.length * 12 + 18, 64);
-      return ln + (w ? `<rect x="${X - bw / 2}" y="${Y - 25}" width="${bw}" height="50" rx="10" fill="#fcfbf8" fill-opacity=".95"/><text x="${X}" y="${Y - 4}" font-size="21" font-weight="700" fill="#13293d">${t}</text><text x="${X}" y="${Y + 18}" font-size="17" font-weight="700" fill="${r.s === "sure" ? "#b8321f" : "#8a5a12"}">${r.h ? VD_H(r.h[0]) + "–" + VD_H(r.h[1]) : r.s === "sure" ? "مؤكد" : "متابعة"}</text>`
+      const bw = Math.max(t.length * 12 + 18, r.h ? 84 : 72);
+      return ln + (w ? `<rect x="${X - bw / 2}" y="${Y - 25}" width="${bw}" height="50" rx="10" fill="#fcfbf8" fill-opacity=".95"/><text x="${X}" y="${Y - 4}" font-size="21" font-weight="700" fill="#13293d">${t}</text><text x="${X}" y="${Y + 18}" font-size="17" font-weight="700" fill="${r.s === "sure" ? "#b8321f" : "#8a5a12"}">${r.h ? VD_H(r.h[0]) + "–" + VD_H(r.h[1]) : ten(r.p)}</text>`
         : `<text x="${X}" y="${Y + 6}" font-size="17" fill="#6d767e">${t}</text>`);
     }).join("");
-    const fill = Object.keys(x.r).filter((n) => F[n] && x.r[n].s !== "no").map((n) => `<path d="${F[n]}" fill="${VD_COL[x.r[n].s]}" fill-opacity="${x.r[n].s === "sure" ? .86 : .78}" fill-rule="evenodd"/>`).join("");
+    const fill = Object.keys(x.r).filter((n) => F[n] && x.r[n].s !== "no").map((n) => `<path d="${F[n]}" fill="${VD_COL[x.r[n].s]}" fill-opacity="${x.r[n].s === "sure" ? .86 : Math.min(.95, .22 + x.r[n].p / 90).toFixed(2)}" fill-rule="evenodd"/>`).join("");
     $("vdMap").hidden = false;
     $("vdMap").innerHTML = `<svg viewBox="0 0 ${B.w} ${B.h}" role="img" aria-label="${$("vdAns").textContent}"><defs><clipPath id="vdLand"><path d="${B.land}" clip-rule="evenodd"/></clipPath></defs>
       <rect width="${B.w}" height="${B.h}" fill="#fcfbf8"/><path d="${B.land}" fill="#efe9dc" fill-rule="evenodd"/><g clip-path="url(#vdLand)"><image href="${B.relief.src}" width="${B.w}" height="${B.h}" preserveAspectRatio="none" opacity=".2" style="mix-blend-mode:multiply"/></g>

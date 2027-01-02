@@ -709,6 +709,7 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
 .vd-r1 span { font-weight: 700; font-size: .92rem; } .vd-row.sure .vd-r1 span { color: #ff8a78; } .vd-row.watch .vd-r1 span { color: #eec27f; }
 .vd-r1 { gap: 10px; } .vd-r1 em { flex: 1; font-style: normal; font-size: .86rem; color: #e6e6e6; }
 #p-mjo .vd-row p, #p-mjo .vd-no, #p-mjo .vd-far { margin: 0; font-size: .88rem; line-height: 1.75; color: #c9c9c9; }
+#vdHint { margin-top: 14px; }
 #p-mjo .vd-far { margin-bottom: 8px; color: var(--muted); }
 
 /* laptop and desktop (Fahad, 24 Dec 2026): the page uses the screen's width; each map stands large on the left with its
