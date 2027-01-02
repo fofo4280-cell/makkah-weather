@@ -81,12 +81,12 @@
     }
     // where the map units of a grid place are
     const X = (i) => (G.lon0 + i / 2 - G.B.geo[0]) * G.B.geo[2], Y = (j) => (G.B.geo[1] - G.lat0 + j / 2) * G.B.geo[3];
-    function lines(z, step = 30, one = 0) {        // heights every 30 m, or the one level `one`
+    function lines(z) {        // heights every 30 m
       const n = 2, { R, w, h } = fine(z, n), P = new Path2D();
       const pt = (x, y) => [X(x / n), Y(y / n)];
       for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
         const o = j * w + i, a = R[o], b = R[o + 1], c = R[o + w + 1], d = R[o + w], lo = Math.min(a, b, c, d), hi = Math.max(a, b, c, d);
-        for (let l = step ? Math.ceil(lo / step) * step : one; l < hi && l >= lo; l += step || 1e9) {
+        for (let l = Math.ceil(lo / 30) * 30; l < hi; l += 30) {
           const e = [];
           if ((a < l) !== (b < l)) e.push(pt(i + (l - a) / (b - a), j)); if ((b < l) !== (c < l)) e.push(pt(i + 1, j + (l - b) / (c - b)));
           if ((d < l) !== (c < l)) e.push(pt(i + (l - d) / (c - d), j + 1)); if ((a < l) !== (d < l)) e.push(pt(i, j + (l - a) / (d - a)));
@@ -148,37 +148,23 @@
       }
       C.globalAlpha = 1;
     }
-    // the places where the air gathers and rises (coral) or spreads and sinks (blue), by 2 hPa/h or more, and on a fixed net the
-    // wind of that gathering: direction and length are those of the place
-    const RISE = 2;
-    let zone = { id: "" };
-    function zones(C, t) {
-      const g = wind(t).g, n = 8, id = `${t}|${S.gen}`;
-      if (zone.id !== id) {
-        const { R, w, h } = fine(g, n), cv = zone.cv || document.createElement("canvas"); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-        const x = cv.getContext("2d"), im = x.createImageData(w, h), d = im.data;
-        for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) {
-          const v = R[i], m = Math.abs(v), o = 4 * i, up = v > 0; if (m < RISE) continue;
-          const line = ((up ? k + j : k - j + 9000) % 9) < 2.6;
-          d[o] = up ? 224 : 47; d[o + 1] = up ? 72 : 111; d[o + 2] = up ? 48 : 168; d[o + 3] = 255 * (up ? (line ? Math.min(.8, .35 + m / 18) : .1) : (line ? .38 : .05));
-        }
-        x.putImageData(im, 0, 0); zone = { id, cv, L: lines(g, 0, RISE) };
-      }
-      const p = .5 / n; C.drawImage(zone.cv, X(-p), Y(-p), X(G.nx - 1 + p) - X(-p), Y(G.ny - 1 + p) - Y(-p));
-      C.strokeStyle = "#e04830"; C.lineWidth = 3; C.lineCap = C.lineJoin = "round"; C.stroke(zone.L);
-    }
-    function arrows(C, a, sure) {
-      const [W, N, kx, ky] = G.B.geo, gx = (lo) => (lo - G.lon0) * 2, gy = (la) => (G.lat0 - la) * 2;
-      C.lineCap = C.lineJoin = "round";
-      for (let la = 13, r = 0; la < 39; la += 2, r++) for (let lo = 24.8 + (r % 2) * 1.2; lo < 60; lo += 2.4) {
-        const u = bil(a.gu, gx(lo), gy(la)), v = bil(a.gv, gx(lo), gy(la)), s = Math.hypot(u, v), g = bil(a.g, gx(lo), gy(la)), m = Math.abs(g); if (s < 1 || m < 1.2) continue;
-        const l = Math.min(5, s) * 11.5, dx = u / s, dy = -v / s, x = (lo - W) * kx, y = (N - la) * ky, x1 = x + dx * l / 2, y1 = y + dy * l / 2, h = Math.min(13, 5 + l * .2), t = Math.atan2(dy, dx), L = new Path2D();
-        L.moveTo(x - dx * l / 2, y - dy * l / 2); L.lineTo(x1, y1); L.moveTo(x1 - h * Math.cos(t - .55), y1 - h * Math.sin(t - .55)); L.lineTo(x1, y1); L.lineTo(x1 - h * Math.cos(t + .55), y1 - h * Math.sin(t + .55));
-        C.globalAlpha = sure * Math.min(1, (s - 1) / .5) * Math.min(1, m - 1.2); C.strokeStyle = "#fbf8f1"; C.lineWidth = 7; C.stroke(L); C.strokeStyle = g > 0 ? "#c93a22" : "#2f6fa8"; C.lineWidth = 3.6; C.stroke(L);
+    // light moving strokes like those of the wind, so the moisture stays in full view (Fahad, 2 Jan 2027, on hatched zones and
+    // arrows: «مزعج جدا وغطى ع الرطوبة»): coral where the air gathers and rises, blue where it spreads and sinks, 2 hPa/h or more
+    function gather(C, a, clock, sure) {
+      const [W, N, kx, ky] = G.B.geo, gx = (lo) => (lo - G.lon0) * 2, gy = (la) => (G.lat0 - la) * 2, L = 2.2;
+      C.lineCap = "round"; C.lineWidth = 3.8;
+      for (let i = 0; i < 460; i++) {
+        const z = clock + noise(i + 500) * L, c = Math.floor(z / L), q = z - c * L;
+        let la = 12 + 27 * noise(i * 3.1 + c * 17.3), lo = 24 + 36 * noise(i * 5.7 + c * 29.9); const g = bil(a.g, gx(lo), gy(la)), m = Math.abs(g); if (m < 2) continue;
+        const P = [[lo, la]], n = Math.floor(q * 30);
+        for (let k = 0; k < n; k++) { const u = bil(a.gu, gx(lo), gy(la)), v = bil(a.gv, gx(lo), gy(la)); const e = .009 * Math.max(1, 2.4 / (Math.hypot(u, v) || 1)); lo += u * e; la += v * e; P.push([lo, la]); }
+        if (P.length < 3 || bil(a.g, gx(lo), gy(la)) * g < 0) continue;      // a stroke ends where its colour would no longer be true
+        C.globalAlpha = sure * (g > 0 ? .9 : .6) * Math.min(1, q / .4, (L - q) / .5) * Math.min(1, .45 + (m - 2) / 4); C.strokeStyle = g > 0 ? "#e0533a" : "#3c6f86";
+        C.beginPath(); P.slice(-26).forEach(([x, y], k) => (k ? C.lineTo((x - W) * kx, (N - y) * ky) : C.moveTo((x - W) * kx, (N - y) * ky))); C.stroke();
       }
       C.globalAlpha = 1;
     }
-    const moving = (C, t, clock) => { const a = wind(t); if (conv()) { const k = sureAt(t); C.globalAlpha = k; zones(C, t); arrows(C, a, k); } else streaks(C, a.u, a.v, clock); };
+    const moving = (C, t, clock) => { const a = wind(t); if (conv()) gather(C, a, clock, sureAt(t)); else streaks(C, a.u, a.v, clock); };
     let uv = { t: null };
     const wind = (t) => (uv.t === t && uv.n === S.gen && uv.c === !!G.C ? uv : (uv = { t, n: S.gen, c: !!G.C, u: blend(t, "u"), v: blend(t, "v"), ...(G.C ? { gu: blend(t, "gu"), gv: blend(t, "gv"), g: blend(t, "g") } : {}) }));
     const sizeTo = (c, w, h) => { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; return true; } return false; };
@@ -248,7 +234,7 @@
       C.save(); C.setTransform(z, 0, 0, z, 0, y0); C.beginPath(); C.rect(0, 0, G.B.w, G.B.h); C.clip(); ground(C, t); moving(C, t, t / H3 % 5000); top(C, t); C.restore();
       const y = y0 + mh + 44; text("هواء جاف", W - 30, y, 26, "#3f4c58", 500, "right");
       COL.forEach((c, i) => { C.fillStyle = `rgb(${c})`; C.fillRect(W - 190 - i * 44, y - 21, 44, 24); }); text("رطب", W - 470, y, 26, "#3f4c58", 500, "right");
-      [[430, "#e0533a", K[0]], [206, conv() ? "#2f6fa8" : "#3c6f86", K[1]]].forEach(([x, c, s]) => { C.strokeStyle = c; C.lineWidth = 6; C.lineCap = "round"; C.beginPath(); C.moveTo(x, y - 8); C.lineTo(x - 30, y - 8); C.stroke(); text(s, x - 44, y, 26, "#3f4c58", 500, "right"); });
+      [[430, "#e0533a", K[0]], [206, "#3c6f86", K[1]]].forEach(([x, c, s]) => { C.strokeStyle = c; C.lineWidth = 6; C.lineCap = "round"; C.beginPath(); C.moveTo(x, y - 8); C.lineTo(x - 30, y - 8); C.stroke(); text(s, x - 44, y, 26, "#3f4c58", 500, "right"); });
       return cv;
     };
     // the water of the air column and the wind at a place at the shown moment
