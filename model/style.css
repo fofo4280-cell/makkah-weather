@@ -681,6 +681,12 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
 .mix-key { display: flex; justify-content: space-around; gap: 6px; padding: 9px 8px; color: #13293d; font-size: .86rem; white-space: nowrap; }
 .mix-key span { display: flex; align-items: center; gap: 5px; } .mix-key canvas { width: 20px; height: 20px; }
 .mix-env { display: flex; align-items: center; gap: 8px; } .mix-env i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #8b9299; } .mix-env .on { background: #e0523f; }
+/* the trough meeting the moisture (meetmap.js; Fahad, 2 Jan 2027) */
+.meet-map .st-cv { aspect-ratio: 968 / 797; }
+.meet-key { display: flex; justify-content: space-between; gap: 6px; padding: 9px 10px; color: #3f4c58; font-size: .78rem; white-space: nowrap; }
+.meet-key span { display: flex; align-items: center; gap: 6px; }
+.meet-key i { width: 64px; height: 11px; border-radius: 3px; background: linear-gradient(270deg, #f1e7d6 0 14.3%, #e6e3d3 0 28.6%, #cfe3da 0 42.9%, #a9d8cd 0 57.1%, #79c5ba 0 71.4%, #48a9a4 0 85.7%, #23848c 0); }
+.meet-key b { width: 18px; height: 4px; border-radius: 2px; background: #e0533a; } .meet-key .o { background: #3c6f86; }
 .air-key { display: flex; justify-content: center; gap: 28px; padding: 9px 14px; color: #3f4c58; font-size: .88rem; }
 .air-key span { display: flex; align-items: center; gap: 8px; }
 .air-key i { width: 12px; height: 12px; border-radius: 50%; } .air-key .up { background: #e0523f; } .air-key .dn { background: #2f7fb8; }
@@ -721,7 +727,7 @@ details.osc-more[open] > summary { margin-bottom: 6px; }
   #poolCard { --ar: 1.77; } #twCard, #keCard { --ar: 1.9; }
   #hovCard { --ar: 1.17; } #rivCard { --ar: 1.25; } #waveCard { --ar: 1.18; } #jetCard { --ar: 1.03; }
   #rstCard { --ar: .89; } #rsCard { --ar: .86; } #tpCard, #ksaCard, #ktCard, #kwCard, #tcCard { --ar: .91; } #phCard { --ar: .95; }
-  #poolCard.gl-on, #rivCard.gl-on { --ar: .7; } #rstCard.gl-on { --ar: 1.06; } #airCard, #mixCard { --ar: .86; }
+  #poolCard.gl-on, #rivCard.gl-on { --ar: .7; } #rstCard.gl-on { --ar: 1.06; } #airCard, #mixCard { --ar: .86; } #meetCard { --ar: 1.12; }
   #hovCard > .figwrap { top: 0; }
   #poolCard > #poolWind, #poolCard > #pacWind, #poolCard > #poolWheelBox { grid-column: 1 / -1; margin-top: 18px; }
   .mw .mjo-time > span { font-size: 1rem; }
